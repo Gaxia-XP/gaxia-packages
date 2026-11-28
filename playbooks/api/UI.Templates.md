@@ -12,12 +12,12 @@
 ## `Gaxia.UI.Templates`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/Templates.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/Templates.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Templates = Gaxia.UI.Templates
 ```
 

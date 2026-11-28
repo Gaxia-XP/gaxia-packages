@@ -22,8 +22,8 @@ Create a **Script** in **ServerScriptService** named **HudState**. Paste this wh
 ```lua
 -- Script: ServerScriptService/HudState
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Economy"), "HudState needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -98,7 +98,7 @@ while true do
 end
 ```
 
-What it does: it runs a 10-second intermission and a 30-second round forever (change `INTERMISSION_SECONDS` / `ROUND_SECONDS`). It keeps each player's Coins in the state and pays 10 Coins after each round. It requires both `GaxiaServer` and `Gaxia_Packages`: a server Script needs `Gaxia_Packages` for `Gaxia.State` and `Gaxia.Net` (they work on server and client); every other service comes from `GaxiaServer`.
+What it does: it runs a 10-second intermission and a 30-second round forever (change `INTERMISSION_SECONDS` / `ROUND_SECONDS`). It keeps each player's Coins in the state and pays 10 Coins after each round. It requires both `GaxiaServer` and `__GaxPkgs`: a server Script needs `__GaxPkgs` for `Gaxia.State` and `Gaxia.Net` (they work on server and client); every other service comes from `GaxiaServer`.
 
 ## Step 2 — Show the values on the client
 
@@ -107,7 +107,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **H
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/HudScreen
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.StateBinding"), "HudScreen needs the UI.StateBinding package: install it (playbooks/start/01-install-packages.md)")
 

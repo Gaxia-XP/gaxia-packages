@@ -28,8 +28,8 @@ Create a **Script** in **ServerScriptService** named **RobuxStore**. Paste this 
 ```lua
 -- Script: ServerScriptService/RobuxStore
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Monetization"), "RobuxStore needs the Monetization package: install it (playbooks/start/01-install-packages.md)")
@@ -118,7 +118,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **R
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/RobuxButtons
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Net = Gaxia.Net
 local player = Players.LocalPlayer

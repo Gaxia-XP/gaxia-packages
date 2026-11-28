@@ -7,14 +7,14 @@
 ## `Gaxia.Serializer`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Serializer.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Serializer.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Serializer = Gaxia.Serializer
--- or, to get its types in your own ModuleScript: local Serializer = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Serializer)
+-- or, to get its types in your own ModuleScript: local Serializer = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Serializer)
 ```
 
 ### Functions

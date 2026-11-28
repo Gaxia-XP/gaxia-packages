@@ -9,17 +9,17 @@
       </Properties>
       <Item class="ModuleScript" referent="2">
         <Properties>
-          <string name="Name">Gaxia_Packages</string>
+          <string name="Name">__GaxPkgs</string>
           <string name="Source"><![CDATA[--!strict
 -- ============================================================
 -- init (ModuleScript)
--- Location : ReplicatedStorage/Gaxia_Packages
--- Purpose  : Master lazy-loading loader for the Gaxia_Packages
+-- Location : ReplicatedStorage/__GaxPkgs
+-- Purpose  : Master lazy-loading loader for the __GaxPkgs
 --            framework. Exposes Shared namespaces on all contexts
 --            and Client namespaces only on the client. Provides
 --            Tween shortcut, Logger singleton, and Constants
 --            direct-require helpers. Auto-tags every descendant
---            with the "Gaxia_Packages" CollectionService tag.
+--            with the "__GaxPkgs" CollectionService tag.
 -- ============================================================
 
 -- ── Services ─────────────────────────────────────────────────
@@ -37,14 +37,14 @@ local TweenService      = game:GetService("TweenService")
 -- get IntelliSense without paying a startup cost.
 --
 -- Consumer usage (no extra setup needed):
---     local Gaxia = require(ReplicatedStorage.Gaxia_Packages)
+--     local Gaxia = require(ReplicatedStorage.__GaxPkgs)
 --     Gaxia.Signal.new()                  -- ← autocompletes
 --     Gaxia.Util.String.FormatNumber(...) -- ← autocompletes
 --     Gaxia.UI.NotificationService.Notify(...) -- ← autocompletes (client)
 --
 -- NOTE: UI / Input / Camera / Sound / Effects / AntiCheat are CLIENT-ONLY.
 -- They appear in the type for editor convenience but are nil on the server.
--- Server consumers should require `Gaxia_Packages_Server` instead.
+-- Server consumers should require `__GaxPkgs_Server` instead.
 
 export type GaxiaPackage = {
 	VERSION : string,
@@ -131,7 +131,7 @@ export type GaxiaPackage = {
 
 -- ── Constants ────────────────────────────────────────────────
 
-local TAG_NAME      : string  = "Gaxia_Packages"
+local TAG_NAME      : string  = "__GaxPkgs"
 local IS_CLIENT     : boolean = RunService:IsClient()
 local CONTEXT_LABEL : string  = if IS_CLIENT then "client" else "server"
 
@@ -172,7 +172,7 @@ local moduleCache : { [string]: any } = {}
 local function safeRequire(mod: ModuleScript, label: string): any?
 	local ok, result = pcall(require, mod)
 	if not ok then
-		warn(`[Gaxia_Packages] Failed to require '{label}': {tostring(result)}`)
+		warn(`[__GaxPkgs] Failed to require '{label}': {tostring(result)}`)
 		return nil
 	end
 	return result
@@ -197,9 +197,9 @@ end
 -- ── Auto-tagger ──────────────────────────────────────────────
 
 local function autoTagDescendants(): ()
-	-- script.Parent is the Gaxia_Packages Folder; script is the `init` ModuleScript
+	-- script.Parent is the __GaxPkgs Folder; script is the `init` ModuleScript
 	-- (sibling). Tag the folder + all package descendants so consumers can query
-	-- "everything that belongs to Gaxia_Packages" via CollectionService.
+	-- "everything that belongs to __GaxPkgs" via CollectionService.
 	local packageRoot = script.Parent :: Instance
 	if not CollectionService:HasTag(packageRoot, TAG_NAME) then
 		CollectionService:AddTag(packageRoot, TAG_NAME)
@@ -257,7 +257,7 @@ local function makeNamespaceProxy(folder: Instance, prefix: string): { [string]:
 			end
 			local mod = resolveChild(folder, key)
 			if mod == nil then
-				warn(`[Gaxia_Packages] '{prefix}.{key}' not found in {folder:GetFullName()}`)
+				warn(`[__GaxPkgs] '{prefix}.{key}' not found in {folder:GetFullName()}`)
 				return nil
 			end
 			local result = safeRequire(mod, `{prefix}.{key}`)
@@ -273,7 +273,7 @@ end
 
 local function buildGaxia(): { [string]: any }
 	-- Shared/ and Client/ are *siblings* of this `init` ModuleScript under the
-	-- Gaxia_Packages folder, not children of `init`. Resolve via script.Parent.
+	-- __GaxPkgs folder, not children of `init`. Resolve via script.Parent.
 	local packageRoot  : ModuleScript  = script :: ModuleScript
 	local sharedFolder : Folder  = packageRoot:WaitForChild("Shared") :: Folder
 	local clientFolder : Folder? = if IS_CLIENT
@@ -360,7 +360,7 @@ local function buildGaxia(): { [string]: any }
 	-- Runtime version stamp (direct field — bypasses the lazy __index proxy).
 	Gaxia.VERSION = "1.0.0"
 
-	print(`[Gaxia_Packages] loaded ({CONTEXT_LABEL}) v{Gaxia.VERSION}`)
+	print(`[__GaxPkgs] loaded ({CONTEXT_LABEL}) v{Gaxia.VERSION}`)
 	return Gaxia
 end
 
@@ -383,7 +383,7 @@ return buildGaxia() :: GaxiaPackage
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   CameraController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/CameraController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/CameraController
 -- Purpose:  Camera effects helper — perlin-based screen shake and
 --           tweened FOV. Owns ONE RenderStepped connection that
 --           applies a per-frame offset additively to the live
@@ -415,7 +415,7 @@ if not RunService:IsClient() then
 end
 
 -- ── Shared deps ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 -- ── Constants ──
@@ -539,7 +539,7 @@ return CameraController :: CameraControllerType
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ChatFeedback
-	Location: ReplicatedStorage/Gaxia_Packages/Client/ChatFeedback
+	Location: ReplicatedStorage/__GaxPkgs/Client/ChatFeedback
 	Purpose : Client-side delivery for server chat-command replies.
 	          TextChannel:DisplaySystemMessage is a CLIENT-ONLY API, so the
 	          server (ChatCommandSystem.reply) fires Events/Chat/SystemMessage
@@ -601,7 +601,7 @@ return ChatFeedback
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ClientAntiCheat
-	Location: ReplicatedStorage.Gaxia_Packages.Client.ClientAntiCheat
+	Location: ReplicatedStorage.__GaxPkgs.Client.ClientAntiCheat
 	Purpose : Lightweight client-side detection of common executor artefacts.
 	          Reports findings through the bounded AntiCheat.Report Net RPC —
 	          server treats these as HINTS, never as ground truth.
@@ -750,7 +750,7 @@ end
 
 -- Foreign ScreenGui injection: executors often inject UI into PlayerGui that
 -- isn't from StarterGui. We can't be perfect (game code may add UI at runtime),
--- so we only flag ScreenGuis NOT tagged Gaxia_Packages AND with names matching
+-- so we only flag ScreenGuis NOT tagged __GaxPkgs AND with names matching
 -- known executor patterns.
 local FOREIGN_GUI_NAME_PATTERNS: { string } = {
 	"^Syn",
@@ -831,7 +831,7 @@ return ClientAntiCheat :: ClientAntiCheat
               <string name="Source"><![CDATA[--!strict
 -- ──────────────────────────────────────────────────────────────────
 --  CutsceneSystem.lua
---  Location: ReplicatedStorage/Gaxia_Packages/Client/CutsceneSystem
+--  Location: ReplicatedStorage/__GaxPkgs/Client/CutsceneSystem
 --  Purpose:  Sequenced cutscenes — camera tweens, dialog, fades,
 --            subtitles, custom actions, waits. Promise-based.
 -- ──────────────────────────────────────────────────────────────────
@@ -861,7 +861,7 @@ local Players           = game:GetService("Players")
 local TweenService      = game:GetService("TweenService")
 
 local LocalPlayer : Player = Players.LocalPlayer
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Promise = SharedPkg.Promise
 local Janitor = SharedPkg.Janitor
 
@@ -1143,7 +1143,7 @@ return Module :: CutsceneSystem
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module : DebugConsole
--- Location: ReplicatedStorage/Gaxia_Packages/Client/DebugConsole
+-- Location: ReplicatedStorage/__GaxPkgs/Client/DebugConsole
 -- Purpose : Toggleable on-screen developer overlay (F3 by default)
 --           showing FPS, memory, ping, humanoid state, and any
 --           user-registered panel.
@@ -1374,7 +1374,7 @@ return (DebugConsole :: any) :: DebugConsole
               <string name="Source"><![CDATA[--!strict
 -- ──────────────────────────────────────────────────────────────────
 --  DialogSystem.lua
---  Location: ReplicatedStorage/Gaxia_Packages/Client/DialogSystem
+--  Location: ReplicatedStorage/__GaxPkgs/Client/DialogSystem
 --  Purpose:  Branching NPC dialog UI with typewriter effect + choices.
 --            Promise-based API — resolves to chosen index (1-based).
 -- ──────────────────────────────────────────────────────────────────
@@ -1405,7 +1405,7 @@ local UserInputService  = game:GetService("UserInputService")
 local StarterGui        = game:GetService("StarterGui")
 
 local LocalPlayer : Player = Players.LocalPlayer
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Promise = SharedPkg.Promise
 local Janitor = SharedPkg.Janitor
 
@@ -1780,7 +1780,7 @@ return Module :: DialogSystem
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   EffectsController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/EffectsController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/EffectsController
 -- Purpose:  Spawn-pool for ParticleEmitter / Beam / Trail bursts.
 --           Game code typically wants to "play a hit-flash at this
 --           CFrame" without thinking about cleanup. This module
@@ -1812,7 +1812,7 @@ if not RunService:IsClient() then
 end
 
 -- ── Shared deps ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
 -- ── Constants ──
@@ -1954,7 +1954,7 @@ return EffectsController :: EffectsControllerType
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   InputManager
--- Location: ReplicatedStorage/Gaxia_Packages/Client/InputManager
+-- Location: ReplicatedStorage/__GaxPkgs/Client/InputManager
 -- Purpose:  Unified keybind manager for keyboard / mouse / gamepad.
 --           Wraps ContextActionService so game code can declare
 --           named actions ("Jump", "Sprint", "Interact") once and
@@ -1997,7 +1997,7 @@ end
 -- Resolve via the master init so we get the lazy-loaded singletons every other
 -- module sees. `any` cast keeps the typechecker happy without dragging the full
 -- GaxiaPackage type into this file.
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 -- ── State ──
@@ -2129,7 +2129,7 @@ return InputManager :: InputManagerType
               <string name="Source"><![CDATA[--!strict
 --[[
 	PromptManager.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Client/PromptManager
+	Location: ReplicatedStorage/__GaxPkgs/Client/PromptManager
 	Purpose: Tracks the active ProximityPrompt, exposes manual hold controls,
 	         and highlights the prompt's nearest renderable ancestor.
 --]]
@@ -2348,7 +2348,7 @@ return PromptManager :: PromptManager
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   SoundController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/SoundController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/SoundController
 -- Purpose:  Pooled sound playback with a 3-bus mixer
 --           (music / sfx / ui). Pools reusable Sound instances per
 --           category so rapid-fire SFX (footsteps, gunshots) don't
@@ -2690,7 +2690,7 @@ return SoundController :: SoundControllerType
               <string name="Source"><![CDATA[--!strict
 -- ──────────────────────────────────────────────────────────────────
 --  TooltipSystem.lua
---  Location: ReplicatedStorage/Gaxia_Packages/Client/TooltipSystem
+--  Location: ReplicatedStorage/__GaxPkgs/Client/TooltipSystem
 --  Purpose:  Hover-triggered tooltips with delay + cursor follow.
 --            Single global tooltip moved between targets.
 -- ──────────────────────────────────────────────────────────────────
@@ -2713,7 +2713,7 @@ local UserInputService  = game:GetService("UserInputService")
 local StarterGui        = game:GetService("StarterGui")
 
 local LocalPlayer : Player = Players.LocalPlayer
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
 -- ── Constants ──
@@ -3000,7 +3000,7 @@ return Module :: TooltipSystem
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Accessibility.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Accessibility
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Accessibility
 -- Purpose : Accessibility preferences that the rest of the UI honours. Colour-
 --           blind players can't tell the red "danger" from the green "success";
 --           small fixed text is unreadable on a phone or for low-vision players;
@@ -3169,7 +3169,7 @@ return Accessibility
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AdminPanel.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/AdminPanel
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/AdminPanel
 -- Purpose : In-game admin panel GUI over the server AdminCommands registry.
 --           Three tabs — Players (click a player → role-permitted actions),
 --           Commands (role-filtered list → per-arg form → run), Audit (live
@@ -3932,7 +3932,7 @@ return Panel
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Components.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Components
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Components
 -- Purpose : Themed UI widget kit. Every game re-hand-rolled Buttons / toggles /
 --           sliders / dropdowns / text fields / tabs / modals / scroll lists
 --           with literal colors and copy-pasted drag math. These factories
@@ -4546,7 +4546,7 @@ return Components
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- FriendListPanel.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/FriendListPanel
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/FriendListPanel
 -- Purpose : Minimal Friend list UI — renders the player's friend roster from
 --           the server logical Net RPC (`Friend.GetList`). Exposes Open /
 --           Close / Toggle so a
@@ -4584,7 +4584,7 @@ if not RunService:IsClient() then
 end
 
 local Theme = require(script.Parent.Parent.Parent.Shared.Theme)
-local Gaxia = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local Gaxia = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 
 -- ── Module state ──
 local screenGui: ScreenGui? = nil
@@ -4724,7 +4724,7 @@ return Panel
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- GamepadNav.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/GamepadNav
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/GamepadNav
 -- Purpose : Make a screen navigable by gamepad/console without hand-wiring
 --           every NextSelectionUp/Down/Left/Right link. Roblox's built-in GUI
 --           navigation needs each GuiObject's four NextSelection* properties
@@ -4861,7 +4861,7 @@ return GamepadNav
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- GuildPanel.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/GuildPanel
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/GuildPanel
 -- Purpose : Minimal Guild UI — renders the player's current guild header
 --           ({Name} [{Tag}]) followed by the member roster, both fetched from
 --           the logical Guild.Get and Guild.Members gateway RPCs. Same skeleton as
@@ -5039,7 +5039,7 @@ return Panel
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   HUDController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/HUDController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/HUDController
 -- Purpose:  Persistent HUD text labels (timers, score, etc.)
 --           Polls a getValue closure on a fixed interval.
 -- ─────────────────────────────────────────────────────────────
@@ -5067,7 +5067,7 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 
 -- ── Constants ──
 local function getConstants(): { [string]: any }
-	local pkg = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local pkg = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if not pkg then return {} end
 	local shared = pkg:FindFirstChild("Shared")
 	if not shared then return {} end
@@ -5193,7 +5193,7 @@ return HUDController :: HUDController
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Haptics.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Haptics
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Haptics
 -- Purpose : Gamepad rumble feedback. Raw HapticService is awkward — you must
 --           check IsVibrationSupported, drive Large/Small motors separately,
 --           and remember to zero them or the controller buzzes forever. This
@@ -5350,7 +5350,7 @@ return Haptics
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   HealthBarController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/HealthBarController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/HealthBarController
 -- Purpose:  Attach a tweened health bar to any Humanoid.
 --           Color shifts green/yellow/red by % health.
 -- ─────────────────────────────────────────────────────────────
@@ -5381,7 +5381,7 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 
 -- ── Constants ──
 local function getConstants(): { [string]: any }
-	local pkg = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local pkg = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if not pkg then return {} end
 	local shared = pkg:FindFirstChild("Shared")
 	if not shared then return {} end
@@ -5520,7 +5520,7 @@ return HealthBarController :: HealthBarController
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   InventoryController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/InventoryController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/InventoryController
 -- Purpose:  Open a grid-based inventory UI from InventoryTemplate.
 --           Populates Grid with one ImageButton slot per item.
 -- ─────────────────────────────────────────────────────────────
@@ -5553,7 +5553,7 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 
 -- ── Constants ──
 local function getConstants(): { [string]: any }
-	local pkg = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local pkg = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if not pkg then return {} end
 	local shared = pkg:FindFirstChild("Shared")
 	if not shared then return {} end
@@ -5715,7 +5715,7 @@ return InventoryController :: InventoryController
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- InviteToast.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/InviteToast
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/InviteToast
 -- Purpose : Subscribes to Friend / Guild / Party Inbound RemoteEvents and
 --           surfaces a toast for each "invite" / "request" event. The toast is
 --           supposed to expose Accept and Decline actions, but the current
@@ -5743,7 +5743,7 @@ if not RunService:IsClient() then
 end
 
 local Toast = require(script.Parent:WaitForChild("Toast")) :: any
-local Gaxia = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local Gaxia = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 
 local function waitRemote(folderName: string, name: string): Instance?
 	local Events = ReplicatedStorage:WaitForChild("Events", 10)
@@ -5842,7 +5842,7 @@ return true
                 <string name="Source"><![CDATA[--!strict
 -- ────────────────────────────────────────────────────────
 -- Module:   LoadingScreenController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/LoadingScreenController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/LoadingScreenController
 -- Purpose:  Drive the (otherwise unreachable) LoadingScreenTemplate. Owns a
 --           full-screen ScreenGui in PlayerGui, tweens the ProgressBar.Fill
 --           width on SetProgress(0..1), updates the Status label on
@@ -5850,7 +5850,7 @@ return true
 --           overlay above all gameplay UI.
 --
 -- Usage (client):
---   local Gaxia = require(ReplicatedStorage.Gaxia_Packages)
+--   local Gaxia = require(ReplicatedStorage.__GaxPkgs)
 --   Gaxia.UI.LoadingScreenController.Show()
 --   Gaxia.UI.LoadingScreenController.SetStatus("Loading world…")
 --   Gaxia.UI.LoadingScreenController.SetProgress(0.5)
@@ -6054,7 +6054,7 @@ return LoadingScreenController :: LoadingScreenController
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   MenuController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/MenuController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/MenuController
 -- Purpose:  Open/close modal menus from MenuTemplate.
 --           Tracks open menus to prevent duplicates.
 -- ─────────────────────────────────────────────────────────────
@@ -6082,7 +6082,7 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 
 -- ── Constants ──
 local function getConstants(): { [string]: any }
-	local pkg = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local pkg = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if not pkg then return {} end
 	local shared = pkg:FindFirstChild("Shared")
 	if not shared then return {} end
@@ -6218,7 +6218,7 @@ return MenuController :: MenuController
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Motion.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Motion
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Motion
 -- Purpose : UI motion presets — the polish layer over raw TweenService. Every
 --           menu re-hand-rolls fade/slide/pop/shake with copy-pasted TweenInfo
 --           and forgotten cleanup. Motion gives named enter/exit transitions
@@ -6366,7 +6366,7 @@ return Motion
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   NotificationService
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/NotificationService
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/NotificationService
 -- Purpose:  Toast notifications. Clones NotificationTemplate,
 --           stacks top-right, auto-dismisses, supports type-colors.
 -- ─────────────────────────────────────────────────────────────
@@ -6395,7 +6395,7 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 -- ── Constants ──
 -- Constants module is optional; fall back to literal defaults if missing.
 local function getConstants(): { [string]: any }
-	local pkg = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local pkg = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if not pkg then return {} end
 	local shared = pkg:FindFirstChild("Shared")
 	if not shared then return {} end
@@ -6562,7 +6562,7 @@ return NotificationService :: NotificationService
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   PetController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/PetController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/PetController
 -- Purpose:  Client UI for the stat-boost pet system (server: Gaxia.Pet).
 --           Shows owned pets in a grid, lets the player buy an egg and
 --           equip/unequip up to N pets, and displays the live Coins
@@ -6594,7 +6594,7 @@ end
 
 local UIController = require(script.Parent:WaitForChild("UIController"))
 local Toast = require(script.Parent:WaitForChild("Toast"))
--- Net via the shared package (Gaxia_Packages/init), same as every server service
+-- Net via the shared package (__GaxPkgs/init), same as every server service
 -- consumes it — survives a Shared/ folder move that a hand-counted path would not.
 local SharedPkg = require(script.Parent.Parent.Parent) :: any
 local Net = SharedPkg.Net
@@ -6971,7 +6971,7 @@ return PetController :: PetController
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- RebindMenu.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/RebindMenu
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/RebindMenu
 -- Purpose : The settings-menu side of input rebinding. InputManager already
 --           does Bind/Rebind/IsHeld over ContextActionService, but there was no
 --           way to (a) capture "press any key" from the player and (b) render
@@ -7176,7 +7176,7 @@ return RebindMenu
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Responsive.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Responsive
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Responsive
 -- Purpose : Make UI fit phones / tablets / console / desktop. Templates size in
 --           raw pixels (UDim2.fromOffset) with no scaling — modals overflow
 --           phones and shrink on a TV, and most Roblox sessions are mobile.
@@ -7283,7 +7283,7 @@ return Responsive
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Router.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Router
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Router
 -- Purpose : Screen-stack navigator + unified z-ordering. Register named screens
 --           (a builder that returns the content GuiObject), then Push/Pop/
 --           Replace them. Each screen lives in its own ScreenGui with an
@@ -7409,7 +7409,7 @@ return Router
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- StateBinding.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/StateBinding
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/StateBinding
 -- Purpose : Reactively bind a GUI property to a ReplicatedState key so the HUD
 --           updates on change instead of polling every frame / 0.2s. Bind()
 --           applies the value immediately and on every OnChanged, with an
@@ -7482,7 +7482,7 @@ return StateBinding :: StateBinding
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   Templates
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Templates
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Templates
 -- Purpose:  Code-first builders for all 10 Gaxia_UI templates.
 --           Replaces the legacy `StarterGui/Gaxia_UI/Templates.rbxm`
 --           binary so every template lives in version-controllable
@@ -8040,7 +8040,7 @@ return Templates
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Toast.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/Toast
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/Toast
 -- Purpose : Transient toast notifications with a real FIFO queue. The existing
 --           NotificationService stacks template clones and *drops the oldest*
 --           when full — a burst of pickups silently eats notifications. Toast
@@ -8237,7 +8237,7 @@ return Toast
                 <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module:   UIController
--- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/UIController
+-- Location: ReplicatedStorage/__GaxPkgs/Client/UI/UIController
 -- Purpose:  Central UI manager. Builds templates via the code-first
 --           Templates module (no .rbxm binary), and exposes convenience
 --           getters for HUD / Overlays under PlayerGui.Gaxia_UI.
@@ -8367,7 +8367,7 @@ return UIController :: UIController
               <string name="Source"><![CDATA[--!strict
 --[[
 	CentralManager.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/CentralManager
+	Location: ReplicatedStorage/__GaxPkgs/Shared/CentralManager
 	Purpose: Runs named periodic tasks on one Heartbeat connection.
 ]]
 
@@ -8691,7 +8691,7 @@ return require(script.Parent.Parent.Packages.Comm)
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Command.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Command
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Command
 -- Purpose : High-level command pattern over NetService. Instead of one
 --           RemoteEvent per action, the server registers NAMED commands (each
 --           with an optional Guard schema + handler) and clients Send(name,
@@ -8830,7 +8830,7 @@ return require(script.Parent.Parent.Packages.Component)
               <string name="Source"><![CDATA[--!strict
 -- ============================================================
 -- Constants (ModuleScript)
--- Location : ReplicatedStorage/Gaxia_Packages/Shared/Constants
+-- Location : ReplicatedStorage/__GaxPkgs/Shared/Constants
 -- Purpose  : Single source of truth for all framework-wide
 --            numeric and string constants. Frozen at load time
 --            so values cannot be mutated at runtime.
@@ -8853,7 +8853,7 @@ local Constants: { [string]: any } = table.freeze({
 	REMOTE_CONCURRENCY_DEFAULT = 4, -- in-flight handlers/player/RPC
 
 	-- ── Anti-cheat thresholds ────────────────────────────────
-	-- MOVED to ServerStorage/Gaxia_Packages_Server/Config.AntiCheat — kept
+	-- MOVED to ServerStorage/__GaxPkgs_Server/Config.AntiCheat — kept
 	-- server-private (NOT replicated) so cheat clients cannot read tolerances
 	-- to tune around them. Detectors + orchestrator require() that Config now.
 
@@ -8879,7 +8879,7 @@ return Constants
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Flags.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Flags
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Flags
 -- Purpose : Runtime feature flags / config overrides on top of ReplicatedState.
 --           Server Set()s a flag and it replicates to every client (read via
 --           Get/IsEnabled/OnChanged). Lets you toggle a misbehaving AntiCheat
@@ -8978,7 +8978,7 @@ return require(script.Parent.Parent.Packages.T)
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- GuiCodec.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/GuiCodec
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/GuiCodec
 -- Purpose : Two-way GUI ⇄ code converter so a UI can be designed visually in
 --           Studio (Instances) AND version-controlled as text. ToCode() walks a
 --           GuiObject subtree and emits Luau that rebuilds it via make(className,
@@ -9166,7 +9166,7 @@ return require(script.Parent.Parent.Packages.Janitor)
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Localization.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Localization
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Localization
 -- Purpose : i18n seam — a single chokepoint every user-facing string flows
 --           through, so a game can ship one language now and add more later
 --           without re-touching every UI file. Load(locale, table) registers a
@@ -9279,7 +9279,7 @@ return Localization
               <string name="Source"><![CDATA[--!strict
 --[[
 	Logger.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/Logger
+	Location: ReplicatedStorage/__GaxPkgs/Shared/Logger
 	Purpose: Lightweight leveled logger with scoped child loggers and
 	         positional `{}` placeholder substitution.
 
@@ -9427,7 +9427,7 @@ return require(script.Parent.Parent.Packages.Janitor)
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- MockPlayer.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/MockPlayer.lua
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/MockPlayer.lua
 -- Purpose:  Fake Player-like object for unit tests so server-side
 --           code that takes a Player can be exercised without a
 --           real client session.
@@ -9527,7 +9527,7 @@ return MockPlayer
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : NetProtocol
-	Location: ReplicatedStorage.Gaxia_Packages.Shared.NetProtocol
+	Location: ReplicatedStorage.__GaxPkgs.Shared.NetProtocol
 	Purpose : Pure, bounded helpers for inbound network requests. This module
 	          deliberately has no Remote connections or gameplay knowledge;
 	          NetService owns transport and calls these helpers before a handler.
@@ -9860,7 +9860,7 @@ return NetProtocol
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : NetService
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/NetService
+	Location: ReplicatedStorage/__GaxPkgs/Shared/NetService
 	Purpose : Centralised RemoteEvent/RemoteFunction wrapper. Auto-creates
 	          remotes under ReplicatedStorage.Events.Net and owns their inbound
 	          connections. The server applies global + per-RPC rate gates before
@@ -10091,7 +10091,7 @@ local function getAntiCheat(): any
 	if _antiCheatRef ~= nil then
 		return _antiCheatRef
 	end
-	local pkg = ServerStorage:FindFirstChild("Gaxia_Packages_Server")
+	local pkg = ServerStorage:FindFirstChild("__GaxPkgs_Server")
 	if not pkg then
 		return nil
 	end
@@ -10962,7 +10962,7 @@ return require(script.Parent.Parent.Packages.Observers)
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- PerformanceBenchmark.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/PerformanceBenchmark.lua
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/PerformanceBenchmark.lua
 -- Purpose:  Microbenchmark utility — time a function over N
 --           iterations and report min/avg/max, or compare two.
 -- ─────────────────────────────────────────────────────────────
@@ -11074,7 +11074,7 @@ return PerformanceBenchmark
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module : PerformanceMonitor
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/PerformanceMonitor
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/PerformanceMonitor
 -- Purpose : Cross-context (client + server) performance helpers:
 --           rolling-average FPS, memory usage, network ping,
 --           and a per-frame Signal. Single Heartbeat subscription
@@ -11087,7 +11087,7 @@ local Players           = game:GetService("Players")
 local ScriptContext     = game:GetService("ScriptContext")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 local PerformanceMonitor = {}
@@ -11178,7 +11178,7 @@ return PerformanceMonitor
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Pool.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Pool
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Pool
 -- Purpose : Object pool. Reuse instances (effects, projectiles, particle
 --           bursts, repeated parts) instead of create+destroy churn — one of
 --           the top Roblox perf costs. Get() reuses a freed object or makes a
@@ -13247,7 +13247,7 @@ return Promise
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Random.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Random
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Random
 -- Purpose : Seeded, testable RNG wrapper. Named reproducible streams +
 --           Int/Float/Bool/Choice/Weighted/Shuffle so loot, crits and spawns
 --           are auditable (replay a disputed roll) and unit-testable instead
@@ -13382,7 +13382,7 @@ return RandomService
               <string name="Source"><![CDATA[--!strict
 --[[
 	Raycaster.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/Raycaster
+	Location: ReplicatedStorage/__GaxPkgs/Shared/Raycaster
 	Purpose: Builder-style wrapper around RaycastParams + workspace:Raycast.
 	         Lets us chain configuration, then cast from arbitrary origins,
 	         the camera, or the local player's mouse.
@@ -13857,7 +13857,7 @@ return RemoteObfuscator
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ReplicatedState
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/ReplicatedState
+	Location: ReplicatedStorage/__GaxPkgs/Shared/ReplicatedState
 	Purpose : Reactive server→client state sync via Folder attributes. Roblox
 	          attributes replicate for free and fire `GetAttributeChangedSignal`
 	          on the client, so we lean on the engine instead of rolling our
@@ -14067,7 +14067,7 @@ return State
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Scheduler.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Scheduler
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Scheduler
 -- Purpose : Timing helpers — After / Every / Debounce / Throttle / Stopwatch —
 --           so callers stop re-rolling their own task.delay + debounce flags.
 --
@@ -14166,7 +14166,7 @@ return Scheduler
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Serializer.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Serializer
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Serializer
 -- Purpose : Encode/decode nested tables to a JSON string, round-tripping the
 --           common Roblox value types (Vector3/Vector2/CFrame/Color3) that
 --           plain JSON drops. Closes ReplicatedState's "scalars only" gap —
@@ -14257,13 +14257,13 @@ return Serializer
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Settings.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Settings
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Settings
 -- Purpose : Small client migration API for SettingsService. It replaces the
 --           legacy `ReplicatedStorage.Events.Gaxia_Settings:InvokeServer(...)`
 --           bridge with typed logical RPCs through `Gaxia.Net.Client.Invoke`.
 --
 -- Client use:
---   local Settings = require(ReplicatedStorage.Gaxia_Packages.Shared.Settings)
+--   local Settings = require(ReplicatedStorage.__GaxPkgs.Shared.Settings)
 --   local musicEnabled = Settings.Get("Music") -- value or nil
 --   local all = Settings.GetAll()               -- table (empty on rejection)
 --   local saved = Settings.Set("Music", false) -- boolean
@@ -14357,7 +14357,7 @@ return require(script.Parent.Parent.Packages.Symbol)
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- TestRunner.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/TestRunner.lua
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/TestRunner.lua
 -- Purpose:  Minimal in-game test framework (Suite/It/Expect) so
 --           gameplay code can be unit-tested without external deps.
 -- ─────────────────────────────────────────────────────────────
@@ -14580,7 +14580,7 @@ return TestRunner
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Theme.lua
--- Location: ReplicatedStorage/Gaxia_Packages/Shared/Theme
+-- Location: ReplicatedStorage/__GaxPkgs/Shared/Theme
 -- Purpose : Single source of UI design tokens (color / font / spacing / radius).
 --           The dark palette was duplicated as literal Color3.fromRGB across
 --           Templates + DialogSystem + Tooltip + HUD + Inventory + Notification
@@ -14695,7 +14695,7 @@ return require(script.Parent.Parent.Packages.Trove)
               <string name="Source"><![CDATA[--!strict
 --[[
 	TweenUtil.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/TweenUtil
+	Location: ReplicatedStorage/__GaxPkgs/Shared/TweenUtil
 	Purpose: Convenience layer over TweenService — presets, table-to-TweenInfo,
 	         play-and-forget, promise-based completion, and sequential chains.
 --]]
@@ -14819,7 +14819,7 @@ return TweenUtil
                 <string name="Source"><![CDATA[--!strict
 -- ============================================================
 -- Debug (ModuleScript)
--- Location : ReplicatedStorage/Gaxia_Packages/Shared/Util/Debug
+-- Location : ReplicatedStorage/__GaxPkgs/Shared/Util/Debug
 -- Purpose  : Developer-facing diagnostics — pretty printer,
 --            stack traces, execution timing, property watch,
 --            and a formatted assert.
@@ -14939,7 +14939,7 @@ return Debug
                 <string name="Source"><![CDATA[--!strict
 --[[
 	Instance.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/Util/Instance
+	Location: ReplicatedStorage/__GaxPkgs/Shared/Util/Instance
 	Purpose: Helpers for finding, configuring, cloning, and tagging
 	         Roblox Instances. Module name shadows global Instance —
 	         that's intentional; require under a different local if needed.
@@ -15059,7 +15059,7 @@ return InstanceUtil
                 <string name="Source"><![CDATA[--!strict
 --[[
 	Math.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/Util/Math
+	Location: ReplicatedStorage/__GaxPkgs/Shared/Util/Math
 	Purpose: Numerical helpers for interpolation, rounding, ranges, and
 	         random sampling. All functions are pure.
 --]]
@@ -15167,7 +15167,7 @@ return Math
                 <string name="Source"><![CDATA[--!strict
 --[[
 	Player.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/Util/Player
+	Location: ReplicatedStorage/__GaxPkgs/Shared/Util/Player
 	Purpose: Character/humanoid/HRP access plus lifecycle event helpers.
 	         All getters can yield up to `timeout` seconds; check for nil.
 --]]
@@ -15280,7 +15280,7 @@ return PlayerUtil
                 <string name="Source"><![CDATA[--!strict
 --[[
 	String.lua
-	Location: ReplicatedStorage/Gaxia_Packages/Shared/Util/String
+	Location: ReplicatedStorage/__GaxPkgs/Shared/Util/String
 	Purpose: String manipulation, formatting, and parsing helpers.
 	         All functions return new strings (Lua strings are immutable).
 --]]
@@ -29240,7 +29240,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 -- ── Master loader ──────────────────────────────────────────────
 -- GaxiaServer is the namespace returned by the server master init module.
-local GaxiaServer = require(ServerStorage:WaitForChild("Gaxia_Packages_Server")) :: any
+local GaxiaServer = require(ServerStorage:WaitForChild("__GaxPkgs_Server")) :: any
 
 -- ── Force-load Lib services ───────────────────────────────────
 -- The Lib namespace is a lazy proxy: accessing GaxiaServer.<Name> requires
@@ -29298,7 +29298,7 @@ end
 -- Requiring the orchestrator runs its loader which auto-discovers every
 -- sibling detector ModuleScript and starts the shared sampler loop.
 local AntiCheat =
-	require(ServerStorage:WaitForChild("Gaxia_Packages_Server"):WaitForChild("AntiCheat")) :: any
+	require(ServerStorage:WaitForChild("__GaxPkgs_Server"):WaitForChild("AntiCheat")) :: any
 
 -- ── Single enforcement owner ──────────────────────────────────
 -- Detectors only emit evidence/action candidates. This module owns every
@@ -29324,15 +29324,15 @@ print("[Gaxia_ServerBootstrap] complete — services + AntiCheat online")
       </Properties>
       <Item class="ModuleScript" referent="177">
         <Properties>
-          <string name="Name">Gaxia_Packages_Server</string>
+          <string name="Name">__GaxPkgs_Server</string>
           <string name="Source"><![CDATA[--!strict
 -- ============================================================
 -- init (ModuleScript)
--- Location : ServerStorage/Gaxia_Packages_Server
+-- Location : ServerStorage/__GaxPkgs_Server
 -- Purpose  : Master lazy-loading loader for server-side Gaxia
 --            packages. Exposes Lib/ services and AntiCheat/
 --            namespace, and re-exports ReplicatedStorage.
---            Gaxia_Packages as .Shared for cross-context access.
+--            __GaxPkgs as .Shared for cross-context access.
 -- ============================================================
 
 -- ── Services ─────────────────────────────────────────────────
@@ -29348,7 +29348,7 @@ local RunService = game:GetService("RunService")
 -- full IntelliSense for every server service + AntiCheat detector.
 --
 -- Consumer usage:
---     local GaxiaServer = require(ServerStorage.Gaxia_Packages_Server)
+--     local GaxiaServer = require(ServerStorage.__GaxPkgs_Server)
 --     GaxiaServer.Data.Get(player, "Coins")  -- ← autocompletes
 --     GaxiaServer.Economy.Add(p, "Coins", 100) -- ← autocompletes
 --     GaxiaServer.AntiCheat.Flag(p, "Speed", "soft", "server") -- ← autocompletes
@@ -29359,7 +29359,7 @@ export type GaxiaServerPackage = {
 	-- ── Shared re-export (full Gaxia shape) ──
 	-- Drill into .init explicitly — Roblox runtime require does NOT auto-
 	-- resolve `Folder/init` (that is a Rojo build-time convention only).
-	Shared: typeof(require(ReplicatedStorage:WaitForChild("Gaxia_Packages"))),
+	Shared: typeof(require(ReplicatedStorage:WaitForChild("__GaxPkgs"))),
 
 	-- ── Lib services (accessed via semantic keys) ──
 	Data: typeof(require(script.Lib.DataManager)),
@@ -29444,12 +29444,12 @@ export type GaxiaServerPackage = {
 -- permit that dual-context harness while continuing to reject an actual
 -- client-only LocalScript require.
 if RunService:IsClient() and not RunService:IsServer() then
-	error("[Gaxia_Packages_Server] Cannot require server package from the client.")
+	error("[__GaxPkgs_Server] Cannot require server package from the client.")
 end
 
 -- ── Constants ────────────────────────────────────────────────
 
-local TAG_NAME: string = "Gaxia_Packages"
+local TAG_NAME: string = "__GaxPkgs"
 
 -- Maps short server-side keys to their full ModuleScript names
 local LIB_KEY_MAP: { [string]: string } = {
@@ -29520,7 +29520,7 @@ local moduleCache: { [string]: any } = {}
 local function safeRequire(mod: ModuleScript, label: string): any?
 	local ok, result = pcall(require, mod)
 	if not ok then
-		warn(`[Gaxia_Packages_Server] Failed to require '{label}': {tostring(result)}`)
+		warn(`[__GaxPkgs_Server] Failed to require '{label}': {tostring(result)}`)
 		return nil
 	end
 	return result
@@ -29541,7 +29541,7 @@ end
 -- ── Auto-tagger ──────────────────────────────────────────────
 
 local function autoTagDescendants(): ()
-	-- script.Parent is the Gaxia_Packages_Server Folder; script is the `init`
+	-- script.Parent is the __GaxPkgs_Server Folder; script is the `init`
 	-- ModuleScript (sibling). Tag the package root + all its descendants.
 	local packageRoot = script.Parent :: Instance
 	if not CollectionService:HasTag(packageRoot, TAG_NAME) then
@@ -29567,7 +29567,7 @@ local function makeNamespaceProxy(folder: Instance, prefix: string): { [string]:
 			end
 			local mod = resolveChild(folder, key)
 			if mod == nil then
-				warn(`[Gaxia_Packages_Server] '{prefix}.{key}' not found in {folder:GetFullName()}`)
+				warn(`[__GaxPkgs_Server] '{prefix}.{key}' not found in {folder:GetFullName()}`)
 				return nil
 			end
 			local result = safeRequire(mod, `{prefix}.{key}`)
@@ -29583,28 +29583,28 @@ end
 
 local function buildGaxiaServer(): { [string]: any }
 	-- Lib/ and AntiCheat/ are siblings of this `init` ModuleScript under the
-	-- Gaxia_Packages_Server folder, not children of `init`.
+	-- __GaxPkgs_Server folder, not children of `init`.
 	local packageRoot: ModuleScript = script :: ModuleScript
 	local libFolder: Folder = packageRoot:WaitForChild("Lib") :: Folder
 	local antiCheatFolder: Folder = packageRoot:WaitForChild("AntiCheat") :: Folder
 
 	autoTagDescendants()
 
-	-- Re-export ReplicatedStorage.Gaxia_Packages as .Shared
-	-- The Gaxia_Packages instance is a Folder, not a ModuleScript — its child
+	-- Re-export ReplicatedStorage.__GaxPkgs as .Shared
+	-- The __GaxPkgs instance is a Folder, not a ModuleScript — its child
 	-- `init` is the actual loader (Rojo's "init.lua" convention is build-time
 	-- only, so at runtime we must drill in manually).
-	local sharedFolder: Instance? = ReplicatedStorage:WaitForChild("Gaxia_Packages", 10)
+	local sharedFolder: Instance? = ReplicatedStorage:WaitForChild("__GaxPkgs", 10)
 	local sharedInitMod: Instance? = if sharedFolder then sharedFolder else nil
 	local sharedPackage: { [string]: any } = {}
 	if sharedInitMod and sharedInitMod:IsA("ModuleScript") then
-		local loaded = safeRequire(sharedInitMod :: ModuleScript, "Gaxia_Packages.init")
+		local loaded = safeRequire(sharedInitMod :: ModuleScript, "__GaxPkgs.init")
 		if loaded then
 			sharedPackage = loaded
 		end
 	else
 		warn(
-			"[Gaxia_Packages_Server] Could not find ReplicatedStorage.Gaxia_Packages.init ModuleScript"
+			"[__GaxPkgs_Server] Could not find ReplicatedStorage.__GaxPkgs.init ModuleScript"
 		)
 	end
 
@@ -29623,7 +29623,7 @@ local function buildGaxiaServer(): { [string]: any }
 			antiCheatModule = loaded
 		end
 	else
-		warn("[Gaxia_Packages_Server] AntiCheat not found — AntiCheat namespace will be empty")
+		warn("[__GaxPkgs_Server] AntiCheat not found — AntiCheat namespace will be empty")
 	end
 
 	-- ── Root Table ───────────────────────────────────────────
@@ -29679,7 +29679,7 @@ local function buildGaxiaServer(): { [string]: any }
 	-- Runtime version stamp (direct field — bypasses the lazy __index proxy).
 	GaxiaServer.VERSION = "1.0.0"
 
-	print(`[Gaxia_Packages_Server] loaded v{GaxiaServer.VERSION}`)
+	print(`[__GaxPkgs_Server] loaded v{GaxiaServer.VERSION}`)
 	return GaxiaServer
 end
 
@@ -29696,7 +29696,7 @@ return buildGaxiaServer() :: GaxiaServerPackage
             <string name="Source"><![CDATA[--!strict
 --[[
 	Module : AntiCheat
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.init
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.init
 	Purpose : Anti-cheat orchestrator. Runs a single shared sampler loop that
 	          builds a per-player snapshot every Constants.SAMPLER_INTERVAL,
 	          then dispatches it to every registered detector. Detectors that
@@ -29718,7 +29718,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- ── Shared ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Server config ──
@@ -29726,7 +29726,7 @@ local Signal = SharedPkg.Signal
 -- required THROUGH the server loader's no-yield __index metamethod; WaitForChild
 -- yields → "attempt to yield across metamethod/C-call boundary". Config sits at
 -- the package ROOT (sibling of the AntiCheat folder), so script.Parent.Parent is
--- Gaxia_Packages_Server. Its body is a pure table (no yields), so require is safe.
+-- __GaxPkgs_Server. Its body is a pure table (no yields), so require is safe.
 local Config = require(script.Parent:FindFirstChild("Config") :: ModuleScript) :: any
 local AntiCheatConfig = Config.AntiCheat
 
@@ -30212,7 +30212,7 @@ return AntiCheat
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : AnimationGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.AnimationGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.AnimationGuard
 	Purpose : Whitelist of legal AnimationIds. Listens for AnimationPlayed on
 	          each player's Humanoid and flags ids that are not in the
 	          whitelist. The whitelist is seeded from ServerStorage.Assets and
@@ -30224,10 +30224,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
--- ── Config (server-side, see ServerStorage/Gaxia_Packages_Server/Config) ──
+-- ── Config (server-side, see ServerStorage/__GaxPkgs_Server/Config) ──
 -- FindFirstChild (not WaitForChild): detectors are required THROUGH the server
 -- loader's no-yield __index metamethod; WaitForChild would yield across that
 -- boundary. Config's body is a pure table (no yields), so require is safe.
@@ -30393,7 +30393,7 @@ return AnimationGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : BackpackGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.BackpackGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.BackpackGuard
 	Purpose : Detects Tools that appear in a Player.Backpack or Character
 	          without coming from the server's authorised pathway. Pairs with
 	          ToolService — any Tool that lacks a tracked UID attribute is
@@ -30408,10 +30408,10 @@ return AnimationGuard
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
--- ── Config (server-side, see ServerStorage/Gaxia_Packages_Server/Config) ──
+-- ── Config (server-side, see ServerStorage/__GaxPkgs_Server/Config) ──
 -- FindFirstChild (not WaitForChild): detectors are required THROUGH the server
 -- loader's no-yield __index metamethod; WaitForChild would yield across that
 -- boundary. Config's body is a pure table (no yields), so require is safe.
@@ -30558,7 +30558,7 @@ return BackpackGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : CombatGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.CombatGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.CombatGuard
 	Purpose : Watches Humanoid.HealthChanged on every player. A health DROP
 	          without a recent `RegisterDamage` call means the change did not
 	          go through the game's authorised combat pathway — likely an
@@ -30579,10 +30579,10 @@ return BackpackGuard
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
--- ── Config (server-side, see ServerStorage/Gaxia_Packages_Server/Config) ──
+-- ── Config (server-side, see ServerStorage/__GaxPkgs_Server/Config) ──
 -- FindFirstChild (not WaitForChild): detectors are required THROUGH the server
 -- loader's no-yield __index metamethod; WaitForChild would yield across that
 -- boundary. Config's body is a pure table (no yields), so require is safe.
@@ -30703,7 +30703,7 @@ return CombatGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ExploitSignatureScanner
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.ExploitSignatureScanner
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.ExploitSignatureScanner
 	Purpose : Reacts to client-side reports from the bounded AntiCheat.Report
 	          Net RPC. The CLIENT can detect things the server cannot — for
 	          example: unexpected getfenv/getrenv mutation, foreign ScreenGui
@@ -30792,10 +30792,10 @@ local function isReportPayload(payload: any): boolean
 end
 
 local function getNet(): any
-	local packageRoot = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
-	assert(packageRoot, "[ExploitSignatureScanner] ReplicatedStorage.Gaxia_Packages missing")
+	local packageRoot = ReplicatedStorage:FindFirstChild("__GaxPkgs")
+	assert(packageRoot, "[ExploitSignatureScanner] ReplicatedStorage.__GaxPkgs missing")
 	local shared = packageRoot:FindFirstChild("Shared")
-	assert(shared, "[ExploitSignatureScanner] Gaxia_Packages.Shared missing")
+	assert(shared, "[ExploitSignatureScanner] __GaxPkgs.Shared missing")
 	local netModule = shared:FindFirstChild("NetService")
 	assert(
 		netModule and netModule:IsA("ModuleScript"),
@@ -30833,7 +30833,7 @@ return ExploitSignatureScanner
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : FlyDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.FlyDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.FlyDetector
 	Purpose : Flags sustained upward Y velocity while the Humanoid is NOT in
 	          a state that legitimately produces lift (Jumping, Freefall,
 	          Climbing, Swimming). Single-tick spikes are tolerated.
@@ -30841,7 +30841,7 @@ return ExploitSignatureScanner
 
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Constants = SharedPkg.Constants or {}
 
 -- Server Config lives at the package root (sibling of the AntiCheat folder).
@@ -30907,7 +30907,7 @@ return FlyDetector
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : HeartbeatGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.HeartbeatGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.HeartbeatGuard
 	Purpose : Detects players whose ClientAntiCheat has been disabled (module
 	          deleted, RemoteEvent removed, script context tampered) by
 	          requiring a periodic heartbeat from the client. Missed heartbeats
@@ -30916,7 +30916,7 @@ return FlyDetector
 	          automated punishment by itself.
 
 	WHY this exists:
-	  An exploiter could delete ReplicatedStorage.Gaxia_Packages.Client.ClientAntiCheat
+	  An exploiter could delete ReplicatedStorage.__GaxPkgs.Client.ClientAntiCheat
 	  to silence client reports. The heartbeat channel is independent
 	  (AntiCheat.Heartbeat) and
 	  *expects* presence — silence is itself a signal.
@@ -30957,10 +30957,10 @@ local function isHeartbeatPayload(payload: any): boolean
 end
 
 local function getNet(): any
-	local packageRoot = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
-	assert(packageRoot, "[HeartbeatGuard] ReplicatedStorage.Gaxia_Packages missing")
+	local packageRoot = ReplicatedStorage:FindFirstChild("__GaxPkgs")
+	assert(packageRoot, "[HeartbeatGuard] ReplicatedStorage.__GaxPkgs missing")
 	local shared = packageRoot:FindFirstChild("Shared")
-	assert(shared, "[HeartbeatGuard] Gaxia_Packages.Shared missing")
+	assert(shared, "[HeartbeatGuard] __GaxPkgs.Shared missing")
 	local netModule = shared:FindFirstChild("NetService")
 	assert(
 		netModule and netModule:IsA("ModuleScript"),
@@ -31042,7 +31042,7 @@ return HeartbeatGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : HeuristicDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.HeuristicDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.HeuristicDetector
 	Purpose : Catches sub-threshold cheats the per-tick detectors miss. Keeps a
 	          rolling window of each player's horizontal speed; a speedhack tuned
 	          to stay JUST under SpeedDetector's 1.5x cap still shows up here as a
@@ -31133,7 +31133,7 @@ return HeuristicDetector
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : HumanoidStateGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.HumanoidStateGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.HumanoidStateGuard
 	Purpose : Flags impossible Humanoid state transitions and state/environment
 	          mismatches:
 	            • Climbing without a TrussPart / Ladder within reach.
@@ -31146,7 +31146,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
 -- Server config (FindFirstChild = no-yield; Config is a pure table at the package
@@ -31338,7 +31338,7 @@ return HumanoidStateGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : NoClipDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.NoClipDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.NoClipDetector
 	Purpose : Flags the player when their HRP centre is genuinely embedded
 	          inside CanCollide=true geometry — i.e. the engine's physics
 	          could not push them back out. Combines an HRP-core overlap
@@ -31348,7 +31348,7 @@ return HumanoidStateGuard
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Constants = SharedPkg.Constants or {}
 
 -- Server Config lives at the package root (sibling of the AntiCheat folder).
@@ -31451,7 +31451,7 @@ return NoClipDetector
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : RemoteTrap
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.RemoteTrap
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.RemoteTrap
 	Purpose : Observe-only tripwires for client calls that no shipped client
 	          should make. A honeypot RemoteEvent has no game behavior, while
 	          outbound-only RemoteEvents report a wrong-direction attempt.
@@ -31573,7 +31573,7 @@ return RemoteTrap
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : SpeedDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.SpeedDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.SpeedDetector
 	Purpose : Flags horizontal speed that exceeds Humanoid.WalkSpeed scaled by
 	          SPEED_TOLERANCE_MULTIPLIER. Requires 2 consecutive over-speed
 	          ticks to avoid false positives from explosions / knockbacks.
@@ -31581,7 +31581,7 @@ return RemoteTrap
 
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Constants = SharedPkg.Constants or {}
 
 -- Server Config lives at the package root (sibling of the AntiCheat folder).
@@ -31648,7 +31648,7 @@ return SpeedDetector
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : StatGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.StatGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.StatGuard
 	Purpose : Watches leaderstats IntValue/NumberValue changes and flags any
 	          increase that did NOT originate from EconomyService. Event-driven
 	          via :GetPropertyChangedSignal("Value") — zero idle cost.
@@ -31662,10 +31662,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Janitor = SharedPkg.Janitor
 
--- ── Config (server-side, see ServerStorage/Gaxia_Packages_Server/Config) ──
+-- ── Config (server-side, see ServerStorage/__GaxPkgs_Server/Config) ──
 -- FindFirstChild (not WaitForChild): detectors are required THROUGH the server
 -- loader's no-yield __index metamethod; WaitForChild would yield across that
 -- boundary. Config's body is a pure table (no yields), so require is safe.
@@ -31790,7 +31790,7 @@ return StatGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : TeleportDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.TeleportDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.TeleportDetector
 	Purpose : Flags HRP position deltas larger than TELEPORT_MAX_DELTA between
 	          consecutive samples. Ignores ticks where the character re-spawned
 	          or where state changed (e.g. Seated → Running can shift position).
@@ -31798,7 +31798,7 @@ return StatGuard
 
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Constants = SharedPkg.Constants or {}
 
 -- Server Config lives at the package root (sibling of the AntiCheat folder).
@@ -31855,7 +31855,7 @@ return TeleportDetector
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ToolDuplicationGuard
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.ToolDuplicationGuard
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.ToolDuplicationGuard
 	Purpose : Pairs with ToolService — listens for Tool.OnDuplicate and converts
 	          the destroy event into an AntiCheat flag against the player who
 	          owns the duplicate. Also scans existing Backpack/Character on join
@@ -31865,7 +31865,7 @@ return TeleportDetector
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
--- ── Config (server-side, see ServerStorage/Gaxia_Packages_Server/Config) ──
+-- ── Config (server-side, see ServerStorage/__GaxPkgs_Server/Config) ──
 -- FindFirstChild (not WaitForChild): detectors are required THROUGH the server
 -- loader's no-yield __index metamethod; WaitForChild would yield across that
 -- boundary. Config's body is a pure table (no yields), so require is safe.
@@ -31976,7 +31976,7 @@ return ToolDuplicationGuard
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : WorldBoundsDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.WorldBoundsDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.WorldBoundsDetector
 	Purpose : Static AABB / kill-floor check. The velocity-delta detectors
 	          (Teleport, Fly) miss SLOW drift under the map or a gradual walk to
 	          far coordinates — a player can creep below the world or out to the
@@ -32019,10 +32019,10 @@ return WorldBoundsDetector
             <string name="Name">Config</string>
             <string name="Source"><![CDATA[--!strict
 -- Config/init.lua
--- Location : ServerStorage/Gaxia_Packages_Server/Config
+-- Location : ServerStorage/__GaxPkgs_Server/Config
 -- Purpose  : Aggregates per-API config children into one table.
 --
--- Access   : require(ServerStorage.Gaxia_Packages_Server).Config
+-- Access   : require(ServerStorage.__GaxPkgs_Server).Config
 --            e.g. Gaxia.Config.Data.StoreName
 --                 Gaxia.Config.AntiCheat.Teleport.MaxDelta
 --
@@ -32488,7 +32488,7 @@ return {
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AIService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AIService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AIService
 -- Purpose : NPC locomotion over PathfindingService. The framework had Raycaster
 --           but no pathfinding, so every game re-wrote ComputeAsync + waypoint-
 --           walking + jump handling + "stop the current move" bookkeeping (raid
@@ -32507,7 +32507,7 @@ local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local DEFAULT_AGENT: { [string]: any } = {
@@ -32664,7 +32664,7 @@ return AIService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AchievementSystem.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AchievementSystem
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AchievementSystem
 -- Purpose : Server-side achievement registry + persistent unlock
 --           tracking. Unlock IDs persist in Profile.Achievements
 --           (a {[id]=true} map). Conditions are evaluated on
@@ -32673,7 +32673,7 @@ return AIService
 
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Types ──
@@ -32817,7 +32817,7 @@ return AchievementSystem
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module : AdminCommands
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AdminCommands
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AdminCommands
 -- Purpose : Role-gated server-side admin command registry with
 --           persistent bans + roles via DataStore. Provides built-in
 --           moderation commands (kick/ban/teleport/give/etc.) and an
@@ -32837,14 +32837,14 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
 end
 
 -- ── Shared lib (Signal/Maid) ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 local Net = SharedPkg.Net
 
@@ -33045,7 +33045,7 @@ local function getAntiCheat(): any
 	if _antiCheatRef ~= nil then
 		return _antiCheatRef
 	end
-	local pkgRoot = (script.Parent :: any).Parent -- Gaxia_Packages_Server
+	local pkgRoot = (script.Parent :: any).Parent -- __GaxPkgs_Server
 	local acFolder = pkgRoot and pkgRoot:FindFirstChild("AntiCheat")
 	local initMod = acFolder and acFolder
 	if initMod and initMod:IsA("ModuleScript") then
@@ -34047,7 +34047,7 @@ return AdminCommands
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AnalyticsService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AnalyticsService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AnalyticsService
 -- Purpose : Typed event funnel. Track(player, event, props) routes to a single
 --           pluggable sink (default: print; games SetSink to GameAnalytics /
 --           PlayFab / Roblox AnalyticsService). Auto-subscribes the framework's
@@ -34063,7 +34063,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local Analytics = {}
@@ -34082,7 +34082,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -34151,7 +34151,7 @@ return Analytics
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AnimationService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AnimationService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AnimationService
 -- Purpose : Named animation playback over Animator. Register clips once; Play
 --           loads (and caches) the track on a model's Humanoid/AnimationController
 --           Animator and starts it with priority + fade/weight/speed, so combat
@@ -34287,7 +34287,7 @@ return AnimationService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AntiCheatAdmin.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AntiCheatAdmin
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AntiCheatAdmin
 -- Purpose : Moderator-facing AntiCheat dashboard as chat commands, registered
 --           through AdminCommands (role-gated, chat-bridged). Surfaces the
 --           AntiCheatJournal + flag counts + BanService so a moderator can
@@ -34314,7 +34314,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -34516,7 +34516,7 @@ return AntiCheatAdmin
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : AntiCheatEnforcement
-	Location: ServerStorage.Gaxia_Packages_Server.Lib.AntiCheatEnforcement
+	Location: ServerStorage.__GaxPkgs_Server.Lib.AntiCheatEnforcement
 	Purpose : The sole owner of automatic AntiCheat actions. Detector evidence
 	          and AntiCheat.OnAction candidates are deliberately separate from
 	          Kick/Ban decisions so untrusted client telemetry cannot punish a
@@ -34528,7 +34528,7 @@ return AntiCheatAdmin
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local Config = require(script.Parent.Parent:FindFirstChild("Config") :: ModuleScript) :: any
@@ -34803,7 +34803,7 @@ return Enforcement
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- AntiCheatJournal.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/AntiCheatJournal
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/AntiCheatJournal
 -- Purpose : Durability + visibility for AntiCheat. The orchestrator's flags
 --           vanished on shutdown (in-memory, cleared on leave) so false
 --           positives couldn't be audited and thresholds couldn't be tuned.
@@ -34822,7 +34822,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local MAX_BUFFER: number = 250 -- recent entries kept in memory
@@ -34873,7 +34873,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -35023,7 +35023,7 @@ return Journal
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- BanService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/BanService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/BanService
 -- Purpose : Persistent bans and the join gate used by moderation. Automatic
 --           AntiCheat policy lives only in AntiCheatEnforcement; this module
 --           persists explicit Ban/Unban calls and provides the shared staff
@@ -35037,7 +35037,7 @@ local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local Config = require(script.Parent.Parent:FindFirstChild("Config") :: ModuleScript) :: any
@@ -35325,7 +35325,7 @@ return BanService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Module : ChatCommandSystem
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/ChatCommandSystem
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/ChatCommandSystem
 -- Purpose : Parse slash-command chat messages, run typed arg
 --           coercion, gate by AdminCommands roles, and dispatch
 --           to registered handlers. Supports modern TextChatService
@@ -35336,7 +35336,7 @@ local Players           = game:GetService("Players")
 local TextChatService   = game:GetService("TextChatService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 -- Config-driven command prefix (default "/"). FindFirstChild: no-yield require.
@@ -35577,7 +35577,7 @@ ChatCommandSystem.Register("help", { args = { "string" }, help = "List commands 
 
 ChatCommandSystem.Register("credits", { help = "Show credits" },
 	function(_caller: Player, _args: { string }): string?
-		return "Powered by Gaxia_Packages"
+		return "Powered by __GaxPkgs"
 	end)
 
 -- ── Chat hooks ──
@@ -35653,7 +35653,7 @@ return ChatCommandSystem
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- CodexService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/CodexService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/CodexService
 -- Purpose : Collection / Pokédex registry — the spine of collect-em-all genres
 --           (bestiary, fish-dex, sticker album, mount log). A global catalog
 --           defines entries (rarity, set membership); per player it tracks
@@ -35672,7 +35672,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- Lazy DataManager (resolved at call-time; never yields in the module body).
@@ -35681,7 +35681,7 @@ local function getData(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.Data
@@ -35860,7 +35860,7 @@ return CodexService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- CooldownService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/CooldownService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/CooldownService
 -- Purpose : Server-authoritative cooldown / debounce primitive. One tested
 --           place for "can this action run yet?" so abilities, daily rewards,
 --           shop buys, quest claims, raids and remote handlers stop re-rolling
@@ -35887,7 +35887,7 @@ local function sweepInterval(): number
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.EConfig.Get("Cooldown.SweepInterval", (GaxiaServer.Config.Cooldown or {}).SweepInterval or SWEEP_INTERVAL)
@@ -36011,7 +36011,7 @@ return CooldownService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- CrossServerMessaging.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/CrossServerMessaging
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/CrossServerMessaging
 -- Purpose : MessagingService wrapper with JSON encode/decode and
 --           a token-bucket rate limiter so we stay well under the
 --           ~150/min per-server cap and never throw on transient
@@ -36024,7 +36024,7 @@ local MessagingService = game:GetService("MessagingService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Lazy server (Config + EConfig) — resolved at CALL-TIME, never module load ──
@@ -36034,7 +36034,7 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
@@ -36167,7 +36167,7 @@ return CrossServerMessaging
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- DailyRewardService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/DailyRewardService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/DailyRewardService
 -- Purpose : Login-streak daily rewards — the cheapest, highest-impact retention
 --           hook. Defines a reward ladder; Claim() is gated to once per 24h,
 --           advances the streak when claimed within the 24–48h window and resets
@@ -36186,7 +36186,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -36194,7 +36194,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -36318,7 +36318,7 @@ return DailyRewardService
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : DataManager
-	Location: ServerStorage.Gaxia_Packages_Server.Lib.DataManager
+	Location: ServerStorage.__GaxPkgs_Server.Lib.DataManager
 	Purpose : ProfileStore wrapper exposing simple Get / Set / Save API per player.
 	          Loads on PlayerAdded, ends sessions on PlayerRemoving, and fires lifecycle/change Signals.
 	          Phase 17.2: resilient safeWrite helper (pcall + exponential backoff + request-budget wait)
@@ -36338,11 +36338,11 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local DataStoreService   = game:GetService("DataStoreService")
 
 -- ── Shared utilities ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 local Util   = SharedPkg.Util
 
--- ── Config (server-side, see ServerStorage/Gaxia_Packages_Server/Config) ──
+-- ── Config (server-side, see ServerStorage/__GaxPkgs_Server/Config) ──
 -- FindFirstChild (not WaitForChild) + Config's body has no yields, so requiring it
 -- here is safe under the loader's no-yield metamethod. Config is the single place
 -- DataStore names + resilience tunables are set — nothing below is hardcoded.
@@ -36365,7 +36365,7 @@ local Config = require(script.Parent.Parent:FindFirstChild("Config") :: ModuleSc
 -- throws "attempt to yield across metamethod/C-call boundary". We resolve it on
 -- first player load instead (onPlayerAdded runs in a normal coroutine where
 -- yielding is fine). Sibling-direct also avoids the circular require that going
--- through Gaxia_Packages_Server.init.Migration would cause.
+-- through __GaxPkgs_Server.init.Migration would cause.
 local dataMigration: any = nil
 local function getMigration(): any
 	if not dataMigration then
@@ -36751,7 +36751,7 @@ return DataManager
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- DataMigration.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/DataMigration
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/DataMigration
 -- Purpose : Schema versioning for DataManager profiles. Register
 --           migration functions and run them in order on load.
 -- Integration: After ProfileStore Reconcile, call
@@ -36762,7 +36762,7 @@ return DataManager
 local CollectionService = game:GetService("CollectionService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Types ──
@@ -36850,7 +36850,7 @@ return DataMigration
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : EconomyService
-	Location: ServerStorage.Gaxia_Packages_Server.Lib.EconomyService
+	Location: ServerStorage.__GaxPkgs_Server.Lib.EconomyService
 	Purpose : Atomic currency CRUD backed by DataManager. Add/Spend/Transfer
 	          validate amount, clamp to MAX_TRANSACTION, and fire OnTransaction.
 ]]
@@ -36861,7 +36861,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
 -- ── Shared ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 -- ── Lazy server (DataManager + Config + EConfig) ──
@@ -36870,7 +36870,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -37001,7 +37001,7 @@ return EconomyService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- EffectiveConfig.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/EffectiveConfig
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/EffectiveConfig
 -- Purpose : The resolver that turns the framework's config into a TWO-LAYER
 --           system without touching the static surface. Every tunable now has an
 --           "effective" value = runtime Flag override (Gaxia.Flags, live, no
@@ -37020,7 +37020,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Flags = SharedPkg.Flags
 
 local EConfig = {}
@@ -37067,7 +37067,7 @@ return EConfig
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- EventService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/EventService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/EventService
 -- Purpose : Seasonal / timed live-ops windows. Define an event with an os.time
 --           start/end (+ arbitrary Data payload like a multiplier or shop);
 --           IsActive/GetActive answer "is it on right now", and a background
@@ -37084,7 +37084,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local TICK : number = 5 -- seconds between window checks (Config-overridable; see tickInterval())
@@ -37096,7 +37096,7 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
@@ -37199,7 +37199,7 @@ return EventService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- FriendService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/FriendService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/FriendService
 -- Purpose : Game-internal buddies + blocks list persisted under
 --           profile.Social via DataManager. Uses InviteQueue for
 --           cross-server invite delivery. Online status is two-tier:
@@ -37233,7 +37233,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 local Net = SharedPkg.Net
 
@@ -37242,7 +37242,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 
 		GaxiaServer = require(serverInit :: any)
 	end
@@ -37927,7 +37927,7 @@ return Friend
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- GuildLock.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/GuildLock
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/GuildLock
 -- Purpose : Cross-server mutex for guild record mutations. Wraps
 --           MemoryStoreSortedMap:UpdateAsync with a compare-and-set
 --           owner-token. WithLock(guildId, fn, ttl) acquires, runs fn,
@@ -38042,7 +38042,7 @@ return GuildLock
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- GuildService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/GuildService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/GuildService
 -- Purpose : Persistent guilds (per-guild DataStore key "guild:<guildId>")
 --           with three roles (Owner / Officer / Member). Every mutation
 --           serialises across servers through the GuildLock MemoryStore
@@ -38084,7 +38084,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 local Net = SharedPkg.Net
 
@@ -38094,7 +38094,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 
 		GaxiaServer = require(serverInit :: any)
 	end
@@ -39564,7 +39564,7 @@ return Guild
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- IdleService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/IdleService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/IdleService
 -- Purpose : Passive / offline earnings — the core loop of idle & tycoon games.
 --           Tracks the last collect time; Collect() grants rate × elapsed,
 --           with elapsed CLAMPED to MAX_OFFLINE (so a month away doesn't pay a
@@ -39584,7 +39584,7 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -39598,7 +39598,7 @@ local function server(): any
 		-- "cyclic module dependency" (runtime is acyclic: the loader resolves services
 		-- lazily via __index, and this require runs lazily at call-time). Type-only cast,
 		-- zero runtime change.
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -39732,7 +39732,7 @@ return IdleService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- InteractionService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/InteractionService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/InteractionService
 -- Purpose : ProximityPrompt wrapper — the standard "press E to X" interaction
 --           primitive (shops, NPCs, vault stations, pickups). Mounts a prompt
 --           on a part/model, wires Triggered → OnTrigger server-side with an
@@ -39754,7 +39754,7 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
@@ -39846,7 +39846,7 @@ return InteractionService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- InventoryService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/InventoryService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/InventoryService
 -- Purpose : Deep inventory model — unique item INSTANCES, stacks, and equip
 --           slots — on top of ItemService's flat {itemId:count}. RPG/gacha/
 --           crafting need a specific sword with its own rolled stats, a potion
@@ -39867,7 +39867,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -39875,7 +39875,7 @@ local function getData(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.Data
@@ -40071,7 +40071,7 @@ return InventoryService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- InviteQueue.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/InviteQueue
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/InviteQueue
 -- Purpose : Durable cross-server invite delivery. One MemoryStoreSortedMap
 --           per kind; each entry holds a list of pending invites for a target
 --           userId. Push appends (capping to MAX_PER_USER, dropping oldest).
@@ -40147,7 +40147,7 @@ return InviteQueue
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- ItemDefinitionService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/ItemDefinitionService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/ItemDefinitionService
 -- Purpose : Central registry describing what every item / decoration IS
 --           (rarity, category, grid footprint, sell price, …). The single
 --           source of truth so Collection/Refine/Vault/Loot/Placement don't
@@ -40272,7 +40272,7 @@ return ItemDefinitionService
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ItemService
-	Location: ServerStorage.Gaxia_Packages_Server.Lib.ItemService
+	Location: ServerStorage.__GaxPkgs_Server.Lib.ItemService
 	Purpose : Per-player inventory backed by DataManager's Profile.Inventory dict.
 	          Give / Remove / Has / Count operations with anti-exploit clamping.
 ]]
@@ -40283,7 +40283,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
 -- ── Shared ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 -- ── Lazy server packages (DataManager + Config + EConfig) ──
@@ -40293,7 +40293,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -40436,7 +40436,7 @@ return ItemService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- LeaderboardService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/LeaderboardService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/LeaderboardService
 -- Purpose : Thin OrderedDataStore wrapper for global top-N
 --           leaderboards with name resolution and 60s caching
 --           so we don't burn the per-server DataStore budget.
@@ -40449,7 +40449,7 @@ local UserService = game:GetService("UserService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- Lazy server access for Config (call-time; never at module load).
@@ -40458,7 +40458,7 @@ local function cacheTTL(): number
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.EConfig.Get("Leaderboard.CacheTTL", (GaxiaServer.Config.Leaderboard or {}).CacheTTL or 60)
@@ -40468,7 +40468,7 @@ local function defaultTopN(): number
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.EConfig.Get("Leaderboard.DefaultTopN", (GaxiaServer.Config.Leaderboard or {}).DefaultTopN or 100)
@@ -40624,7 +40624,7 @@ return LeaderboardService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- LevelSystem.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/LevelSystem
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/LevelSystem
 -- Purpose : Server-side XP/level progression. Persists in
 --           Profile.Level / Profile.Experience via DataManager.
 --           Curve is configurable; AddXP handles multi-level-up.
@@ -40632,7 +40632,7 @@ return LeaderboardService
 
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Direct-path lazy require for DataManager ──
@@ -40654,7 +40654,7 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
@@ -40780,7 +40780,7 @@ return LevelSystem
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- LootService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/LootService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/LootService
 -- Purpose : Weighted drop tables with PERSISTED pity. Loot boxes / harvest /
 --           enemy drops re-roll their own math.random and either have no pity
 --           (feels rigged) or pity that resets on rejoin (exploitable). Loot
@@ -40799,7 +40799,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -40807,7 +40807,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -40951,7 +40951,7 @@ return LootService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- MailService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/MailService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/MailService
 -- Purpose : Persistent player inbox with claimable reward attachments — the
 --           channel for compensation ("sorry for downtime, here's 500 gems"),
 --           gifts, and async player-to-player items. Mail lives in the
@@ -40970,7 +40970,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -40978,7 +40978,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -41146,7 +41146,7 @@ return MailService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- MemoryStore.lua  (Gaxia.Memory)
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/MemoryStore
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/MemoryStore
 -- Purpose : Cross-server ephemeral storage over MemoryStoreService — a sorted
 --           map (matchmaking pools, global leaderboards, global cooldowns) and a
 --           priority queue (matchmaking intake). Raw MemoryStore throws without
@@ -41395,7 +41395,7 @@ return Memory
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- MonetizationService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/MonetizationService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/MonetizationService
 -- Purpose : Robux income — GamePasses + Developer Products with an IDEMPOTENT
 --           ProcessReceipt. The framework had zero MarketplaceService usage, so
 --           it literally couldn't take Robux. ProcessReceipt without idempotency
@@ -41417,7 +41417,7 @@ local Players            = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local ServerStorage      = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local RECEIPTS_KEY : string = "ProcessedReceipts"  -- Profile.Data key: { [purchaseId]=true }
@@ -41436,7 +41436,7 @@ local function getData(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.Data
@@ -41531,7 +41531,7 @@ return Monetization
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- Motion3DService.lua  (Gaxia.Motion3D)
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/Motion3DService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/Motion3DService
 -- Purpose : World/object motion — moving platforms, collectible bob, rotating
 --           gems, doors, escort waypoints. To() tweens a Part's CFrame (or a
 --           Model's pivot via a proxy CFrameValue) with an easing preset; Path()
@@ -41651,7 +41651,7 @@ return Motion3D
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- PartyService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/PartyService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/PartyService
 -- Purpose : Grouping + matchmaking that unlocks co-op / lobby flows. Players form
 --           a party (leader + members, capped size, leader auto-promotes on
 --           leave); QueueForMatch drops the party into a cross-server pool
@@ -41671,7 +41671,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 local Net = SharedPkg.Net
 
@@ -41680,7 +41680,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -42299,7 +42299,7 @@ return PartyService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- PetService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/PetService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/PetService
 -- Purpose : Stat-boost pet system (MVP). Players hatch pets from a weighted egg
 --           (Gaxia.Loot, with pity), own them per-profile, and equip up to N at
 --           once; each equipped pet contributes an ADDITIVE Coins multiplier.
@@ -42321,7 +42321,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 local Net = SharedPkg.Net
 local Guard = SharedPkg.Guard
@@ -42331,7 +42331,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -42806,7 +42806,7 @@ return PetService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- PlacementService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/PlacementService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/PlacementService
 -- Purpose : Grid-based building placement for tycoons / base-builders / farms.
 --           Server-authoritative: a player gets a plot (grid of cells); objects
 --           have footprints; Place() validates in-bounds + no overlap before
@@ -42827,7 +42827,7 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -42835,7 +42835,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -43028,7 +43028,7 @@ return PlacementService
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : PlayerService
-	Location: ServerStorage.Gaxia_Packages_Server.Lib.PlayerService
+	Location: ServerStorage.__GaxPkgs_Server.Lib.PlayerService
 	Purpose : Server-side player lifecycle helpers — joined/left signals,
 	          leaderstats CRUD, humanoid property setters, teleport.
 ]]
@@ -43040,7 +43040,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
 -- ── Shared ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 local Util      = SharedPkg.Util
 
@@ -43050,7 +43050,7 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
@@ -43163,7 +43163,7 @@ end
 local _antiCheatRef: any = nil
 local function getAntiCheat(): any
 	if _antiCheatRef ~= nil then return _antiCheatRef end
-	local serverPkg = script.Parent.Parent  -- Lib → Gaxia_Packages_Server
+	local serverPkg = script.Parent.Parent  -- Lib → __GaxPkgs_Server
 	local acFolder = serverPkg:FindFirstChild("AntiCheat")
 	local acInit = acFolder and acFolder
 	if acInit and acInit:IsA("ModuleScript") then
@@ -43234,7 +43234,7 @@ return PlayerService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- ProtectionService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/ProtectionService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/ProtectionService
 -- Purpose : Time-boxed immunity / shields — the "you can't be raided right now"
 --           primitive. Granted after being raided (revenge grace), on a newbie
 --           shield, or from a purchased shield item. The protectedUntil stamp is
@@ -43251,7 +43251,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -43259,7 +43259,7 @@ local function getData(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.Data
@@ -43322,7 +43322,7 @@ return ProtectionService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- QuestSystem.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/QuestSystem
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/QuestSystem
 -- Purpose : Server-side quest registry + per-player progress.
 --           Definitions are registered at load; progress persists
 --           in Profile.Quests via DataManager. Rewards are paid
@@ -43331,7 +43331,7 @@ return ProtectionService
 
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Types ──
@@ -43571,7 +43571,7 @@ return QuestSystem
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- RagdollService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/RagdollService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/RagdollService
 -- Purpose : Toggle a character into a physics ragdoll and back — combat knock-
 --           down, raid defeat, obby falls. Enable() swaps every Motor6D for a
 --           BallSocketConstraint (built from the joint's own C0/C1 attachments)
@@ -43588,7 +43588,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local RAGDOLL_FLAG : string = "__GaxiaRagdolled"
@@ -43715,7 +43715,7 @@ return RagdollService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- RaidService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/RaidService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/RaidService
 -- Purpose : Raid / heist state machine — the highest-exploit-surface system, so
 --           it sits last on top of verified primitives. Start() gates a hit on
 --           self / target-shield (Gaxia.Protection) / attacker cooldown (Gaxia.
@@ -43735,7 +43735,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -43743,7 +43743,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -43943,7 +43943,7 @@ return RaidService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- RefineService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/RefineService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/RefineService
 -- Purpose : Server-authoritative crafting / refining / transmuting engine. Every
 --           crafting game re-implements "consume these items, grant those" with
 --           hand-rolled (and exploitable) inventory math. Refine defines recipes
@@ -43963,7 +43963,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -43971,7 +43971,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -44195,7 +44195,7 @@ return RefineService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- SFXService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/SFXService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/SFXService
 -- Purpose : Sound bank + 3D audio. Register sounds once (id, base volume, pitch
 --           + random variation, category); PlayAt spawns a positional Sound at a
 --           world point with randomized pitch so repeats don't sound robotic;
@@ -44342,7 +44342,7 @@ return SFXService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- ServiceLifecycle.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/ServiceLifecycle
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/ServiceLifecycle
 -- Purpose : Opt-in two-phase boot ordering (Init → Start) for services that
 --           need a deterministic startup, on top of the lazy __index loader.
 --           Phase 1 Init() runs for EVERY registered service (set up state /
@@ -44459,7 +44459,7 @@ return ServiceLifecycle
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- SettingsService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/SettingsService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/SettingsService
 -- Purpose : Server-authoritative bridge to Profile.Data.Settings with a
 --           key + type whitelist. Client requests use the registered Net
 --           RPCs below; this service never owns a raw RemoteFunction.
@@ -44487,10 +44487,10 @@ local MAX_SETTING_KEY_BYTES: number = 64
 -- Require NetService through static descendants rather than the lazy Gaxia
 -- loader. SettingsService can be required from that loader's no-yield
 -- metamethod, while these descendants already exist when the package loads.
-local packageRoot = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
-assert(packageRoot, "[SettingsService] ReplicatedStorage.Gaxia_Packages missing")
+local packageRoot = ReplicatedStorage:FindFirstChild("__GaxPkgs")
+assert(packageRoot, "[SettingsService] ReplicatedStorage.__GaxPkgs missing")
 local sharedFolder = packageRoot:FindFirstChild("Shared")
-assert(sharedFolder, "[SettingsService] Gaxia_Packages.Shared missing")
+assert(sharedFolder, "[SettingsService] __GaxPkgs.Shared missing")
 local netModule = sharedFolder:FindFirstChild("NetService")
 assert(netModule and netModule:IsA("ModuleScript"), "[SettingsService] Shared.NetService missing")
 local Net: any = require(netModule)
@@ -44514,7 +44514,7 @@ local function getData(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer.Data
@@ -44654,7 +44654,7 @@ return SettingsService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- ShopService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/ShopService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/ShopService
 -- Purpose : Server-authoritative shop catalog. RegisterItem with a soft-currency
 --           cost (or a Robux DevProduct) + optional level / gamepass gates.
 --           Purchase() validates every gate server-side, debits Economy (atomic,
@@ -44692,7 +44692,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -44776,7 +44776,7 @@ return Shop
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- TeleportService.lua  (Gaxia.Teleport)
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/TeleportService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/TeleportService
 -- Purpose : Hardened wrapper over Roblox TeleportService (the repo had none).
 --           Raw TeleportAsync throws on transient failures, silently drops
 --           teleport data if you forget TeleportOptions, and reserved-server
@@ -44795,7 +44795,7 @@ local CollectionService = game:GetService("CollectionService")
 local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Lazy server (Config + EConfig) — resolved at CALL-TIME, never module load ──
@@ -44805,7 +44805,7 @@ local function server(): any
 	if not _server then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		_server = require(serverInit :: any)
 	end
 	return _server
@@ -44941,7 +44941,7 @@ return Teleport
               <string name="Source"><![CDATA[--!strict
 --[[
 	Module : ToolService
-	Location: ServerStorage.Gaxia_Packages_Server.Lib.ToolService
+	Location: ServerStorage.__GaxPkgs_Server.Lib.ToolService
 	Purpose : Tool lifecycle helpers with anti-duplication via a UID attribute.
 	          Each new tool gets a unique GUID; if another tool with the same
 	          UID ever appears, it is destroyed and OnDuplicate fires.
@@ -44953,7 +44953,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService       = game:GetService("HttpService")
 
 -- ── Shared ──
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal    = SharedPkg.Signal
 
 -- ── Constants ──
@@ -45051,7 +45051,7 @@ return ToolService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- TradeService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/TradeService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/TradeService
 -- Purpose : Two-party, both-confirm, ATOMIC item+currency trading — the #1 dupe
 --           surface, so it's built last on verified primitives and vetted hard.
 --           Each side builds an offer (items via Gaxia.Item, currency via Gaxia.
@@ -45071,7 +45071,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -45079,7 +45079,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -45349,7 +45349,7 @@ return TradeService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- VFXService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/VFXService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/VFXService
 -- Purpose : Pooled visual-effect registry — the "juice" layer. Register an
 --           effect once (a builder that parents ParticleEmitters / Beams /
 --           Trails / Highlights onto a holder); PlayAt fires a one-shot at a
@@ -45367,7 +45367,7 @@ local CollectionService = game:GetService("CollectionService")
 local Workspace         = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Pool = SharedPkg.Pool
 
 export type EffectBuilder = (parent: Instance) -> ()
@@ -45490,7 +45490,7 @@ return VFXService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- VaultService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/VaultService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/VaultService
 -- Purpose : Capacity-bounded, server-authoritative secure storage — the "bank"
 --           tycoons/heist games need that's separate from the carry inventory.
 --           Deposit moves items from Gaxia.Item into a capacity-checked vault;
@@ -45509,7 +45509,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local GaxiaServer: any = nil
@@ -45517,7 +45517,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -45680,7 +45680,7 @@ return VaultService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- VisitService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/VisitService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/VisitService
 -- Purpose : Read-only base/island visiting. Tracks who is currently viewing
 --           whose base and, crucially, exposes CanModify() — the one guard
 --           every build/economy action checks so a visitor can never edit the
@@ -45697,7 +45697,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 local VisitService = {}
@@ -45769,7 +45769,7 @@ return VisitService
               <string name="Source"><![CDATA[--!strict
 -- ─────────────────────────────────────────────────────────────
 -- WebhookService.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/WebhookService
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/WebhookService
 -- Purpose : Outbound webhooks (Discord-first, but any JSON to any URL). A
 --           per-channel queue throttles + retries (HTTP 429 aware) so reports
 --           are reliable and never block game logic. Auto-reports player Bans
@@ -45791,7 +45791,7 @@ local HttpService       = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage     = game:GetService("ServerStorage")
 
-local SharedPkg = require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
+local SharedPkg = require(ReplicatedStorage:WaitForChild("__GaxPkgs")) :: any
 local Signal = SharedPkg.Signal
 
 -- ── Lazy server (Config + EConfig + Ban + AntiCheat) ──
@@ -45800,7 +45800,7 @@ local function server(): any
 	if not GaxiaServer then
 		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
 		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
+		local serverInit: Instance = ServerStorage:WaitForChild("__GaxPkgs_Server")
 		GaxiaServer = require(serverInit :: any)
 	end
 	return GaxiaServer
@@ -46172,7 +46172,7 @@ return Webhook
               <string name="Source"><![CDATA[--!strict
 -- GaxiaServer.Zone now exposes the upstream ZonePlus API directly.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-return require(ReplicatedStorage.Gaxia_Packages.Packages.ZonePlus)
+return require(ReplicatedStorage.__GaxPkgs.Packages.ZonePlus)
 ]]></string>
             </Properties>
           </Item>
@@ -48485,7 +48485,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- ── Master loader ──
 local Gaxia = require(
-	ReplicatedStorage:WaitForChild("Gaxia_Packages")
+	ReplicatedStorage:WaitForChild("__GaxPkgs")
 ) :: any
 
 -- ── Start client AntiCheat ──

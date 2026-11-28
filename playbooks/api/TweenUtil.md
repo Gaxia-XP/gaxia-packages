@@ -12,14 +12,14 @@
 ## `Gaxia.TweenUtil`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/TweenUtil.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/TweenUtil.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local TweenUtil = Gaxia.TweenUtil
--- or, to get its types in your own ModuleScript: local TweenUtil = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.TweenUtil)
+-- or, to get its types in your own ModuleScript: local TweenUtil = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.TweenUtil)
 ```
 
 ### Functions

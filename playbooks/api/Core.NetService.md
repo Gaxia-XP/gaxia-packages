@@ -7,14 +7,14 @@
 ## `Gaxia.Net`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/NetService.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/NetService.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Net = Gaxia.Net
--- or, to get its types in your own ModuleScript: local NetService = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.NetService)
+-- or, to get its types in your own ModuleScript: local NetService = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.NetService)
 ```
 
 ### Functions

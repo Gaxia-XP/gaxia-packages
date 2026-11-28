@@ -50,8 +50,8 @@ Create a **Script** in **ServerScriptService** named **NpcDialog**:
 -- Script: ServerScriptService/NpcDialog
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local NpcDialogs = require(game:GetService("ReplicatedStorage"):WaitForChild("GameShared"):WaitForChild("NpcDialogs"))
 
 for _, package in { "Interaction", "Cooldown", "Economy" } do
@@ -188,7 +188,7 @@ In **StarterPlayer → StarterPlayerScripts**, create a **ModuleScript** (not a 
 -- ModuleScript: StarterPlayer/StarterPlayerScripts/VillageTour
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Cutscene = Gaxia.Cutscene
 local player = Players.LocalPlayer
@@ -285,7 +285,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **N
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/NpcDialogUI
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local NpcDialogs = require(game:GetService("ReplicatedStorage"):WaitForChild("GameShared"):WaitForChild("NpcDialogs"))
 local VillageTour = require(script.Parent:WaitForChild("VillageTour"))
 

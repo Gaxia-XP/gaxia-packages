@@ -15,7 +15,7 @@
 
 Without Rojo, create the same names in Studio. With Rojo, `.server.lua` makes a Script and plain `.lua` makes a ModuleScript; map the folders in the game's own `default.project.json`.
 
-Never put game code inside `Gaxia_Packages_Server` or `Gaxia_Packages`: Install / Update replaces them.
+Never put game code inside `__GaxPkgs_Server` or `__GaxPkgs`: Install / Update replaces them.
 
 ## Step 1 — Create the GameModules folder and a settings module
 
@@ -48,7 +48,7 @@ Create a **Script** in **ServerScriptService** named **GameServer**. Paste this 
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local GameSettings = require(ServerStorage.GameModules.GameSettings)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
@@ -142,8 +142,8 @@ If you cannot press Play: run the `luau-lsp analyze` command from AGENTS.md sect
 
 | Wrong | Right | Why |
 |---|---|---|
-| `require(ServerStorage.Gaxia_Packages_Server) :: any` | `require(game:GetService("ServerStorage").Gaxia_Packages_Server)` | `:: any` turns off type checking and autocomplete. |
-| `require(...Gaxia_Packages_Server.init)` | `require(game:GetService("ServerStorage").Gaxia_Packages_Server)` | There is no child named `init`. |
+| `require(ServerStorage.__GaxPkgs_Server) :: any` | `require(game:GetService("ServerStorage").__GaxPkgs_Server)` | `:: any` turns off type checking and autocomplete. |
+| `require(...__GaxPkgs_Server.init)` | `require(game:GetService("ServerStorage").__GaxPkgs_Server)` | There is no child named `init`. |
 | Calling `Init()`, `Start()` or `GaxiaServer.Boot()` in game code | Just use the service | Services start by themselves. |
 | Only `GaxiaServer.Player.OnPlayerJoined:Connect(...)` | `Players.PlayerAdded` + the `Players:GetPlayers()` loop | `OnPlayerJoined` does not fire again for players who joined before you connected. |
 | `Data.OnLoaded:Connect(...)` to set up each player | `Data.WaitFor(player, GameSettings.DataWaitSeconds)` inside `onPlayerAdded` | `OnLoaded` misses players whose data loaded before you connected. |
@@ -152,7 +152,7 @@ If you cannot press Play: run the `luau-lsp analyze` command from AGENTS.md sect
 | Only `return` when `WaitFor` timed out | Kick the player when `player.Parent ~= nil` (Step 2) | Data can still load later; your setup code would never run for them. |
 | `repeat task.wait() until Data.IsLoaded(player)` | `Data.WaitFor(player, GameSettings.DataWaitSeconds)` | The loop never ends if the player leaves. |
 | `DataStoreService:GetDataStore(...)` | `GaxiaServer.Data` | Gaxia handles saving, session locks and retries. |
-| Editing a module inside `Gaxia_Packages_Server` | A ModuleScript in `ServerStorage/GameModules` | Install / Update replaces the framework and your change is lost. |
+| Editing a module inside `__GaxPkgs_Server` | A ModuleScript in `ServerStorage/GameModules` | Install / Update replaces the framework and your change is lost. |
 | A Script inside `ServerStorage` | A Script in `ServerScriptService` | Scripts in ServerStorage never run. |
 | Error `GameModules is not a valid member of ServerStorage` | A **Folder** named exactly `GameModules` in ServerStorage (Step 1) | The require path must match the Explorer exactly. |
 | Script Analysis: `Key 'Economy' not found` | Install the `Economy` package | The types list only installed packages. |

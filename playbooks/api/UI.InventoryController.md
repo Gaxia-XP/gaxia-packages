@@ -12,12 +12,12 @@
 ## `Gaxia.UI.InventoryController`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/InventoryController.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/InventoryController.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local InventoryController = Gaxia.UI.InventoryController
 ```
 

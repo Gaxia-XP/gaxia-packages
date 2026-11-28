@@ -12,12 +12,12 @@
 ## `GaxiaServer.Settings`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/SettingsService.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/SettingsService.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Settings = GaxiaServer.Settings
 ```
 
@@ -32,14 +32,14 @@ local Settings = GaxiaServer.Settings
 ## `Gaxia.Settings`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Settings.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Settings.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Settings = Gaxia.Settings
--- or, to get its types in your own ModuleScript: local Settings = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Settings)
+-- or, to get its types in your own ModuleScript: local Settings = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Settings)
 ```
 
 ### Functions

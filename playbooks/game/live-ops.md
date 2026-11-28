@@ -15,7 +15,7 @@ Create a **Script** in **ServerScriptService** named **DailyRewards**. Paste thi
 ```lua
 -- Script: ServerScriptService/DailyRewards
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("DailyReward"), "DailyRewards needs the DailyReward package: install it (playbooks/start/01-install-packages.md)")
@@ -73,7 +73,7 @@ Create a **Script** in **ServerScriptService** named **TimedEvents**:
 ```lua
 -- Script: ServerScriptService/TimedEvents
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Event"), "TimedEvents needs the Event package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Economy"), "TimedEvents needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -121,8 +121,8 @@ Create a **Script** in **ServerScriptService** named **Mailbox**:
 ```lua
 -- Script: ServerScriptService/Mailbox
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages) -- for Gaxia.Net
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs) -- for Gaxia.Net
 
 assert(GaxiaServer.IsInstalled("Mail"), "Mailbox needs the Mail package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Economy"), "Mailbox needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -185,7 +185,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **M
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/MailButton
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Net = Gaxia.Net
 
@@ -223,7 +223,7 @@ Create a **Script** in **ServerScriptService** named **CoinsLeaderboard**:
 ```lua
 -- Script: ServerScriptService/CoinsLeaderboard
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Leaderboard"), "CoinsLeaderboard needs the Leaderboard package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Economy"), "CoinsLeaderboard needs the Economy package: install it (playbooks/start/01-install-packages.md)")

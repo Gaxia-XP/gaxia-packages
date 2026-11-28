@@ -21,14 +21,14 @@ end
 local fake = Instance.new("Folder")
 fake.Name = "FakePayload"
 local fakeShared = Instance.new("Folder")
-fakeShared.Name = "Gaxia_Packages"
+fakeShared.Name = "__GaxPkgs"
 fakeShared.Parent = fake
 fake.Parent = SS
 
-local before = game:GetService("ReplicatedStorage"):FindFirstChild("Gaxia_Packages")
+local before = game:GetService("ReplicatedStorage"):FindFirstChild("__GaxPkgs")
 local ok2, msg2 = Installer.install({ confirm = false, payload = fake })
 eq("T2.ok", ok2, true)
-local after = game:GetService("ReplicatedStorage"):FindFirstChild("Gaxia_Packages")
+local after = game:GetService("ReplicatedStorage"):FindFirstChild("__GaxPkgs")
 eq("T2.replaced", after ~= nil and after ~= before, true)
 
 -- Restore the real Gaxia: undo the change.

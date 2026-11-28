@@ -12,14 +12,14 @@
 ## `Gaxia.Command`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Command.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Command.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Command = Gaxia.Command
--- or, to get its types in your own ModuleScript: local Command = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Command)
+-- or, to get its types in your own ModuleScript: local Command = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Command)
 ```
 
 ### Functions

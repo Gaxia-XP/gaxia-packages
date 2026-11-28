@@ -12,14 +12,14 @@
 ## `Gaxia.Pool`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Pool.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Pool.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Pool = Gaxia.Pool
--- or, to get its types in your own ModuleScript: local Pool = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Pool)
+-- or, to get its types in your own ModuleScript: local Pool = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Pool)
 ```
 
 ### Functions

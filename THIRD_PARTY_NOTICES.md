@@ -2,7 +2,7 @@
 
 Two runtime dependencies are restored by Wally and pinned in `wally.lock`:
 sleitnick/observers (`Packages/`) and lm-loleris/profilestore (`ServerPackages/`).
-The others below were vendored into `src/ReplicatedStorage/Gaxia_Packages/Shared`
+The others below were vendored into `src/ReplicatedStorage/__GaxPkgs/Shared`
 or adapted into first-party modules (comm and option are no longer shipped).
 They remain licensed by their respective authors:
 

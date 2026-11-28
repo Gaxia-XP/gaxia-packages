@@ -7,7 +7,7 @@ private = true
 
 # Only libraries the first-party code does not replace live here. Signal, Trove,
 # Promise, Symbol, Spring, Guard, Util.Table, Zone, Janitor and Component are
-# first-party modules under src/ReplicatedStorage/Gaxia_Packages/Shared.
+# first-party modules under src/ReplicatedStorage/__GaxPkgs/Shared.
 [dependencies]
 Observers = "sleitnick/observers@=1.0.0"
 

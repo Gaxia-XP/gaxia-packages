@@ -12,12 +12,12 @@
 ## `GaxiaServer.Chat`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/ChatCommandSystem.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/ChatCommandSystem.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Chat = GaxiaServer.Chat
 ```
 
@@ -52,12 +52,12 @@ export type CommandHandler = (caller: Player, args: { string }) -> string?
 ## `Gaxia.ChatFeedback`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/ChatFeedback.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/ChatFeedback.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local ChatFeedback = Gaxia.ChatFeedback
 ```
 
@@ -69,7 +69,7 @@ local ChatFeedback = Gaxia.ChatFeedback
 
 ```lua
 	Module : ChatFeedback
-	Location: ReplicatedStorage/Gaxia_Packages/Client/ChatFeedback
+	Location: ReplicatedStorage/__GaxPkgs/Client/ChatFeedback
 	Purpose : Client-side delivery for server chat-command replies.
 	          TextChannel:DisplaySystemMessage is a CLIENT-ONLY API, so the
 	          server (ChatCommandSystem.reply) fires Events/Chat/SystemMessage

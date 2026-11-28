@@ -12,14 +12,14 @@
 ## `Gaxia.Janitor`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Janitor/init.luau`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Janitor/init.luau`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Janitor = Gaxia.Janitor
--- or, to get its types in your own ModuleScript: local Janitor = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Janitor)
+-- or, to get its types in your own ModuleScript: local Janitor = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Janitor)
 ```
 
 ### Functions

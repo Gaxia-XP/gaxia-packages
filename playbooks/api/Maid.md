@@ -12,14 +12,14 @@
 ## `Gaxia.Maid`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Maid.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Maid.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Maid = Gaxia.Maid
--- or, to get its types in your own ModuleScript: local Maid = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Maid)
+-- or, to get its types in your own ModuleScript: local Maid = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Maid)
 ```
 
 ### Functions

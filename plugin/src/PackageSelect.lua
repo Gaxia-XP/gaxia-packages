@@ -3,7 +3,7 @@
 -- PackageSelect.lua
 -- Location: plugin/src/PackageSelect
 -- Purpose : The Companion's side of Packages.lua (the package catalogue in
---           Gaxia_Packages_Server): resolve a pick to the packages it installs
+--           __GaxPkgs_Server): resolve a pick to the packages it installs
 --           (the pick + everything it Requires + Core), and prune a cloned
 --           package root down to them.
 --
@@ -36,7 +36,7 @@ export type Kept = { Server: { string }, Replicated: { string } }
 
 -- The catalogue bundled in the plugin's Payload (nil + reason when unusable).
 function PackageSelect.loadManifest(payload: Instance): (Manifest?, string?)
-	local server = payload:FindFirstChild("Gaxia_Packages_Server")
+	local server = payload:FindFirstChild("__GaxPkgs_Server")
 	local mod = server and server:FindFirstChild("Packages")
 	if not (mod and mod:IsA("ModuleScript")) then
 		return nil, "the bundled Gaxia has no Packages catalogue (rebuild the plugin)"

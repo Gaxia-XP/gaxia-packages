@@ -12,12 +12,12 @@
 ## `GaxiaServer.Protection`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/ProtectionService.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/ProtectionService.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Protection = GaxiaServer.Protection
 ```
 

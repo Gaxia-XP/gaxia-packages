@@ -20,8 +20,8 @@ Create a **Script** in **ServerScriptService** named **CombatSword**. Paste this
 -- Script: ServerScriptService/CombatSword
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 for _, package in { "Tool", "Cooldown" } do
 	assert(GaxiaServer.IsInstalled(package), `CombatSword needs the {package} package: install it (playbooks/start/01-install-packages.md)`)
@@ -126,8 +126,8 @@ Create a **Script** in **ServerScriptService** named **EnemyNPCs**:
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Economy"), "EnemyNPCs needs the Economy package: install it (playbooks/start/01-install-packages.md)")
 local Data = GaxiaServer.Data
@@ -291,7 +291,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **S
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/SwordInput
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Net = Gaxia.Net
 local player = Players.LocalPlayer

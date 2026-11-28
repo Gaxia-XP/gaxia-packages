@@ -22,7 +22,7 @@ In **ServerStorage → GameModules** (the Folder from example-simulator), insert
 
 ```lua
 -- ModuleScript: ServerStorage/GameModules/SimMultiplier
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 local Data = GaxiaServer.Data
 
@@ -150,8 +150,8 @@ Create a **Script** in **ServerScriptService** named **SimExtrasStats**. Paste t
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local SimMultiplier = require(ServerStorage.GameModules.SimMultiplier)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
@@ -264,8 +264,8 @@ Create a **Script** in **ServerScriptService** named **SimExtrasShop**:
 ```lua
 -- Script: ServerScriptService/SimExtrasShop
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local SimMultiplier = require(ServerStorage.GameModules.SimMultiplier)
 
 assert(GaxiaServer.IsInstalled("Economy"), "SimExtrasShop needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -357,8 +357,8 @@ What it does: one remote, `SimExtrasBuy`, with `"CoinBonus"`, `"Boost"` or `"Reb
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local SimMultiplier = require(ServerStorage.GameModules.SimMultiplier)
 
 assert(GaxiaServer.IsInstalled("Monetization"), "SimAutoCollect needs the Monetization package: install it (playbooks/start/01-install-packages.md)")
@@ -459,7 +459,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **S
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/SimExtrasHud
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.Toast"), "SimExtrasHud needs the UI.Toast package: install it (playbooks/start/01-install-packages.md)")
 assert(Gaxia.IsInstalled("UI.StateBinding"), "SimExtrasHud needs the UI.StateBinding package: install it (playbooks/start/01-install-packages.md)")
@@ -667,8 +667,8 @@ If you cannot press Play, ask the user to do these steps and paste the Output li
 ```lua
 -- Script: ServerScriptService/SimBoostRobux
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local SimMultiplier = require(ServerStorage.GameModules.SimMultiplier)
 
 assert(GaxiaServer.IsInstalled("Monetization"), "SimBoostRobux needs the Monetization package: install it (playbooks/start/01-install-packages.md)")

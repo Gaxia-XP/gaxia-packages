@@ -12,12 +12,12 @@
 ## `Gaxia.UI.NotificationService`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/NotificationService.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/NotificationService.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local NotificationService = Gaxia.UI.NotificationService
 ```
 

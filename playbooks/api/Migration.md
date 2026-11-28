@@ -12,12 +12,12 @@
 ## `GaxiaServer.Migration`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/DataMigration.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/DataMigration.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Migration = GaxiaServer.Migration
 ```
 

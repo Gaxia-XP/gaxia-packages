@@ -9,26 +9,26 @@ This file is for AI coding agents. Read it all before you write code. (Humans: s
 - **A. Build a game feature that uses Gaxia** (almost every task) → follow the rules below, then the playbook for the task (section 3).
 - **B. Change the Gaxia framework itself** (files under `src/` of the Gaxia repo) → read [playbooks/framework/change-the-framework.md](playbooks/framework/change-the-framework.md) first.
 
-If you are not sure, it is **A**. Game code never goes inside `Gaxia_Packages` or `Gaxia_Packages_Server`.
+If you are not sure, it is **A**. Game code never goes inside `__GaxPkgs` or `__GaxPkgs_Server`.
 
 ## 2. Rules (follow every one, every time)
 
 1. **Server code** gets services from `GaxiaServer`. Put it in a **Script** in `ServerScriptService` (or a ModuleScript in `ServerStorage`):
    ```lua
    -- fragment
-   local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+   local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
    ```
 2. **Client code** gets modules from `Gaxia`. Put it in a **LocalScript** in `StarterPlayer/StarterPlayerScripts`:
    ```lua
    -- fragment
-   local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+   local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
    ```
-   The client can never require `Gaxia_Packages_Server` (it errors). Client modules (`Gaxia.UI`, `Gaxia.Camera`, …) are nil on the server.
+   The client can never require `__GaxPkgs_Server` (it errors). Client modules (`Gaxia.UI`, `Gaxia.Camera`, …) are nil on the server.
    **Server Scripts require `Gaxia` too** when they need a shared module: `Gaxia.Net` (remotes), `Gaxia.Signal`, `Gaxia.Trove`, `Gaxia.State`, `Gaxia.Flags`. Both lines in one server Script is normal.
 3. **Copy the require lines exactly.** Never add `:: any` (it turns off type checking and autocomplete). Never write `.init` after the package name.
 4. **Only use names that exist.** Every function and signal is listed in [playbooks/api/INDEX.md](playbooks/api/INDEX.md); types (such as `Features.ClientEntry`) and default values are on the package's page, `playbooks/api/<Package>.md`. If a name is in neither, it does not exist — never guess one.
 5. **Check the package is installed** before you use it: `GaxiaServer.IsInstalled("Economy")`. A package that is not installed is `nil`. If one is missing, tell the user which package to install ([playbooks/start/01-install-packages.md](playbooks/start/01-install-packages.md)). Do not rebuild it yourself.
-6. **Never edit the framework inside a game place.** Do not change modules in `Gaxia_Packages` / `Gaxia_Packages_Server` (Install / Update replaces them). Settings: [playbooks/game/config-and-flags.md](playbooks/game/config-and-flags.md).
+6. **Never edit the framework inside a game place.** Do not change modules in `__GaxPkgs` / `__GaxPkgs_Server` (Install / Update replaces them). Settings: [playbooks/game/config-and-flags.md](playbooks/game/config-and-flags.md).
 7. **The server decides.** The client only asks (through `Net` remotes). The server checks every request and never trusts a price, amount or item sent by the client ([playbooks/start/04-client-server-communication.md](playbooks/start/04-client-server-communication.md)).
 8. **Player data goes through `GaxiaServer.Data`**, never `DataStoreService` directly. Data loads a moment after the player joins: wait for it ([playbooks/game/player-data.md](playbooks/game/player-data.md)).
 9. **Robux:** selling developer products needs the `Monetization` package. Never assign `MarketplaceService.ProcessReceipt` yourself ([playbooks/game/robux-purchases.md](playbooks/game/robux-purchases.md)).

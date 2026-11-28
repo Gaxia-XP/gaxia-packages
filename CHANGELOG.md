@@ -8,6 +8,15 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Changed — the package roots are `__GaxPkgs` and `__GaxPkgs_Server`
+
+- `ReplicatedStorage.Gaxia_Packages` is now `ReplicatedStorage.__GaxPkgs`, and
+  `ServerStorage.Gaxia_Packages_Server` is now `ServerStorage.__GaxPkgs_Server` (the source folders
+  and the CollectionService tag too). Require them as `require(ReplicatedStorage.__GaxPkgs)` and
+  `require(ServerStorage.__GaxPkgs_Server)`. The bootstraps keep their names.
+- Migrating a place: install the new roots, delete the old `Gaxia_Packages` / `Gaxia_Packages_Server`,
+  and change the game's require lines (search its scripts for `Gaxia_Packages`).
+
 ### Added — headless harness (`tools/run-game.mjs`)
 
 Boots the framework and a game's scripts in Lune, with no Studio, and reports every

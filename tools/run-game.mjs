@@ -528,7 +528,7 @@ export function fileOf(report, loc) {
 
 // Framework scripts (the loaders, their modules and the bootstrap Scripts). An error
 // located in one is usually caused by the game code that called it: point at that.
-export const FRAMEWORK = /^(ReplicatedStorage\.Gaxia_Packages|ServerStorage\.Gaxia_Packages_Server|ServerScriptService\.Gaxia_ServerBootstrap|Players\.[^.]+\.PlayerScripts\.Gaxia_ClientBootstrap)\b/
+export const FRAMEWORK = /^(ReplicatedStorage\.__GaxPkgs|ServerStorage\.__GaxPkgs_Server|ServerScriptService\.Gaxia_ServerBootstrap|Players\.[^.]+\.PlayerScripts\.Gaxia_ClientBootstrap)\b/
 function isFramework(loc) { return FRAMEWORK.test(loc) }
 function gameFrame(trace) {
   for (const line of (trace || '').split('\n')) {

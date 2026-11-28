@@ -12,12 +12,12 @@
 ## `Gaxia.Util.Debug`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Util/Debug.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Util/Debug.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local DebugUtil = Gaxia.Util.Debug
 -- on the server you can also use GaxiaServer.Shared.Util.Debug
 ```
@@ -40,12 +40,12 @@ local DebugUtil = Gaxia.Util.Debug
 ## `Gaxia.Util.Instance`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Util/Instance.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Util/Instance.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local InstanceUtil = Gaxia.Util.Instance
 -- on the server you can also use GaxiaServer.Shared.Util.Instance
 ```
@@ -72,12 +72,12 @@ local InstanceUtil = Gaxia.Util.Instance
 ## `Gaxia.Util.Math`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Util/Math.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Util/Math.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local MathUtil = Gaxia.Util.Math
 -- on the server you can also use GaxiaServer.Shared.Util.Math
 ```
@@ -112,12 +112,12 @@ local MathUtil = Gaxia.Util.Math
 ## `Gaxia.Util.Player`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Util/Player.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Util/Player.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local PlayerUtil = Gaxia.Util.Player
 -- on the server you can also use GaxiaServer.Shared.Util.Player
 ```
@@ -144,12 +144,12 @@ local PlayerUtil = Gaxia.Util.Player
 ## `Gaxia.Util.String`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Util/String.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Util/String.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local StringUtil = Gaxia.Util.String
 -- on the server you can also use GaxiaServer.Shared.Util.String
 ```
@@ -188,12 +188,12 @@ local StringUtil = Gaxia.Util.String
 ## `Gaxia.Util.Table`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Util/Table.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Util/Table.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local TableUtil = Gaxia.Util.Table
 -- on the server you can also use GaxiaServer.Shared.Util.Table
 ```

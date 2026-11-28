@@ -7,14 +7,14 @@
 ## `Gaxia.Trove`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Trove.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Trove.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Trove = Gaxia.Trove
--- or, to get its types in your own ModuleScript: local Trove = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Trove)
+-- or, to get its types in your own ModuleScript: local Trove = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Trove)
 ```
 
 ### Functions

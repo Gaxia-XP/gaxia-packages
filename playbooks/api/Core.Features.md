@@ -7,12 +7,12 @@
 ## `Features`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Features.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Features.lua`
 
 Get it:
 
 ```lua
-local Features = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Features)
+local Features = require(game:GetService("ReplicatedStorage").__GaxPkgs.Features)
 ```
 
 ### Types

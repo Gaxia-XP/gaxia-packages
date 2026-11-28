@@ -7,12 +7,12 @@
 ## `GaxiaServer.Config.Admin`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Admin.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Admin.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local AdminConfig = GaxiaServer.Config.Admin
 ```
 
@@ -108,12 +108,12 @@ return Admin
 ## `GaxiaServer.Config.AntiCheat`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/AntiCheat.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/AntiCheat.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local AntiCheatConfig = GaxiaServer.Config.AntiCheat
 ```
 
@@ -306,12 +306,12 @@ return AntiCheat
 ## `GaxiaServer.Config.Cooldown`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Cooldown.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Cooldown.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local CooldownConfig = GaxiaServer.Config.Cooldown
 ```
 
@@ -326,12 +326,12 @@ return {
 ## `GaxiaServer.Config.CrossServer`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/CrossServer.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/CrossServer.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local CrossServerConfig = GaxiaServer.Config.CrossServer
 ```
 
@@ -347,12 +347,12 @@ return {
 ## `GaxiaServer.Config.Daily`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Daily.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Daily.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local DailyConfig = GaxiaServer.Config.Daily
 ```
 
@@ -368,12 +368,12 @@ return {
 ## `GaxiaServer.Config.Data`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Data.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Data.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local DataConfig = GaxiaServer.Config.Data
 ```
 
@@ -401,12 +401,12 @@ return {
 ## `GaxiaServer.Config.Economy`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Economy.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Economy.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local EconomyConfig = GaxiaServer.Config.Economy
 ```
 
@@ -422,12 +422,12 @@ return {
 ## `GaxiaServer.Config.Event`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Event.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Event.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local EventConfig = GaxiaServer.Config.Event
 ```
 
@@ -442,12 +442,12 @@ return {
 ## `GaxiaServer.Config.Features`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Features.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Features.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local FeaturesConfig = GaxiaServer.Config.Features
 ```
 
@@ -489,12 +489,12 @@ return Features
 ## `GaxiaServer.Config.Idle`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Idle.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Idle.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local IdleConfig = GaxiaServer.Config.Idle
 ```
 
@@ -510,12 +510,12 @@ return {
 ## `GaxiaServer.Config.Interaction`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Interaction.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Interaction.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local InteractionConfig = GaxiaServer.Config.Interaction
 ```
 
@@ -530,12 +530,12 @@ return {
 ## `GaxiaServer.Config.Inventory`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Inventory.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Inventory.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local InventoryConfig = GaxiaServer.Config.Inventory
 ```
 
@@ -550,12 +550,12 @@ return {
 ## `GaxiaServer.Config.Leaderboard`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Leaderboard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Leaderboard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local LeaderboardConfig = GaxiaServer.Config.Leaderboard
 ```
 
@@ -571,12 +571,12 @@ return {
 ## `GaxiaServer.Config.Level`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Level.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Level.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local LevelConfig = GaxiaServer.Config.Level
 ```
 
@@ -593,12 +593,12 @@ return {
 ## `GaxiaServer.Config.Mail`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Mail.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Mail.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local MailConfig = GaxiaServer.Config.Mail
 ```
 
@@ -613,12 +613,12 @@ return {
 ## `GaxiaServer.Config.Party`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Party.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Party.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local PartyConfig = GaxiaServer.Config.Party
 ```
 
@@ -635,12 +635,12 @@ return {
 ## `GaxiaServer.Config.Pets`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Pets.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Pets.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local PetsConfig = GaxiaServer.Config.Pets
 ```
 
@@ -656,12 +656,12 @@ return {
 ## `GaxiaServer.Config.Player`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Player.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Player.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local PlayerConfig = GaxiaServer.Config.Player
 ```
 
@@ -692,12 +692,12 @@ return Player
 ## `GaxiaServer.Config.Raid`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Raid.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Raid.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local RaidConfig = GaxiaServer.Config.Raid
 ```
 
@@ -717,12 +717,12 @@ return {
 ## `GaxiaServer.Config.Runtime`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Runtime.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Runtime.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local RuntimeConfig = GaxiaServer.Config.Runtime
 ```
 
@@ -739,12 +739,12 @@ return {
 ## `GaxiaServer.Config.Social`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Social.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Social.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local SocialConfig = GaxiaServer.Config.Social
 ```
 
@@ -787,12 +787,12 @@ return {
 ## `GaxiaServer.Config.Teleport`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Teleport.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Teleport.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local TeleportConfig = GaxiaServer.Config.Teleport
 ```
 
@@ -807,12 +807,12 @@ return {
 ## `GaxiaServer.Config.Vault`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Vault.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Vault.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local VaultConfig = GaxiaServer.Config.Vault
 ```
 
@@ -829,12 +829,12 @@ return {
 ## `GaxiaServer.Config.Webhook`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Config/Webhook.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Config/Webhook.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local WebhookConfig = GaxiaServer.Config.Webhook
 ```
 

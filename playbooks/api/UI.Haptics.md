@@ -12,12 +12,12 @@
 ## `Gaxia.UI.Haptics`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/Haptics.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/Haptics.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Haptics = Gaxia.UI.Haptics
 ```
 

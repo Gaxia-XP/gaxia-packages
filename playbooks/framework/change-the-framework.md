@@ -36,16 +36,16 @@ luau-lsp analyze --flag:LuauSolverV2=true --platform=roblox --sourcemap=sourcema
 
 | Path | What is there |
 |---|---|
-| `src/ServerStorage/Gaxia_Packages_Server/init.lua` | Server loader: `LIB_KEY_MAP` (key → Lib module), the `GaxiaServerPackage` type, Boot. |
-| `…/Gaxia_Packages_Server/Types.lua` | Shared types: `ServiceName`, the anti-cheat detector contract. |
-| `…/Gaxia_Packages_Server/Packages.lua` | The package catalogue (Step 4). |
-| `…/Gaxia_Packages_Server/Config/` | One ModuleScript per config section, joined in `Config/init.lua`. `Features.lua` = boot list of a full install. |
-| `…/Gaxia_Packages_Server/Lib/` | Server services (one per package), plus `ServiceLifecycle` and `EffectiveConfig`. |
-| `…/Gaxia_Packages_Server/AntiCheat/` | The anti-cheat orchestrator (`init.lua`) and one module per detector. |
-| `src/ReplicatedStorage/Gaxia_Packages/init.lua` | Shared/client loader: the `GaxiaPackage` type, `SHARED_KEY_MAP`, `CLIENT_KEY_MAP`. |
-| `…/Gaxia_Packages/Shared/` | Modules for server and client (Signal, Trove, NetService, Util/…). |
-| `…/Gaxia_Packages/Client/` and `Client/UI/` | Client-only modules. |
-| `…/Gaxia_Packages/Features.lua` | Client modules the client bootstrap loads at spawn. |
+| `src/ServerStorage/__GaxPkgs_Server/init.lua` | Server loader: `LIB_KEY_MAP` (key → Lib module), the `GaxiaServerPackage` type, Boot. |
+| `…/__GaxPkgs_Server/Types.lua` | Shared types: `ServiceName`, the anti-cheat detector contract. |
+| `…/__GaxPkgs_Server/Packages.lua` | The package catalogue (Step 4). |
+| `…/__GaxPkgs_Server/Config/` | One ModuleScript per config section, joined in `Config/init.lua`. `Features.lua` = boot list of a full install. |
+| `…/__GaxPkgs_Server/Lib/` | Server services (one per package), plus `ServiceLifecycle` and `EffectiveConfig`. |
+| `…/__GaxPkgs_Server/AntiCheat/` | The anti-cheat orchestrator (`init.lua`) and one module per detector. |
+| `src/ReplicatedStorage/__GaxPkgs/init.lua` | Shared/client loader: the `GaxiaPackage` type, `SHARED_KEY_MAP`, `CLIENT_KEY_MAP`. |
+| `…/__GaxPkgs/Shared/` | Modules for server and client (Signal, Trove, NetService, Util/…). |
+| `…/__GaxPkgs/Client/` and `Client/UI/` | Client-only modules. |
+| `…/__GaxPkgs/Features.lua` | Client modules the client bootstrap loads at spawn. |
 | `src/ServerScriptService/`, `src/StarterPlayer/` | The two bootstraps. |
 | `plugin/` | The Gaxia Companion Studio plugin (installer, package picker). `plugin.project.json` bundles `src/` as its payload. |
 | `tools/`, `scaffold.mjs` | `packages.mjs`, `gen-api.mjs`, `check-architecture.mjs`, `check-playbooks.mjs`, `run-game.mjs` and `harness/` (the headless runtime, see `tools/harness/README.md`); the service scaffold. |
@@ -59,7 +59,7 @@ To add a server service, follow [add a service](add-a-service.md). To add a dete
 
 | Rule | In plain words |
 |---|---|
-| R1 | A framework module never requires a loader (`Gaxia_Packages`, `Gaxia_Packages_Server`). Require the module itself: `require(script.Parent.EconomyService)`. |
+| R1 | A framework module never requires a loader (`__GaxPkgs`, `__GaxPkgs_Server`). Require the module itself: `require(script.Parent.EconomyService)`. |
 | R2 | No local named `SharedPkg` (an old shared-loader handle) and no local function `server()` (an old loader helper): require the module itself. No `require(...) :: any`. |
 | R3 | `require` takes a static path (`script.Parent.X`, `Shared.Signal`). No `WaitForChild`, `FindFirstChild` or variables. |
 | R4 | A module body only defines things (requires, constants, tables, `Signal.new()`, functions). Connections, instances, threads and loops go in `Init` / `Start`. |
@@ -106,15 +106,15 @@ To add a parameter, add it at the end and make it optional. To rename, keep the 
 
 | Kind | File | Also add |
 |---|---|---|
-| Shared | `src/ReplicatedStorage/Gaxia_Packages/Shared/<Name>.lua` | `<Name> : typeof(require(script.Shared.<Name>)),` in `GaxiaPackage` (loader `init.lua`). The key is the file name; for a different key also add it to `SHARED_KEY_MAP`. |
-| Client | `…/Gaxia_Packages/Client/<ModuleName>.lua` | `<Key> = "<ModuleName>",` in `CLIENT_KEY_MAP` and `<Key> : typeof(require(script.Client.<ModuleName>)),` in `GaxiaPackage`. |
-| Client UI | `…/Gaxia_Packages/Client/UI/<Name>.lua` | `<Name> : typeof(require(script.Client.UI.<Name>)),` inside the `UI` block of `GaxiaPackage`. |
+| Shared | `src/ReplicatedStorage/__GaxPkgs/Shared/<Name>.lua` | `<Name> : typeof(require(script.Shared.<Name>)),` in `GaxiaPackage` (loader `init.lua`). The key is the file name; for a different key also add it to `SHARED_KEY_MAP`. |
+| Client | `…/__GaxPkgs/Client/<ModuleName>.lua` | `<Key> = "<ModuleName>",` in `CLIENT_KEY_MAP` and `<Key> : typeof(require(script.Client.<ModuleName>)),` in `GaxiaPackage`. |
+| Client UI | `…/__GaxPkgs/Client/UI/<Name>.lua` | `<Name> : typeof(require(script.Client.UI.<Name>)),` inside the `UI` block of `GaxiaPackage`. |
 
 Then:
 
 1. Add the path (`Shared/<Name>`, `Client/<ModuleName>`) to the `Replicated` list of a package in `Packages.lua`.
 2. Keep each `typeof(require(...))` type line on one line. Installs delete the type lines of modules that are not installed.
-3. To load a client module at spawn, edit `src/ReplicatedStorage/Gaxia_Packages/Features.lua`. Add `| "<Key>"` to the `export type ClientKey` union. Add an entry to the `Client` list: `{ Key = "<Key>", RequiresServer = "<ServerService>" },` (leave out `RequiresServer` when the module talks to no server service).
+3. To load a client module at spawn, edit `src/ReplicatedStorage/__GaxPkgs/Features.lua`. Add `| "<Key>"` to the `export type ClientKey` union. Add an entry to the `Client` list: `{ Key = "<Key>", RequiresServer = "<ServerService>" },` (leave out `RequiresServer` when the module talks to no server service).
 4. Run Step 7. `Gaxia.IsInstalled("<Key>")` works without more changes.
 
 ## Step 7 — Run every check
@@ -173,7 +173,7 @@ No Studio? Run every command check, report each Studio check as NOT RUN, and tel
 
 | Wrong | Right | Why |
 |---|---|---|
-| `require(game:GetService("ServerStorage").Gaxia_Packages_Server)` inside a Lib module | `require(script.Parent.X)` | R1: a loader require creates a cycle and hides the dependency. |
+| `require(game:GetService("ServerStorage").__GaxPkgs_Server)` inside a Lib module | `require(script.Parent.X)` | R1: a loader require creates a cycle and hides the dependency. |
 | `Players.PlayerAdded:Connect(...)` at the top of a Lib module | Inside `Init` | R4: requiring a module must not start it. |
 | Editing `Requires = { ... }` or `playbooks/api/` by hand | `packages.mjs fix`, `gen-api.mjs` | Both are generated; the checks fail on hand edits. |
 | A type line split over two lines | One line per `typeof(require(...))` | Installs drop type lines by pattern; a split line breaks the loader type. |

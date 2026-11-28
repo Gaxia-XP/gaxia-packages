@@ -12,14 +12,14 @@
 ## `Gaxia.Central`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/CentralManager.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/CentralManager.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Central = Gaxia.Central
--- or, to get its types in your own ModuleScript: local CentralManager = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.CentralManager)
+-- or, to get its types in your own ModuleScript: local CentralManager = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.CentralManager)
 ```
 
 ### Functions

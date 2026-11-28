@@ -10,7 +10,7 @@
 // PATH, or set LUAU_AST=/path/to/luau-ast. No npm dependencies.
 //
 // Rules (see MANUAL §4 "Architecture"):
-//   R1  no framework module requires a loader (Gaxia_Packages / Gaxia_Packages_Server)
+//   R1  no framework module requires a loader (__GaxPkgs / __GaxPkgs_Server)
 //   R2  no `SharedPkg`, no `server()` helper, no `require(...) :: any`
 //   R3  require arguments are static paths (no FindFirstChild/WaitForChild/variables)
 //   R4  Lib/ and AntiCheat/ module bodies have no side effects (move them to Init/Start)
@@ -33,8 +33,8 @@ import { generate as generateApi } from './gen-api.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const AST_BIN = process.env.LUAU_AST || 'luau-ast'
-const SERVER = 'src/ServerStorage/Gaxia_Packages_Server'
-const SHARED = 'src/ReplicatedStorage/Gaxia_Packages'
+const SERVER = 'src/ServerStorage/__GaxPkgs_Server'
+const SHARED = 'src/ReplicatedStorage/__GaxPkgs'
 
 // Third-party / deprecated modules this tool does not police.
 const EXEMPT = [
@@ -171,7 +171,7 @@ function checkFile(file, ctx) {
     if (isRequireCall(n)) {
       const arg = n.args[0]
       const t = text(arg)
-      if (/Gaxia_Packages(_Server)?("?\)?)?$/.test(t) || /WaitForChild\("Gaxia_Packages(_Server)?"\)$/.test(t)) {
+      if (/__GaxPkgs(_Server)?("?\)?)?$/.test(t) || /WaitForChild\("__GaxPkgs(_Server)?"\)$/.test(t)) {
         report(file, n.location, 'R1', `requires a loader (${t}) — require the module itself`)
       } else if (DYNAMIC_ALLOW.some(([f, a]) => f.test(file) && a.test(t))) {
         // allowed (see DYNAMIC_ALLOW)

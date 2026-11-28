@@ -1,4 +1,4 @@
-# 📚 Gaxia_Packages — คู่มือใช้งานฉบับสมบูรณ์
+# 📚 __GaxPkgs — คู่มือใช้งานฉบับสมบูรณ์
 
 > Framework ครบวงจรสำหรับสร้างเกม Roblox — Shared utilities, UI components, Server services, และระบบ Anti-Cheat
 
@@ -35,7 +35,7 @@
 
 ## 1. ภาพรวม
 
-**Gaxia_Packages** คือ framework สำหรับสร้างเกม Roblox ที่ประกอบด้วย:
+**__GaxPkgs** คือ framework สำหรับสร้างเกม Roblox ที่ประกอบด้วย:
 
 | หมวด | จำนวน | ใช้ทำอะไร |
 |---|---|---|
@@ -47,7 +47,7 @@
 | **Bootstrap** | 2 | ServerBootstrap + ClientBootstrap |
 
 ### หลักการใช้งานสำคัญ
-- ทุก asset ถูก **tag ด้วย "Gaxia_Packages"** อัตโนมัติ (CollectionService) — query ได้ทั้งระบบ
+- ทุก asset ถูก **tag ด้วย "__GaxPkgs"** อัตโนมัติ (CollectionService) — query ได้ทั้งระบบ
 - **ติดตั้งเฉพาะที่ใช้** — เลือก package ที่เกมใช้ตอนติดตั้ง (Companion หรือ `tools/packages.mjs`) ได้เฉพาะตัวนั้น + ที่มันต้องพึ่ง (§4.3)
 - **โหลดเฉพาะที่ใช้** — service เริ่มเมื่อถูกเลือกให้บูต หรือถูกใช้ครั้งแรก; ที่ไม่ได้ใช้ไม่ถูกโหลดเลย (§4.1)
 - **Type-annotated** — มี IntelliSense / autocomplete ใน Studio Script Editor รวมถึง payload ของ Signal (§4.2)
@@ -63,7 +63,7 @@
 
 ```lua
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(ServerStorage.Gaxia_Packages_Server)
+local GaxiaServer = require(ServerStorage.__GaxPkgs_Server)
 
 -- ฟัง player join
 GaxiaServer.Player.OnPlayerJoined:Connect(function(player)
@@ -96,7 +96,7 @@ end
 
 ```lua
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Gaxia = require(ReplicatedStorage.Gaxia_Packages)
+local Gaxia = require(ReplicatedStorage.__GaxPkgs)
 
 -- แสดง notification
 Gaxia.UI.NotificationService.Notify("Welcome", "ยินดีต้อนรับสู่เกม!", 5, "success")
@@ -123,7 +123,7 @@ end)
 
 ```
 ReplicatedStorage/
-├── Gaxia_Packages/              ← ใช้ได้ทั้ง server + client
+├── __GaxPkgs/              ← ใช้ได้ทั้ง server + client
 │   ├── (init.lua = ตัว ModuleScript นี้) ← Master Loader
 │   ├── Features                 ← client modules ที่โหลดตอน spawn
 │   ├── Shared/                  ← shared modules
@@ -148,7 +148,7 @@ ReplicatedStorage/
     └── Chat/SystemMessage        ← server → client notice only
 
 ServerStorage/
-└── Gaxia_Packages_Server/       ← server-only
+└── __GaxPkgs_Server/       ← server-only
     ├── (init.lua = ตัว ModuleScript นี้) ← Server Master Loader (Boot / lazy keys)
     ├── Types                    ← ServiceName, Features, hook types
     ├── Config/                  ← tunables + Features (services ที่เริ่มตอน boot)
@@ -173,7 +173,7 @@ StarterGui/
     ├── HUD/                     ← persistent HUD elements
     └── Overlays/                ← modal popups
     -- (Templates ย้ายมาเป็น code-first Luau module ที่
-    --  ReplicatedStorage.Gaxia_Packages.Client.UI.Templates)
+    --  ReplicatedStorage.__GaxPkgs.Client.UI.Templates)
 
 ServerScriptService/
 └── Gaxia_ServerBootstrap        ← Script — รัน server stack
@@ -190,12 +190,12 @@ StarterPlayer/StarterPlayerScripts/
 
 ### Client side / Shared (ใช้ในทุก context)
 ```lua
-local Gaxia = require(game.ReplicatedStorage.Gaxia_Packages)
+local Gaxia = require(game.ReplicatedStorage.__GaxPkgs)
 ```
 
 ### Server side
 ```lua
-local GaxiaServer = require(game.ServerStorage.Gaxia_Packages_Server)
+local GaxiaServer = require(game.ServerStorage.__GaxPkgs_Server)
 ```
 
 ### โครงสร้าง
@@ -230,11 +230,11 @@ local GaxiaServer = require(game.ServerStorage.Gaxia_Packages_Server)
 | `GaxiaServer.Messages` | CrossServerMessaging |
 | `GaxiaServer.AntiCheat` | AntiCheat orchestrator |
 
-> ⚠️ **require ตัว package ตรงๆ** — ใต้ Rojo `Gaxia_Packages` และ `Gaxia_Packages_Server` *เป็น* ModuleScript เอง
+> ⚠️ **require ตัว package ตรงๆ** — ใต้ Rojo `__GaxPkgs` และ `__GaxPkgs_Server` *เป็น* ModuleScript เอง
 > (มาจาก `init.lua`) จึง **ไม่มี** child ชื่อ `init`:
 > ```lua
-> require(game.ReplicatedStorage.Gaxia_Packages)        -- ✅ ถูก
-> require(game.ReplicatedStorage.Gaxia_Packages.init)   -- ❌ ผิด ("init is not a valid member")
+> require(game.ReplicatedStorage.__GaxPkgs)        -- ✅ ถูก
+> require(game.ReplicatedStorage.__GaxPkgs.init)   -- ❌ ผิด ("init is not a valid member")
 > ```
 > อย่าใส่ `:: any` ต่อท้าย require — จะทำให้ autocomplete หายทั้งหมด (ดู §4.2)
 
@@ -292,14 +292,14 @@ GaxiaServer.Lifecycle.GetStarted()      -- { "AntiCheat", "Data", ... } ตา�
 ```
 
 Server ประกาศรายชื่อ service ที่ทำงานอยู่ไว้ที่ attribute `GaxiaServerFeatures` ของ
-`ReplicatedStorage.Gaxia_Packages` — Client bootstrap โหลด module ฝั่ง client เฉพาะตัวที่ฝั่ง server ทำงาน
+`ReplicatedStorage.__GaxPkgs` — Client bootstrap โหลด module ฝั่ง client เฉพาะตัวที่ฝั่ง server ทำงาน
 (เช่นไม่โหลด PetController ถ้า server ไม่ได้เปิด `Pet`)
 
 ### 4.2 Types & autocomplete
 
 - require loader แบบ **ไม่มี `:: any`** แล้วทุกอย่างมี type:
   ```lua
-  local GaxiaServer = require(ServerStorage.Gaxia_Packages_Server)
+  local GaxiaServer = require(ServerStorage.__GaxPkgs_Server)
   GaxiaServer.Economy.OnTransaction:Connect(function(player, currency, delta, newBalance, kind)
       -- player: Player · newBalance: number · kind: "add" | "spend" | "set" | "transfer"
   end)
@@ -307,15 +307,15 @@ Server ประกาศรายชื่อ service ที่ทำงาน�
 - Signal ของทุก service ประกาศ payload type ไว้ → callback ใน `:Connect` ได้ type + autocomplete
 - ใน module ของเกมเอง require module ที่ต้องใช้ **ตรงๆ** ได้เลย (typed):
   ```lua
-  local Shared = game:GetService("ReplicatedStorage").Gaxia_Packages.Shared
+  local Shared = game:GetService("ReplicatedStorage").__GaxPkgs.Shared
   local Signal = require(Shared.Signal)
   local Trove  = require(Shared.Trove)
   ```
-- Type ที่ใช้ร่วมกัน (ชื่อ service, AntiCheat severity, สัญญาของ detector `AntiCheatSnapshot`/`AntiCheatFlag`/`DetectorHost` ฯลฯ): `require(ServerStorage.Gaxia_Packages_Server.Types)`
+- Type ที่ใช้ร่วมกัน (ชื่อ service, AntiCheat severity, สัญญาของ detector `AntiCheatSnapshot`/`AntiCheatFlag`/`DetectorHost` ฯลฯ): `require(ServerStorage.__GaxPkgs_Server.Types)`
 - Config มี type ทุก section ที่ทำไว้แล้ว (`Config.Admin`, `Config.AntiCheat`, `Config.Webhook`, `Config.Player`) → `GaxiaServer.Config.AntiCheat.BanPolicy.` autocomplete ได้ และ `Severity = "hrad"` จะขึ้น error; type export อยู่ใน module เช่น `AntiCheatConfig`, `AdminConfig`
 - Promise: `Gaxia.Promise` ไม่มี type (vendored) → API ที่คืน promise ประกาศด้วย `PromiseTypes`:
   ```lua
-  local PromiseTypes = require(ReplicatedStorage.Gaxia_Packages.Shared.PromiseTypes)
+  local PromiseTypes = require(ReplicatedStorage.__GaxPkgs.Shared.PromiseTypes)
   local function loadMap(): PromiseTypes.Promise<Model> ... end
   local ok, map = loadMap():await()   -- ok: boolean · map: Model
   ```
@@ -325,7 +325,7 @@ Server ประกาศรายชื่อ service ที่ทำงาน�
 
 ### 4.3 Packages — เลือกติดตั้งเฉพาะที่ใช้
 
-Framework แบ่งเป็น **~100 package** (รายการเต็ม: `ServerStorage.Gaxia_Packages_Server.Packages` หรือ
+Framework แบ่งเป็น **~100 package** (รายการเต็ม: `ServerStorage.__GaxPkgs_Server.Packages` หรือ
 `node tools/packages.mjs list`) เลือกเฉพาะที่เกมใช้ แล้วจะติดตั้ง **package ที่เลือก + package ที่มันต้องพึ่ง + Core**
 เท่านั้น — ตัวอื่นไม่อยู่ใน place เลย (ไม่ replicate ไป client ด้วย)
 
@@ -1048,7 +1048,7 @@ HUD.SetVisible(false)
 
 ### 7.7 GUI Templates 10 แบบ (Code-first, v16)
 
-> 🔁 **เปลี่ยนจาก v15** — เคยเป็น `StarterGui.Gaxia_UI.Templates` (Instances ใน .rbxm binary). ตอนนี้เป็น **Luau module** ที่ `ReplicatedStorage/Gaxia_Packages/Client/UI/Templates` — diff-able, parameterizable, ไม่มี binary blob
+> 🔁 **เปลี่ยนจาก v15** — เคยเป็น `StarterGui.Gaxia_UI.Templates` (Instances ใน .rbxm binary). ตอนนี้เป็น **Luau module** ที่ `ReplicatedStorage/__GaxPkgs/Client/UI/Templates` — diff-able, parameterizable, ไม่มี binary blob
 
 | Template | ใช้ทำอะไร |
 |---|---|
@@ -1071,7 +1071,7 @@ local frame = Gaxia.UI.UIController.CloneTemplate("ButtonTemplate", parent)
 frame.Text = "Play"  -- mutate properties หลัง spawn
 
 -- B) เรียก builder ตรงๆ (กรณีต้อง customize ก่อน parent)
-local Templates = require(game.ReplicatedStorage.Gaxia_Packages.Client.UI.Templates)
+local Templates = require(game.ReplicatedStorage.__GaxPkgs.Client.UI.Templates)
 local btn = Templates.ButtonTemplate()  -- ไม่ parent
 btn.BackgroundColor3 = Color3.fromRGB(255, 100, 100)
 btn.Text = "Danger!"
@@ -1111,7 +1111,7 @@ Prompt:SetCurrentPrompt(nil) -- clear และถอด highlight
 
 **Server-side read (ใน service):**
 ```lua
-local s = server() -- lazy require Gaxia_Packages_Server (cyclic-dep-safe — :: any cast)
+local s = server() -- lazy require __GaxPkgs_Server (cyclic-dep-safe — :: any cast)
 -- effective = Flag override → Config default → fallback
 local cap     = s.EConfig.Get("Economy.MaxTransaction", (s.Config.Economy or {}).MaxTransaction or 1e6)
 local enabled = s.EConfig.Enabled("AntiCheat.Enabled", s.Config.AntiCheat.Enabled)
@@ -1136,7 +1136,7 @@ local overridden = GaxiaServer.EConfig.IsOverridden("Raid.LootFraction")
 
 **Shared client read (flag ที่ public):**
 ```lua
-local Gaxia = require(ReplicatedStorage.Gaxia_Packages)   -- shared
+local Gaxia = require(ReplicatedStorage.__GaxPkgs)   -- shared
 local mult = Gaxia.Flags.Get("Economy.GlobalMultiplier", 1)
 local conn = Gaxia.Flags.OnChanged("Economy.GlobalMultiplier", function(new, old) end)   -- RBXScriptConnection?
 ```
@@ -2485,7 +2485,7 @@ local all = Cfg.GetAll(player)   -- { Music=false, SFX=true, … }
 ฝั่ง client ใช้ compatibility module นี้ (return shape เดิม: value/table/boolean):
 
 ```lua
-local Settings = require(game.ReplicatedStorage.Gaxia_Packages.Shared.Settings)
+local Settings = require(game.ReplicatedStorage.__GaxPkgs.Shared.Settings)
 
 local music = Settings.Get("Music")
 local all = Settings.GetAll()
@@ -3097,7 +3097,7 @@ permanent ban จาก trap ไม่ได้เปิดเป็นค่า
 
 ทำอะไร:
 1. Require Gaxia
-2. อ่านรายการจาก `ReplicatedStorage.Gaxia_Packages.Features` (หรือ `ReplicatedStorage.GaxiaClientFeatures` ของเกม)
+2. อ่านรายการจาก `ReplicatedStorage.__GaxPkgs.Features` (หรือ `ReplicatedStorage.GaxiaClientFeatures` ของเกม)
 3. โหลด module เหล่านั้นตอน spawn — ข้ามตัวที่ไม่ได้ติดตั้ง (§4.3) และตัวที่ต้องพึ่ง service ฝั่ง server ที่ไม่ได้ทำงาน
    (ค่าเริ่มต้น: ClientAntiCheat, Input, Camera, Sound, AdminPanel, ChatFeedback, PetController)
 
@@ -3108,7 +3108,7 @@ permanent ban จาก trap ไม่ได้เปิดเป็นค่า
 
 ```lua
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(ServerStorage.Gaxia_Packages_Server)
+local GaxiaServer = require(ServerStorage.__GaxPkgs_Server)
 
 local Enforcement = GaxiaServer.Enforcement
 
@@ -3130,7 +3130,7 @@ end)
 -- ServerScriptService/ClickerLogic (Script)
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(ServerStorage.Gaxia_Packages_Server)
+local GaxiaServer = require(ServerStorage.__GaxPkgs_Server)
 local Net = GaxiaServer.Shared.Net
 
 Net.Server.RegisterEvent("Clicker.Click", {
@@ -3167,7 +3167,7 @@ end)
 ```lua
 -- StarterPlayer/StarterPlayerScripts/ClickerUI (LocalScript)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Gaxia = require(ReplicatedStorage.Gaxia_Packages)
+local Gaxia = require(ReplicatedStorage.__GaxPkgs)
 
 -- ทำปุ่ม Click
 local btn = Gaxia.UI.UIController.CloneTemplate("ButtonTemplate")
@@ -3186,7 +3186,7 @@ end)
 -- Server: ShopService.lua
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(ServerStorage.Gaxia_Packages_Server)
+local GaxiaServer = require(ServerStorage.__GaxPkgs_Server)
 local Net = GaxiaServer.Shared.Net
 
 local SHOP_ITEMS = {
@@ -3350,8 +3350,8 @@ end)
 ## 12. Troubleshooting
 
 ### "init is not a valid member of ModuleScript" / "Attempted to call require with invalid argument(s)"
-**ถูก:** `require(game.ReplicatedStorage.Gaxia_Packages)` · `require(game.ServerStorage.Gaxia_Packages_Server)`
-**ผิด:** `require(game.ReplicatedStorage.Gaxia_Packages.init)`
+**ถูก:** `require(game.ReplicatedStorage.__GaxPkgs)` · `require(game.ServerStorage.__GaxPkgs_Server)`
+**ผิด:** `require(game.ReplicatedStorage.__GaxPkgs.init)`
 
 ใต้ Rojo `init.lua` กลายเป็นตัว ModuleScript ของ package เอง — ไม่มี child ชื่อ `init` (คู่มือเวอร์ชันเก่าเขียนกลับด้าน)
 
@@ -3448,6 +3448,6 @@ A: คลิก **Claude > Connect** บน toolbar Studio
 
 - **Source code:** `G:\My Drive\roblox-multi-ai\src\`
 - **Backup files (.bak):** ของเดิมก่อน v2 update
-- **Tag query:** `game:GetService("CollectionService"):GetTagged("Gaxia_Packages")` — list ทุก asset ของ framework
+- **Tag query:** `game:GetService("CollectionService"):GetTagged("__GaxPkgs")` — list ทุก asset ของ framework
 
-🎮 **Happy coding!** — Gaxia_Packages พร้อมให้นายลุยสร้างเกมแล้ว ✨
+🎮 **Happy coding!** — __GaxPkgs พร้อมให้นายลุยสร้างเกมแล้ว ✨

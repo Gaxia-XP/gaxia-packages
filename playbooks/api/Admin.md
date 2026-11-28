@@ -12,12 +12,12 @@
 ## `GaxiaServer.Admin`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/AdminCommands.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/AdminCommands.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Admin = GaxiaServer.Admin
 ```
 
@@ -59,12 +59,12 @@ export type CommandHandler = (caller: Player, args: { string }) -> (string?, boo
 ## `Gaxia.UI.AdminPanel`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/AdminPanel.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/AdminPanel.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local AdminPanel = Gaxia.UI.AdminPanel
 ```
 

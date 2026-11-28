@@ -19,7 +19,7 @@ Create a **Script** in **ServerScriptService** named **HealZone**. Paste this wh
 ```lua
 -- Script: ServerScriptService/HealZone
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Zone"), "HealZone needs the Zone package: install it (playbooks/start/01-install-packages.md)")
 local Zone = GaxiaServer.Zone
@@ -67,8 +67,8 @@ Create a **Script** in **ServerScriptService** named **CoinChest**:
 ```lua
 -- Script: ServerScriptService/CoinChest
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 for _, package in { "Interaction", "Cooldown", "Economy" } do
 	assert(GaxiaServer.IsInstalled(package), `CoinChest needs the {package} package: install it (playbooks/start/01-install-packages.md)`)
@@ -126,7 +126,7 @@ Create a **Script** in **ServerScriptService** named **OpenDoor**:
 ```lua
 -- Script: ServerScriptService/OpenDoor
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Interaction"), "OpenDoor needs the Interaction package: install it (playbooks/start/01-install-packages.md)")
 local Interaction = GaxiaServer.Interaction
@@ -163,7 +163,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **W
 
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/WorldMessages
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.Toast"), "WorldMessages needs the UI.Toast package: install it (playbooks/start/01-install-packages.md)")
 local Toast = Gaxia.UI.Toast
@@ -190,7 +190,7 @@ print("[WorldMessages] ready")
 | A zone part 1 stud tall on the floor | A box tall enough to hold the body (`Size.Y` 8 or more) | Zone checks the HumanoidRootPart, about 3 studs above the floor. A flat part never contains it. |
 | A zone 1 stud thick (a thin wall or gate) | At least 10 studs thick in the direction players walk (WalkSpeed 16 = 8 studs per check) | Zone checks every 0.5 seconds. A running player moves 8 studs between two checks and can skip a thinner part. Faster players need a thicker zone. |
 | `zonePart.Touched:Connect(...)` | `Zone.Create(...).OnEntered:Connect(...)` | Touched fires many times and misses players who stand still. |
-| `GaxiaServer.Zone` / `GaxiaServer.Interaction` in a LocalScript | Use them in a Script; send messages with `Net.FireClient` | They are server only. The client cannot require `Gaxia_Packages_Server`. |
+| `GaxiaServer.Zone` / `GaxiaServer.Interaction` in a LocalScript | Use them in a Script; send messages with `Net.FireClient` | They are server only. The client cannot require `__GaxPkgs_Server`. |
 | Only `Cooldown = 30` in the Interaction config for a reward | `Cooldown.ConsumePlayer(player, "CoinChest", 30)` inside `OnTrigger` | The Interaction `Cooldown` field silently ignores presses. ConsumePlayer lets you tell the player how long to wait. |
 | Giving Coins without `Data.IsLoaded(player)` | Check `Data.IsLoaded` first, then check what `Economy.Add` returns | Coins live in the saved data. Before it loads, `Economy.Add` gives nothing and returns `false`. |
 | A Model with no parts given to `Interaction.Register` | A BasePart, an Attachment, or a Model that has parts | Register warns `cannot mount a prompt` and returns `nil`. The `assert(handle, ...)` stops the script there. |

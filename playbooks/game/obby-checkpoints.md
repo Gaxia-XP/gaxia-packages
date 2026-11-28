@@ -62,8 +62,8 @@ Create a **Script** in **ServerScriptService** named **ObbyCheckpoints**:
 -- Script: ServerScriptService/ObbyCheckpoints
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Data"), "ObbyCheckpoints needs the Data package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Player"), "ObbyCheckpoints needs the Player package: install it (playbooks/start/01-install-packages.md)")
@@ -226,8 +226,8 @@ Create a **Script** in **ServerScriptService** named **ObbySkipStage**. Paste yo
 ```lua
 -- Script: ServerScriptService/ObbySkipStage
 local CollectionService = game:GetService("CollectionService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 assert(GaxiaServer.IsInstalled("Data"), "ObbySkipStage needs the Data package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Monetization"), "ObbySkipStage needs the Monetization package: install it (playbooks/start/01-install-packages.md)")
 local Net = Gaxia.Net
@@ -304,7 +304,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **O
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/ObbySkipButton
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Net = Gaxia.Net
 local player = Players.LocalPlayer
 local screenGui = Instance.new("ScreenGui")

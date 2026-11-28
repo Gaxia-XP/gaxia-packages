@@ -12,12 +12,12 @@
 ## `Gaxia.UI.Toast`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/Toast.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/Toast.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Toast = Gaxia.UI.Toast
 ```
 

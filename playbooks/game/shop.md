@@ -16,8 +16,8 @@ Create a **Script** in **ServerScriptService** named **CoinShop**. Paste this wh
 
 ```lua
 -- Script: ServerScriptService/CoinShop
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Shop"), "CoinShop needs the Shop package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Item"), "CoinShop needs the Item package: install it (playbooks/start/01-install-packages.md)")
@@ -95,7 +95,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **C
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/CoinShopUI
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Net = Gaxia.Net
 local player = Players.LocalPlayer

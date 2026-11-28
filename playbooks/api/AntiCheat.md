@@ -12,12 +12,12 @@
 ## `GaxiaServer.AntiCheat`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/init.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/init.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local AntiCheat = GaxiaServer.AntiCheat
 ```
 
@@ -106,12 +106,12 @@ export type DetectorAccess = {
 ## `GaxiaServer.AntiCheat.Animation`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/AnimationGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/AnimationGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Animation = GaxiaServer.AntiCheat.Animation   -- nil if this detector is not loaded
 ```
 
@@ -126,12 +126,12 @@ local Animation = GaxiaServer.AntiCheat.Animation   -- nil if this detector is n
 ## `GaxiaServer.AntiCheat.Backpack`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/BackpackGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/BackpackGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Backpack = GaxiaServer.AntiCheat.Backpack   -- nil if this detector is not loaded
 ```
 
@@ -144,12 +144,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.Combat`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/CombatGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/CombatGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Combat = GaxiaServer.AntiCheat.Combat   -- nil if this detector is not loaded
 ```
 
@@ -165,12 +165,12 @@ local Combat = GaxiaServer.AntiCheat.Combat   -- nil if this detector is not loa
 ## `GaxiaServer.AntiCheat.ExploitSig`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/ExploitSignatureScanner.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/ExploitSignatureScanner.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local ExploitSig = GaxiaServer.AntiCheat.ExploitSig   -- nil if this detector is not loaded
 ```
 
@@ -183,12 +183,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.Fly`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/FlyDetector.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/FlyDetector.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Fly = GaxiaServer.AntiCheat.Fly   -- nil if this detector is not loaded
 ```
 
@@ -201,12 +201,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.Heartbeat`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/HeartbeatGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/HeartbeatGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Heartbeat = GaxiaServer.AntiCheat.Heartbeat   -- nil if this detector is not loaded
 ```
 
@@ -219,12 +219,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.Heuristic`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/HeuristicDetector.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/HeuristicDetector.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Heuristic = GaxiaServer.AntiCheat.Heuristic   -- nil if this detector is not loaded
 ```
 
@@ -237,12 +237,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.HumanoidState`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/HumanoidStateGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/HumanoidStateGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local HumanoidState = GaxiaServer.AntiCheat.HumanoidState   -- nil if this detector is not loaded
 ```
 
@@ -255,12 +255,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.NoClip`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/NoClipDetector.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/NoClipDetector.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local NoClip = GaxiaServer.AntiCheat.NoClip   -- nil if this detector is not loaded
 ```
 
@@ -273,12 +273,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.RemoteRate`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/RemoteRateLimiter.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/RemoteRateLimiter.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local RemoteRate = GaxiaServer.AntiCheat.RemoteRate   -- nil if this detector is not loaded
 ```
 
@@ -294,12 +294,12 @@ local RemoteRate = GaxiaServer.AntiCheat.RemoteRate   -- nil if this detector is
 ## `GaxiaServer.AntiCheat.RemoteTrap`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/RemoteTrap.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/RemoteTrap.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local RemoteTrap = GaxiaServer.AntiCheat.RemoteTrap   -- nil if this detector is not loaded
 ```
 
@@ -312,12 +312,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.Speed`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/SpeedDetector.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/SpeedDetector.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Speed = GaxiaServer.AntiCheat.Speed   -- nil if this detector is not loaded
 ```
 
@@ -330,12 +330,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.Stat`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/StatGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/StatGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Stat = GaxiaServer.AntiCheat.Stat   -- nil if this detector is not loaded
 ```
 
@@ -351,12 +351,12 @@ local Stat = GaxiaServer.AntiCheat.Stat   -- nil if this detector is not loaded
 ## `GaxiaServer.AntiCheat.Teleport`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/TeleportDetector.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/TeleportDetector.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Teleport = GaxiaServer.AntiCheat.Teleport   -- nil if this detector is not loaded
 ```
 
@@ -369,12 +369,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.ToolDupe`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/ToolDuplicationGuard.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/ToolDuplicationGuard.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local ToolDupe = GaxiaServer.AntiCheat.ToolDupe   -- nil if this detector is not loaded
 ```
 
@@ -387,12 +387,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `GaxiaServer.AntiCheat.WorldBounds`
 
 - Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/WorldBoundsDetector.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/WorldBoundsDetector.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local WorldBounds = GaxiaServer.AntiCheat.WorldBounds   -- nil if this detector is not loaded
 ```
 
@@ -405,12 +405,12 @@ _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune
 ## `Gaxia.AntiCheat`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/ClientAntiCheat.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/ClientAntiCheat.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local AntiCheat = Gaxia.AntiCheat
 ```
 
@@ -426,7 +426,7 @@ export type ClientAntiCheat = {}
 
 ```lua
 	Module : ClientAntiCheat
-	Location: ReplicatedStorage.Gaxia_Packages.Client.ClientAntiCheat
+	Location: ReplicatedStorage.__GaxPkgs.Client.ClientAntiCheat
 	Purpose : Lightweight client-side detection of common executor artefacts.
 	          Reports findings through the bounded AntiCheat.Report Net RPC —
 	          server treats these as HINTS, never as ground truth.
@@ -575,7 +575,7 @@ end
 
 -- Foreign ScreenGui injection: executors often inject UI into PlayerGui that
 -- isn't from StarterGui. We can't be perfect (game code may add UI at runtime),
--- so we only flag ScreenGuis NOT tagged Gaxia_Packages AND with names matching
+-- so we only flag ScreenGuis NOT tagged __GaxPkgs AND with names matching
 -- known executor patterns.
 local FOREIGN_GUI_NAME_PATTERNS: { string } = {
 	"^Syn",

@@ -79,8 +79,8 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Teams = game:GetService("Teams")
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local RoundMaps = require(ServerStorage.GameModules.RoundMaps)
 
 for _, package in { "Player", "Economy" } do
@@ -318,7 +318,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **R
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/RoundHud
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local player = Players.LocalPlayer
 

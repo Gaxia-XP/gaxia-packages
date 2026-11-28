@@ -12,12 +12,12 @@
 ## `GaxiaServer.Messages`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/CrossServerMessaging.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/CrossServerMessaging.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Messages = GaxiaServer.Messages
 ```
 

@@ -1,4 +1,4 @@
-# 🗺️ Gaxia_Packages — Roadmap สู่ความสมบูรณ์แบบ (Phase 17+)
+# 🗺️ __GaxPkgs — Roadmap สู่ความสมบูรณ์แบบ (Phase 17+)
 
 > **เป้าหมาย:** พัฒนา **GaxiaPackages (in-game framework)** ให้สมบูรณ์ — จาก "framework ที่ดีมาก" → "framework ที่ shippable ระดับ production ทุกมิติ"
 > **สถานะปัจจุบัน:** Phase 1–16 COMPLETE (ดู git history). ช่องว่าง = **correctness wiring · breadth · production-ops** ไม่ใช่ rewrite
@@ -230,7 +230,7 @@
 >
 > **สถานะ (v1.0.0):** ✅ `Gaxia.VERSION` + `CHANGELOG.md` · ✅ **GuiCodec** (`Gaxia.GuiCodec` — `ToCode` Instance→Luau + `Make` code→Instance, verified) · ✅ **scaffold.mjs** (`new:service` generator + init wiring, verified dry-run)
 > **⏸️ ค้าง — ต้องตัดสินใจ/ติดตั้งเครื่องมือก่อน:**
-> - **Rojo `default.project.json`** — ✅ resolved: `Gaxia_Packages` และ `Gaxia_Packages_Server` เป็น ModuleScript roots produced by the `init.lua` convention. This documentation targets the built topology; consumers require the roots directly, without `.init`.
+> - **Rojo `default.project.json`** — ✅ resolved: `__GaxPkgs` และ `__GaxPkgs_Server` เป็น ModuleScript roots produced by the `init.lua` convention. This documentation targets the built topology; consumers require the roots directly, without `.init`.
 > - **CI (luau-lsp/selene/stylua) + headless test runner** — toolchain ติดตั้งแล้วและมี config; ยังเหลือการผูกเข้า CI/headless runtime tests และ cleanup warnings/format drift ที่มีอยู่ใน source/vendor
 > - **sample game `gaxia-starter`** — ยังเป็นงาน interactive ที่ต้อง build + ทดสอบใน Studio; Rojo build และ Companion Plugin ทำเสร็จแล้ว
 

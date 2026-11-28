@@ -1,5 +1,5 @@
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Economy = GaxiaServer.Economy
 
 Gaxia.Net.OnInvoke("GetCoins", function(player)

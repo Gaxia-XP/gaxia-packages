@@ -12,12 +12,12 @@
 ## `Gaxia.UI.Components`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/Components.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/Components.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Components = Gaxia.UI.Components
 ```
 

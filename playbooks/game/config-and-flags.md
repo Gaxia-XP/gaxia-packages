@@ -10,7 +10,7 @@ How it works — there are three layers:
 
 | Layer | What it is | How you change it |
 |---|---|---|
-| `GaxiaServer.Config` | Gaxia's defaults, inside `Gaxia_Packages_Server/Config` | Never. Read it only: Install / Update replaces it. (Discord webhook URLs: `GaxiaServer.Webhook.SetChannel` in your own Script, see [webhooks-and-analytics](webhooks-and-analytics.md).) |
+| `GaxiaServer.Config` | Gaxia's defaults, inside `__GaxPkgs_Server/Config` | Never. Read it only: Install / Update replaces it. (Discord webhook URLs: `GaxiaServer.Webhook.SetChannel` in your own Script, see [webhooks-and-analytics](webhooks-and-analytics.md).) |
 | Overrides | A value on top of a default, by key `"<Section>.<Key>"` | Server: `GaxiaServer.EConfig.Set(key, value)` / `GaxiaServer.EConfig.Clear(key)`. Admin chat: `/flag set <key> <value>`. |
 | `ReplicatedStorage/GameShared/GameConfig` | Your game's own values (Step 1) | Edit the module. |
 
@@ -61,7 +61,7 @@ Create a **Script** in **ServerScriptService** named **ConfigOverrides**:
 
 ```lua
 -- Script: ServerScriptService/ConfigOverrides
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 local EConfig = GaxiaServer.EConfig
 
@@ -94,8 +94,8 @@ Create a **Script** in **ServerScriptService** named **RoundRewards**:
 ```lua
 -- Script: ServerScriptService/RoundRewards
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local GameConfig = require(game:GetService("ReplicatedStorage").GameShared.GameConfig)
 
 assert(GaxiaServer.IsInstalled("Economy"), "RoundRewards needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -144,7 +144,7 @@ Do Steps 2 and 3 first: the banner reads the server's flag store, which they cre
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/DoubleCoinsBanner
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local GameConfig = require(game:GetService("ReplicatedStorage").GameShared.GameConfig)
 
 local Flags = Gaxia.Flags
@@ -197,7 +197,7 @@ Agent: check your scripts against Steps 1–4. The user runs these in Studio. No
 
 | Wrong | Right | Why |
 |---|---|---|
-| Editing `Gaxia_Packages_Server/Config`, or `Config.Economy.MaxTransaction = 5000000` in a script | An entry in `OVERRIDES` (Step 2) | Install / Update replaces the package. A key Gaxia does not read through `EConfig` needs a framework change, which is not allowed. |
+| Editing `__GaxPkgs_Server/Config`, or `Config.Economy.MaxTransaction = 5000000` in a script | An entry in `OVERRIDES` (Step 2) | Install / Update replaces the package. A key Gaxia does not read through `EConfig` needs a framework change, which is not allowed. |
 | `EConfig.Set("Economy.MaxTransaction", "5000000")`, or `/flag set Economy.MaxTransaction` with no value (that sets it to `true`) | A number: `5000000` | `EConfig.Get` ignores an override whose type differs from the default's: Output warns `[EConfig] ignoring override Economy.MaxTransaction = 5000000 (string)` and the default 1000000 stays in use until `/flag set Economy.MaxTransaction 5000000` (or `/flag clear`). |
 | A typo such as `"Economy.MaxTransation"` | Copy the key from the table | A wrong key is accepted and does nothing. `/flag get` only shows what you typed. |
 | `EConfig.Set("Game.Prices", { Sword = 100 })` | Tables go in `GameConfig` | An override must be a number, string or boolean (a table errors). |

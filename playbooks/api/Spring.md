@@ -12,14 +12,14 @@
 ## `Gaxia.Spring`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Spring.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Spring.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Spring = Gaxia.Spring
--- or, to get its types in your own ModuleScript: local Spring = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Spring)
+-- or, to get its types in your own ModuleScript: local Spring = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Spring)
 ```
 
 ### Functions

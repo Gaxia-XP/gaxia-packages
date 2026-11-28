@@ -21,7 +21,7 @@ Create a **Script** in **ServerScriptService** named **ItemManager**. Paste this
 ```lua
 -- Script: ServerScriptService/ItemManager
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Item"), "ItemManager needs the Item package: install it (playbooks/start/01-install-packages.md)")
 local Data = GaxiaServer.Data
@@ -106,8 +106,8 @@ Create a **Script** in **ServerScriptService** named **ToolGiver**. An owner of 
 ```lua
 -- Script: ServerScriptService/ToolGiver
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Item"), "ToolGiver needs the Item package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Tool"), "ToolGiver needs the Tool package: install it (playbooks/start/01-install-packages.md)")

@@ -12,7 +12,7 @@ Create a **Script** in **ServerScriptService** named **<Name>**. Paste this whol
 
 ```lua
 -- Script: ServerScriptService/<Name>
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("PackageA"), "<Name> needs the PackageA package: install it (playbooks/start/01-install-packages.md)")
@@ -29,7 +29,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **<
 
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/<Name>
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 ```
 
 ## Check that it works

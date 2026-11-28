@@ -12,12 +12,12 @@
 ## `GaxiaServer.Ban`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/BanService.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/BanService.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Ban = GaxiaServer.Ban
 ```
 
@@ -68,12 +68,12 @@ export type BanListEntry = {
 ## `GaxiaServer.Enforcement`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/AntiCheatEnforcement.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/AntiCheatEnforcement.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Enforcement = GaxiaServer.Enforcement
 ```
 

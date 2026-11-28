@@ -26,7 +26,7 @@ Create a **Script** in **ServerScriptService** named **WebhookSetup**. Paste thi
 ```lua
 -- Script: ServerScriptService/WebhookSetup
 local RunService = game:GetService("RunService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Webhook"), "WebhookSetup needs the Webhook package: install it (playbooks/start/01-install-packages.md)")
@@ -67,7 +67,7 @@ Create a **Script** in **ServerScriptService** named **ModerationReports**:
 ```lua
 -- Script: ServerScriptService/ModerationReports
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Webhook"), "ModerationReports needs the Webhook package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Journal"), "ModerationReports needs the Journal package: install it (playbooks/start/01-install-packages.md)")
@@ -130,7 +130,7 @@ Create a **Script** in **ServerScriptService** named **AnalyticsSetup**:
 -- Script: ServerScriptService/AnalyticsSetup
 local Players = game:GetService("Players")
 local AnalyticsService = game:GetService("AnalyticsService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Analytics"), "AnalyticsSetup needs the Analytics package: install it (playbooks/start/01-install-packages.md)")
 
@@ -192,7 +192,7 @@ What it does: Coins changes appear in the Creator Dashboard (**Analytics → Eco
 | Wrong | Right | Why |
 |---|---|---|
 | The webhook URL in a LocalScript, a ModuleScript in ReplicatedStorage, or a StringValue | Only in a server Script (`WebhookSetup`) | Everything the client can see can be copied; anyone could spam your Discord. |
-| Editing `Config/Webhook.lua` inside `Gaxia_Packages_Server` | Set the URL in `WebhookSetup` (Step 1) | Install / Update replaces the package and your URL is lost. |
+| Editing `Config/Webhook.lua` inside `__GaxPkgs_Server` | Set the URL in `WebhookSetup` (Step 1) | Install / Update replaces the package and your URL is lost. |
 | Expecting the built-in auto-reports to post to `Alerts` | Use Step 2, or `Webhook.SetChannel("BanReports", url)` (bans and anti-cheat) / `Webhook.SetChannel("GuildEvents", url)` (guilds) | The built-in reports post only to the channels `BanReports` and `GuildEvents`, whenever those have a URL. Use one way for bans, not both, or each ban is posted twice. |
 | `Journal.SetSink(...)` for Discord reports | `Journal.OnEntry:Connect(...)` (Step 2) | There is only one sink; another script ([anticheat-and-bans](anticheat-and-bans.md)) replaces it. `OnEntry` never replaces anything. |
 | `GaxiaServer.EConfig.Set("Webhook.Channels.Alerts", url)` | `Webhook.SetChannel("Alerts", ALERTS_URL)` in `WebhookSetup` (Step 1) | EConfig values are copied to every client, so the URL would leak. Webhook never reads them. |
