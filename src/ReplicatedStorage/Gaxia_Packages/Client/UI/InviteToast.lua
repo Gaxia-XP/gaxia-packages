@@ -2,21 +2,25 @@
 -- ─────────────────────────────────────────────────────────────
 -- InviteToast.lua
 -- Location: ReplicatedStorage/Gaxia_Packages/Client/UI/InviteToast
--- Purpose : Subscribes to Friend / Guild / Party Inbound RemoteEvents and
---           surfaces a toast for each "invite" / "request" event. The toast is
---           supposed to expose Accept and Decline actions, but the current
---           sibling Toast component only ships `Show()` (text + variant — no
---           action buttons). Until a ShowAction variant lands, we fall back to
---           a plain warn() so the events still log somewhere visible in dev
---           builds — and we feature-detect Toast.ShowAction so the day the
---           proper component lands, no edit here is needed.
+-- Purpose : Subscribes to the Friend / Guild / Party Inbound RemoteEvents and
+--           shows each "invite" / "request" as a Toast.ShowAction toast with
+--           Accept and Decline buttons. Accept / Decline call the service's
+--           Net RPC (Friend.AcceptRequest / Friend.DeclineRequest,
+--           Guild.AcceptInvite / Guild.DeclineInvite, Party.AcceptInvite /
+--           Party.DeclineInvite) through Gaxia.Net.Client.Invoke. Only a Decline
+--           click declines: a toast left alone goes away after
+--           INVITE_TOAST_DURATION (30 s) without answering, so the invite stays
+--           open on the server and the chat commands (/accept, /partyjoin,
+--           /guildjoin) still work until it expires there.
 --
--- Access  : Gaxia.UI.InviteToast  (client) — just `require` it from a
---   LocalScript at game start, no further calls needed. Returning `true`
---   instead of a module table keeps the boot side-effect explicit.
+-- Access  : Gaxia.UI.InviteToast  (client) — reach it once from a LocalScript
+--   at game start (`local _ = Gaxia.UI.InviteToast`, or `require` the
+--   ModuleScript), no further calls needed. Returning `true` instead of a
+--   module table keeps the boot side-effect explicit.
+--   Requiring it does not wait: each of the Friend, Guild and Party Inbound
+--   remotes is looked up on its own thread (up to 10 s per missing folder or
+--   remote), so a package that is not installed only skips its invites.
 -- ─────────────────────────────────────────────────────────────
-local CollectionService = game:GetService("CollectionService")
-
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -28,98 +32,104 @@ if not RunService:IsClient() then
 	return true
 end
 
-local Toast = require(script.Parent:WaitForChild("Toast")) :: any
+local Toast = require(script.Parent.Toast)
+local Net = require(script.Parent.Parent.Parent.Shared.NetService)
+
+local REMOTE_WAIT : number = 10
+local INVITE_TOAST_DURATION : number = 30
 
 local function waitRemote(folderName: string, name: string): Instance?
-	local Events = ReplicatedStorage:WaitForChild("Events", 10)
+	local Events = ReplicatedStorage:WaitForChild("Events", REMOTE_WAIT)
 	if not Events then
 		return nil
 	end
-	local folder = Events:WaitForChild(folderName, 10)
+	local folder = Events:WaitForChild(folderName, REMOTE_WAIT)
 	if not folder then
 		return nil
 	end
-	return folder:WaitForChild(name, 10)
+	return folder:WaitForChild(name, REMOTE_WAIT)
 end
 
-local FriendInbound = waitRemote("Friend", "Inbound") :: RemoteEvent?
-local FriendAction = waitRemote("Friend", "Action") :: RemoteFunction?
-local GuildInbound = waitRemote("Guild", "Inbound") :: RemoteEvent?
-local GuildAction = waitRemote("Guild", "Action") :: RemoteFunction?
-local PartyInbound = waitRemote("Party", "InviteInbound") :: RemoteEvent?
-local PartyAction = waitRemote("Party", "InviteAction") :: RemoteFunction?
+-- Why a social RPC refused, or nil when it succeeded. Net rejects as
+-- `{ ok = false, code }`; the services answer `{ ok = true, data = { ok, reason } }`
+-- (Guild puts the reason in `data.data`).
+local function refusal(result: Net.RpcResult): any?
+	if result.ok ~= true then
+		return result.code
+	end
+	local data = result.data
+	if typeof(data) == "table" and data.ok == false then
+		return data.reason or data.data or "refused"
+	end
+	return nil
+end
 
-local function show(text: string, onAccept: () -> (), onDecline: () -> ()): ()
-	-- Feature-detect a future ShowAction(text, acceptLabel, onAccept, declineLabel, onDecline).
-	if Toast and typeof((Toast :: any).ShowAction) == "function" then
-		(Toast :: any).ShowAction(text, "Accept", onAccept, "Decline", onDecline)
+-- Sends one answer to the service. A refused accept shows an error toast; a failed call warns.
+local function answer(rpc: string, payload: { [string]: any }, isAccept: boolean): ()
+	local okCall, result = pcall(Net.Client.Invoke, rpc, payload)
+	if not okCall then
+		warn(`[InviteToast] {rpc} failed: {tostring(result)}`)
 		return
 	end
-	-- Fallback: surface the invite so dev/QA can see it, even without buttons.
-	-- The Accept/Decline closures are intentionally still captured here so a
-	-- future ShowAction wire-up needs zero code change at the call sites.
-	warn(`[InviteToast] {text} (accept/decline unavailable — Toast.ShowAction not implemented)`)
-	-- Reference the closures so strict-mode doesn't flag them unused.
-	local _ = onAccept
-	local _ = onDecline
+	local reason = refusal(result)
+	if reason ~= nil and isAccept then
+		Toast.Show({ Text = `Could not accept: {tostring(reason)}`, Variant = "error" })
+	end
 end
 
-if FriendInbound and FriendAction then
-	FriendInbound.OnClientEvent:Connect(function(msg)
-		if typeof(msg) ~= "table" then
-			return
+local function show(text: string, acceptRpc: string, declineRpc: string, payload: { [string]: any }): ()
+	Toast.ShowAction({
+		Title = "Invite",
+		Text = text,
+		Variant = "info",
+		AcceptText = "Accept",
+		DeclineText = "Decline",
+		Duration = INVITE_TOAST_DURATION,
+		DeclineOnTimeout = false, -- an ignored toast must not cancel the server-side invite
+		OnAccept = function()
+			answer(acceptRpc, payload, true)
+		end,
+		OnDecline = function()
+			answer(declineRpc, payload, false)
+		end,
+	})
+end
+
+-- Wires one service: waits for its Inbound remote on its own thread, then
+-- turns each matching message into an action toast.
+local function listen(folderName: string, inboundName: string, onMessage: (msg: { [string]: any }) -> ()): ()
+	task.spawn(function()
+		local inbound = waitRemote(folderName, inboundName)
+		if not (inbound and inbound:IsA("RemoteEvent")) then
+			return -- that package is not installed / not running: no invites from it
 		end
-		if msg.type == "request" then
-			local from = msg.from
-			show(`{tostring(msg.fromName or "?")} sent you a friend request`, function()
-				(FriendAction :: RemoteFunction):InvokeServer({ type = "accept", from = from })
-			end, function()
-				(FriendAction :: RemoteFunction):InvokeServer({ type = "decline", from = from })
-			end)
-		end
+		(inbound :: RemoteEvent).OnClientEvent:Connect(function(msg: any)
+			if typeof(msg) == "table" then
+				onMessage(msg)
+			end
+		end)
 	end)
 end
 
-if GuildInbound and GuildAction then
-	GuildInbound.OnClientEvent:Connect(function(msg)
-		if typeof(msg) ~= "table" then
-			return
-		end
-		if msg.type == "invite" then
-			local guildId = msg.guildId
-			show(
-				`{tostring(msg.fromName or "?")} invited you to {tostring(msg.name or "a guild")}`,
-				function()
-					(GuildAction :: RemoteFunction):InvokeServer({
-						type = "accept",
-						guildId = guildId,
-					})
-				end,
-				function()
-					(GuildAction :: RemoteFunction):InvokeServer({
-						type = "decline",
-						guildId = guildId,
-					})
-				end
-			)
-		end
-	end)
-end
+listen("Friend", "Inbound", function(msg)
+	if msg.type == "request" then
+		show(`{tostring(msg.fromName or "?")} sent you a friend request`,
+			"Friend.AcceptRequest", "Friend.DeclineRequest", { fromUserId = msg.from })
+	end
+end)
 
-if PartyInbound and PartyAction then
-	PartyInbound.OnClientEvent:Connect(function(msg)
-		if typeof(msg) ~= "table" then
-			return
-		end
-		if msg.type == "invite" then
-			local partyId = msg.partyId
-			show(`{tostring(msg.fromName or "?")} invited you to a party`, function()
-				(PartyAction :: RemoteFunction):InvokeServer({ type = "accept", partyId = partyId })
-			end, function()
-				(PartyAction :: RemoteFunction):InvokeServer({ type = "decline", partyId = partyId })
-			end)
-		end
-	end)
-end
+listen("Guild", "Inbound", function(msg)
+	if msg.type == "invite" then
+		show(`{tostring(msg.fromName or "?")} invited you to {tostring(msg.name or "a guild")}`,
+			"Guild.AcceptInvite", "Guild.DeclineInvite", { guildId = msg.guildId })
+	end
+end)
+
+listen("Party", "InviteInbound", function(msg)
+	if msg.type == "invite" then
+		show(`{tostring(msg.fromName or "?")} invited you to a party`,
+			"Party.AcceptInvite", "Party.DeclineInvite", { partyId = msg.partyId })
+	end
+end)
 
 return true

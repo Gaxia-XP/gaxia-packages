@@ -5,34 +5,42 @@
 	Purpose : Detects players whose ClientAntiCheat has been disabled (module
 	          deleted, RemoteEvent removed, script context tampered) by
 	          requiring a periodic heartbeat from the client. Missed heartbeats
-	          past HEARTBEAT_TIMEOUT raise a soft flag — repeated misses escalate
-	          via the orchestrator's threshold ladder to a hard kick.
+	          past HEARTBEAT_TIMEOUT raise telemetry-only evidence (source
+	          "client_liveness"): silence can be spoofed or caused by connection
+	          trouble, so it is journaled but never becomes an action candidate.
 
 	WHY this exists:
-	  An exploiter could delete ReplicatedStorage.Events.AntiCheat_Report or
-	  ReplicatedStorage.Gaxia_Packages.Client.ClientAntiCheat to silence client
-	  reports. The heartbeat channel is independent (System_Heartbeat) and
-	  *expects* presence — silence is itself a signal.
+	  An exploiter could delete ReplicatedStorage.Gaxia_Packages.Client.ClientAntiCheat
+	  to silence client reports. The heartbeat channel is independent
+	  (the AntiCheat.Heartbeat Net RPC) and *expects* presence — silence is
+	  itself a signal.
 ]]
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- Server Config lives at the package root (sibling of the AntiCheat folder).
--- FindFirstChild (never WaitForChild): detectors are required through the
--- server loader's no-yield __index metamethod; yielding there throws
--- "attempt to yield across metamethod/C-call boundary". Config is a pure
--- table, so require(FindFirstChild(...)) cannot yield.
-local Config = require(script.Parent.Parent:FindFirstChild("Config") :: ModuleScript) :: any
+-- ── Dependencies ──
+local Net    = require(ReplicatedStorage.Gaxia_Packages.Shared.NetService)
+local Types  = require(script.Parent.Parent.Types)
+local Config = require(script.Parent.Parent.Config)
+
+-- The client fires this (Client/ClientAntiCheat) with an empty table.
+local HEARTBEAT_RPC: string = "AntiCheat.Heartbeat"
+
+-- ── Types ──
+type Snapshot = Types.AntiCheatSnapshot
+type Flag = Types.AntiCheatFlag
+type DetectorHost = Types.DetectorHost
+
 local HeartbeatCfg = Config.AntiCheat.Heartbeat
 
 -- Tunables. JOIN_GRACE must comfortably exceed the client's first-heartbeat
 -- delay (default 5s in ClientAntiCheat) so a slow connection doesn't flag on
 -- spawn. TIMEOUT is long enough to tolerate a single missed beat from network
 -- jitter but short enough that escalation to hard kick happens within a minute.
-local HEARTBEAT_TIMEOUT : number = (HeartbeatCfg.TimeoutSeconds :: any) or 15
-local JOIN_GRACE        : number = (HeartbeatCfg.JoinGraceSeconds :: any) or 30
-local HEARTBEAT_SEVERITY: string = (HeartbeatCfg.Severity :: any) or "soft"
+local HEARTBEAT_TIMEOUT : number = HeartbeatCfg.TimeoutSeconds or 15
+local JOIN_GRACE        : number = HeartbeatCfg.JoinGraceSeconds or 30
+local HEARTBEAT_SEVERITY: string = HeartbeatCfg.Severity or "soft"
 
 local HeartbeatGuard = {}
 HeartbeatGuard.Name = "Heartbeat"
@@ -43,21 +51,24 @@ local joinTime      : { [Player]: number } = {}
 -- tick (sampler runs at 0.5s, much faster than the timeout window).
 local lastFlagged   : { [Player]: number } = {}
 
-function HeartbeatGuard.Init(_orchestrator: any): ()
-	local events = ReplicatedStorage:WaitForChild("Events", 5)
-	local remote = events and events:FindFirstChild("System_Heartbeat")
-	if not remote or not remote:IsA("RemoteEvent") then
-		warn("[HeartbeatGuard] System_Heartbeat RemoteEvent not found — guard disabled")
-		return
-	end
+local function isHeartbeatPayload(payload: any): boolean
+	return typeof(payload) == "table" and next(payload) == nil
+end
 
-	-- Note: we intentionally do NOT validate payload — the *fact* of the fire
-	-- is the signal. A compromised client could spoof these, but if they could
-	-- spoof, they'd also pass other detectors; this guard only catches the
-	-- "disabled" case.
-	remote.OnServerEvent:Connect(function(player)
-		lastHeartbeat[player] = os.clock()
-	end)
+function HeartbeatGuard.Init(_orchestrator: DetectorHost): ()
+	-- Note: the payload carries nothing — the *fact* of the fire is the signal.
+	-- A compromised client could spoof these, but if they could spoof, they'd
+	-- also pass other detectors; this guard only catches the "disabled" case.
+	Net.Server.RegisterEvent(HEARTBEAT_RPC, {
+		schema = isHeartbeatPayload,
+		handler = function(context: any, _payload: any)
+			lastHeartbeat[context.player] = os.clock()
+		end,
+		rate = 2,
+		burst = 4,
+		budget = "tiny",
+		concurrency = 1,
+	})
 
 	local function track(p: Player)
 		joinTime[p] = os.clock()
@@ -71,7 +82,7 @@ function HeartbeatGuard.Init(_orchestrator: any): ()
 	end)
 end
 
-function HeartbeatGuard.Sample(player: Player, snapshot: any): any?
+function HeartbeatGuard.Sample(player: Player, snapshot: Snapshot): Flag?
 	local now = snapshot.clock
 	local joined = joinTime[player]
 	if not joined then return nil end                       -- not yet tracked
@@ -88,7 +99,7 @@ function HeartbeatGuard.Sample(player: Player, snapshot: any): any?
 	if lastFlag and (now - lastFlag) < HEARTBEAT_TIMEOUT then return nil end
 	lastFlagged[player] = now
 
-	return { reason = "Heartbeat", severity = HEARTBEAT_SEVERITY }
+	return { reason = "Heartbeat", severity = HEARTBEAT_SEVERITY, source = "client_liveness" }
 end
 
 return HeartbeatGuard

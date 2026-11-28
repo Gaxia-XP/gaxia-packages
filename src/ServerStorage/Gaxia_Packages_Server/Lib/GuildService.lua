@@ -8,6 +8,10 @@
 --           mutex; read paths hit DataStore directly. Membership is
 --           denormalised onto profile.Social.GuildId via DataManager so a
 --           player's current guild is one cheap profile lookup.
+--           Every change refuses with "data not loaded" until the acting
+--           player's profile has loaded (GaxiaServer.Data.IsLoaded).
+--           GuildData.Members is keyed by number userId in memory and saved
+--           with string keys (DataStores reject sparse number keys).
 --
 -- Access  : Gaxia.Guild  (server)
 --   Guild.Create(leader, name, tag) -> (ok, guildIdOrErr)
@@ -36,60 +40,91 @@
 --           OnVaultChange(guildId, itemId, delta)
 --           OnInvite(toPlayer, guildId, guildName, fromName)
 -- ─────────────────────────────────────────────────────────────
-local CollectionService = game:GetService("CollectionService")
-
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 
-local SharedPkg =
-	require(ReplicatedStorage:WaitForChild("Gaxia_Packages")) :: any
-local Signal = SharedPkg.Signal
+-- ── Dependencies ──
+local Signal               = require(ReplicatedStorage.Gaxia_Packages.Shared.Signal)
+local Net                  = require(ReplicatedStorage.Gaxia_Packages.Shared.NetService)
+local Lifecycle            = require(script.Parent.ServiceLifecycle)
+local Config               = require(script.Parent.Parent.Config)
+local EConfig              = require(script.Parent.EffectiveConfig)
+local DataManager          = require(script.Parent.DataManager)
+local GuildLock            = require(script.Parent.GuildLock)
+local InviteQueue          = require(script.Parent.InviteQueue)
+local FriendService        = require(script.Parent.FriendService)
+local CrossServerMessaging = require(script.Parent.CrossServerMessaging)
 
--- ── Lazy server (Config + EConfig + sibling services) ──
-local GaxiaServer: any = nil
-local function server(): any
-	if not GaxiaServer then
-		-- Instance-typed local + `:: any` so luau-lsp does not follow this require
-		-- back into the loader (false-positive cyclic dep; see IdleService for the why).
-		local serverInit: Instance = ServerStorage:WaitForChild("Gaxia_Packages_Server")
-			
-		GaxiaServer = require(serverInit :: any)
-	end
-	return GaxiaServer
-end
+-- ── Types ──
+-- Player / actor parameters stay `any`: tests pass MockPlayers (see Invite and
+-- Disband) — only .UserId and .Name are ever read.
+export type GuildRole = "Owner" | "Officer" | "Member"
+-- Why a member left (OnMemberLeave).
+export type MemberLeaveReason = "kicked" | "left"
+-- GuildData.Members[userId]
+export type GuildMember = { name: string, role: GuildRole, joined: number }
+-- The guild record (DataStore key "guild:<guildId>"; GetGuild / GetById).
+export type GuildData = {
+	Id: string,
+	Name: string,
+	Tag: string,
+	CreatedAt: number,
+	OwnerUserId: number,
+	Members: { [number]: GuildMember },
+	Description: string,
+}
+-- One row of GetMembers
+export type GuildMemberEntry = { userId: number, name: string, role: GuildRole, joined: number }
+-- A pending invite (in RAM, and the InviteQueue "guild" item).
+export type GuildInvite = {
+	kind: "guild",
+	guildId: string,
+	name: string,
+	tag: string,
+	fromUserId: number,
+	fromName: string,
+	at: number,
+}
+-- One row of GetPendingInvites
+export type GuildPendingInvite = { guildId: string, name: string, fromName: string, expiresAt: number }
 
--- ── Config helpers ──
-local function gcfg(): any
-	return ((server().Config or {}).Social or {}).Guild or {}
-end
-local function gget(key: string, fallback: any): any
-	return server().EConfig.Get(`Social.Guild.{key}`, gcfg()[key] or fallback)
-end
-local function storeName(key: string, fallback: string): string
-	local admin = (server().Config or {}).Admin
-	local stores = admin and admin.Stores
-	if typeof(stores) == "table" and stores[key] then
-		return stores[key]
-	end
-	return fallback
+-- ── Config helpers (runtime Flag override <- Config.Social.Guild <- fallback) ──
+local function gget(key: string, configured: number?, fallback: number): number
+	return EConfig.Get(`Social.Guild.{key}`, configured or fallback)
 end
 
 local GUILD_STORE = "GaxiaGuilds"
 
+-- Argument limits for ids that come from game code or the Guild remote.
+local MAX_ID_LEN = 64     -- guildId (a GUID is 36)
+local MAX_ITEM_ID_LEN = 100
+
 local guildStore: any = nil
 local function getGuildStore(): any
 	if not guildStore then
-		guildStore = DataStoreService:GetDataStore(storeName("Guilds", GUILD_STORE))
+		guildStore = DataStoreService:GetDataStore(Config.Admin.Stores.Guilds or GUILD_STORE)
 	end
 	return guildStore
+end
+
+-- GetAsync options that bypass the DataStore cache, for reads that authorize a
+-- mutation (see loadGuildFresh). Made on first use.
+local freshReadOptions: DataStoreGetOptions? = nil
+local function getFreshReadOptions(): DataStoreGetOptions
+	if freshReadOptions == nil then
+		local options = Instance.new("DataStoreGetOptions")
+		options.UseCache = false
+		freshReadOptions = options
+		return options
+	end
+	return freshReadOptions :: DataStoreGetOptions
 end
 
 -- Per-process cache of currently-loaded guilds for this server (read-mostly).
 -- Invalidated implicitly through guildCache[gid] = nil on disband, and via
 -- CrossServerMessaging "guild:vault" subscription in the vault block (Task 6).
-local guildCache: { [string]: any } = {}
+local guildCache: { [string]: GuildData } = {}
 
 -- Forward-declared here so Disband (above the vault block) can clear it
 -- alongside guildCache. Populated/read by the vault helpers further down.
@@ -100,45 +135,132 @@ local vaultCache: { [string]: { [string]: number } } = {}
 
 -- ── Module + signals ──
 local Guild = {}
-Guild.OnCreate = Signal.new() -- (guildId, ownerUserId)
-Guild.OnDisband = Signal.new() -- (guildId, byUserId)
-Guild.OnMemberJoin = Signal.new() -- (guildId, userId)
-Guild.OnMemberLeave = Signal.new() -- (guildId, userId, reason)
-Guild.OnRoleChange = Signal.new() -- (guildId, userId, newRole)
-Guild.OnVaultChange = Signal.new() -- (guildId, itemId, delta)
-Guild.OnInvite = Signal.new() -- (toPlayer, guildId, guildName, fromName)
+-- (guildId, ownerUserId)
+Guild.OnCreate = Signal.new() :: Signal.Signal<string, number>
+-- (guildId, byUserId) — fired inside the guild lock, before Disband returns
+Guild.OnDisband = Signal.new() :: Signal.Signal<string, number>
+-- (guildId, userId)
+Guild.OnMemberJoin = Signal.new() :: Signal.Signal<string, number>
+-- (guildId, userId, reason)
+Guild.OnMemberLeave = Signal.new() :: Signal.Signal<string, number, MemberLeaveReason>
+-- (guildId, userId, newRole)
+Guild.OnRoleChange = Signal.new() :: Signal.Signal<string, number, GuildRole>
+-- (guildId, itemId, delta) — delta is negative on withdraw
+Guild.OnVaultChange = Signal.new() :: Signal.Signal<string, string, number>
+-- (toPlayer, guildId, guildName, fromName)
+Guild.OnInvite = Signal.new() :: Signal.Signal<Player, string, string, string>
 
 -- In-RAM pending guild invites per target UserId. Same shape as PartyService's
 -- pendingByUser; cross-server entries land here when InviteQueue is drained at
 -- PlayerAdded.
-local guildInvites: { [number]: { [string]: any } } = {}
+local guildInvites: { [number]: { [string]: GuildInvite } } = {}
+
+-- Per-player token bucket of the Guild remote (see "Remote guard" below);
+-- declared here so the PlayerRemoving hook can clear it.
+type RemoteBucket = { tokens: number, last: number }
+local remoteBuckets: { [number]: RemoteBucket } = {}
+
+local membershipMutations: { [number]: boolean } = {}
+
+-- Serialize same-player membership mutations in this server. GuildLock still
+-- serializes the guild record across servers; this closes the local Create vs
+-- AcceptInvite race where both operations could pass the profile check while
+-- the other was yielding.
+local function withMembershipMutation(player: any, fn: () -> (any, any)): (boolean, any)
+	local userId = player and player.UserId
+	if typeof(userId) ~= "number" then
+		return false, "invalid player"
+	end
+	if membershipMutations[userId] then
+		return false, "membership mutation in progress"
+	end
+	membershipMutations[userId] = true
+	local ok, a, b = pcall(fn)
+	membershipMutations[userId] = nil
+	if not ok then
+		return false, a
+	end
+	return a, b
+end
 
 -- ── Lock helper (every mutation goes through this) ──
+-- Code inside `fn` fails with error(reason, 0): level 0 keeps the script position
+-- out of the reason the caller returns ("guild full", not "GuildService:510: ...").
 local function withGuildLock(guildId: string, fn: () -> any): (boolean, any)
-	local GuildLock = server().GuildLock
-	if not GuildLock then
-		return false, "GuildLock not available"
-	end
-	return GuildLock.WithLock(guildId, fn, gget("VaultLockTTLSec", 5))
+	return GuildLock.WithLock(guildId, fn, gget("VaultLockTTLSec", Config.Social.Guild.VaultLockTTLSec, 5))
 end
 
 -- ── DataStore helpers ──
-local function loadGuild(guildId: string): any?
+-- DataStores reject tables with sparse number keys (real UserIds), so Members
+-- is saved with string keys and turned back into number keys on load. Number
+-- keys in old data are accepted too.
+local function decodeGuild(raw: any): GuildData?
+	if typeof(raw) ~= "table" then
+		return nil
+	end
+	local members: { [number]: GuildMember } = {}
+	if typeof(raw.Members) == "table" then
+		for k, rec in pairs(raw.Members) do
+			local uid = tonumber(k)
+			if uid and typeof(rec) == "table" then
+				members[uid] = rec :: any
+			end
+		end
+	end
+	raw.Members = members
+	return raw :: GuildData
+end
+
+local function encodeGuild(data: GuildData): { [string]: any }
+	local members: { [string]: GuildMember } = {}
+	for uid, rec in pairs(data.Members) do
+		members[tostring(uid)] = rec
+	end
+	return {
+		Id = data.Id,
+		Name = data.Name,
+		Tag = data.Tag,
+		CreatedAt = data.CreatedAt,
+		OwnerUserId = data.OwnerUserId,
+		Members = members,
+		Description = data.Description,
+	}
+end
+
+local function loadGuild(guildId: string): GuildData?
 	local cached = guildCache[guildId]
 	if cached then
 		return cached
 	end
-	local ok, data = pcall(function()
+	local ok, raw = pcall(function()
 		return getGuildStore():GetAsync("guild:" .. guildId)
 	end)
-	if not ok or typeof(data) ~= "table" then
+	local data = if ok then decodeGuild(raw) else nil
+	if not data then
 		return nil
 	end
 	guildCache[guildId] = data
 	return data
 end
 
-local function saveGuild(guildId: string, data: any): boolean
+-- Mutations must never authorize from guildCache: a different server can have
+-- changed roles or membership while this server was waiting for GuildLock.
+-- Refresh after the lock is owned, then replace the local cache with that
+-- exact snapshot before changing it.
+local function loadGuildFresh(guildId: string): GuildData?
+	local ok, raw = pcall(function()
+		return getGuildStore():GetAsync("guild:" .. guildId, getFreshReadOptions())
+	end)
+	local data = if ok then decodeGuild(raw) else nil
+	if not data then
+		return nil
+	end
+	guildCache[guildId] = data
+	return data
+end
+
+local function saveGuild(guildId: string, data: GuildData): boolean
+	local stored = encodeGuild(data)
 	local ok, err = pcall(function()
 		getGuildStore():UpdateAsync("guild:" .. guildId, function(_existing)
 			-- We hold the GuildLock; under normal conditions _existing matches the
@@ -148,7 +270,7 @@ local function saveGuild(guildId: string, data: any): boolean
 			-- server's UpdateAsync interleaves, both writes go through the same
 			-- atomic UpdateAsync path with last-writer-wins semantics on the
 			-- per-key sequence number rather than blind clobber.
-			return data
+			return stored
 		end, { data.OwnerUserId }) -- userIds for GDPR compliance
 	end)
 	if not ok then
@@ -174,18 +296,16 @@ end
 
 -- ── Profile-side helpers (denormalise the player's current GuildId) ──
 local function setPlayerGuildId(player: any, guildId: string?): ()
-	local Data = server().Data
-	local social = Data.Get(player, "Social")
+	local social = DataManager.Get(player, "Social")
 	if typeof(social) ~= "table" then
 		social = {}
 	end
 	social.GuildId = guildId
-	Data.Set(player, "Social", social)
+	DataManager.Set(player, "Social", social)
 end
 
 local function playerGuildId(player: any): string?
-	local Data = server().Data
-	local social = Data.Get(player, "Social")
+	local social = DataManager.Get(player, "Social")
 	return (typeof(social) == "table") and social.GuildId or nil
 end
 
@@ -195,16 +315,63 @@ local function rankOf(role: string?): number
 	return (role and ROLE_RANK[role]) or 0
 end
 
+-- The member record of `userId` in `guild`, or nil when there is none (or its
+-- role is unknown).
+local function memberRecord(guild: any, userId: number): GuildMember?
+	if typeof(guild) ~= "table" or typeof(guild.Members) ~= "table" then
+		return nil
+	end
+	local member = guild.Members[userId]
+	if typeof(member) ~= "table" or rankOf(member.role) == 0 then
+		return nil
+	end
+	return member
+end
+
+-- ── Argument checks (game code and the Guild remote share them) ──
+-- A whole number (NaN, ±inf and fractions are not). UserIds and vault counts.
+local function isWholeNumber(v: any): boolean
+	return typeof(v) == "number" and v == v and v % 1 == 0 and math.abs(v) < 2 ^ 53
+end
+local isUserId = isWholeNumber
+
+local function isId(v: any, maxLen: number): boolean
+	return typeof(v) == "string" and #v > 0 and #v <= maxLen
+end
+
+-- nil when `player` may change guild state; else why not. Every change reads or
+-- writes the profile's GuildId, so it waits for the player's data to load.
+local function actorProblem(player: any, invalid: string): string?
+	local kind = typeof(player)
+	if kind ~= "table" and kind ~= "Instance" then
+		return invalid
+	end
+	if not isUserId(player.UserId) then
+		return invalid
+	end
+	if not DataManager.IsLoaded(player) then
+		return "data not loaded"
+	end
+	return nil
+end
+
 -- ── Public: Create ──
+-- Creates a guild with `leader` as Owner. Returns (true, guildId) or (false, why):
+-- "invalid leader", "data not loaded", "already in a guild", "bad name",
+-- "name too short", "tag too short", "lock busy", "save failed".
 function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
-	if not leader or typeof(leader.UserId) ~= "number" then
-		return false, "invalid leader"
+	local problem = actorProblem(leader, "invalid leader")
+	if problem then
+		return false, problem
+	end
+	if typeof(name) ~= "string" or typeof(tag) ~= "string" then
+		return false, "bad name"
 	end
 	if playerGuildId(leader) then
 		return false, "already in a guild"
 	end
-	name = trimString(name, gget("MaxNameLen", 24))
-	tag = trimString(tag, gget("MaxTagLen", 4))
+	name = trimString(name, gget("MaxNameLen", Config.Social.Guild.MaxNameLen, 24))
+	tag = trimString(tag, gget("MaxTagLen", Config.Social.Guild.MaxTagLen, 4))
 	if #name < 2 then
 		return false, "name too short"
 	end
@@ -213,7 +380,7 @@ function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
 	end
 
 	local guildId = HttpService:GenerateGUID(false)
-	local data = {
+	local data: GuildData = {
 		Id = guildId,
 		Name = name,
 		Tag = tag,
@@ -224,11 +391,18 @@ function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
 		},
 		Description = "",
 	}
-	local ok, err = withGuildLock(guildId, function()
-		if not saveGuild(guildId, data) then
-			error("save failed")
-		end
-		return true
+	local ok, err = withMembershipMutation(leader, function()
+		return withGuildLock(guildId, function()
+			-- The profile may have changed while waiting for the lock. Creating a
+			-- second guild for the same actor would break the GuildId invariant.
+			if playerGuildId(leader) then
+				error("already in a guild", 0)
+			end
+			if not saveGuild(guildId, data) then
+				error("save failed", 0)
+			end
+			return true
+		end)
 	end)
 	if not ok then
 		return false, tostring(err)
@@ -239,7 +413,7 @@ function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
 end
 
 -- ── Public: lookups ──
-function Guild.GetGuild(player: any): any?
+function Guild.GetGuild(player: any): GuildData?
 	local gid = playerGuildId(player)
 	if not gid then
 		return nil
@@ -247,16 +421,16 @@ function Guild.GetGuild(player: any): any?
 	return loadGuild(gid)
 end
 
-function Guild.GetById(guildId: string): any?
+function Guild.GetById(guildId: string): GuildData?
 	return loadGuild(guildId)
 end
 
-function Guild.GetMembers(guildId: string): { any }
+function Guild.GetMembers(guildId: string): { GuildMemberEntry }
 	local g = loadGuild(guildId)
 	if not g then
 		return {}
 	end
-	local out = {}
+	local out: { GuildMemberEntry } = {}
 	for uid, rec in pairs(g.Members) do
 		table.insert(out, { userId = uid, name = rec.name, role = rec.role, joined = rec.joined })
 	end
@@ -275,7 +449,7 @@ function Guild.IsMember(player: any, guildId: string?): boolean
 	return (g and g.Members[player.UserId] ~= nil) or false
 end
 
-function Guild.RoleOf(player: any): string?
+function Guild.RoleOf(player: any): GuildRole?
 	local gid = playerGuildId(player)
 	if not gid then
 		return nil
@@ -289,63 +463,79 @@ function Guild.RoleOf(player: any): string?
 end
 
 -- ── Public: Invite / Accept / Decline ──
+-- Officer or Owner invites `targetUserId`. (false, why) on "invalid actor",
+-- "data not loaded", "invalid target", "officer required", "guild full", ...
 function Guild.Invite(officer: any, targetUserId: number): (boolean, string?)
-	if not officer or typeof(officer.UserId) ~= "number" then
-		return false, "invalid actor"
+	local problem = actorProblem(officer, "invalid actor")
+	if problem then
+		return false, problem
+	end
+	if not isUserId(targetUserId) then
+		return false, "invalid target"
 	end
 	if officer.UserId == targetUserId then
 		return false, "cannot invite self"
-	end
-	local role = Guild.RoleOf(officer)
-	if rankOf(role) < ROLE_RANK.Officer then
-		return false, "officer required"
 	end
 	local gid = playerGuildId(officer)
 	if not gid then
 		return false, "not in a guild"
 	end
-	local g = loadGuild(gid)
-	if not g then
-		return false, "guild not loaded"
-	end
-	if g.Members[targetUserId] then
-		return false, "already a member"
-	end
-	local memberCount = 0
-	for _ in pairs(g.Members) do
-		memberCount += 1
-	end
-	if memberCount >= gget("MaxMembers", 50) then
-		return false, "guild full"
-	end
 
-	-- Block check (best-effort; if Friend not loaded, skip).
-	local s = server()
-	if
-		s.Friend
-		and s.Friend.IsBlockedByUserId
-		and s.Friend.IsBlockedByUserId(targetUserId, officer.UserId)
-	then
+	-- Block check (best-effort: only a blocker in this server is known).
+	if FriendService.IsBlockedByUserId(targetUserId, officer.UserId) then
 		return false, "could not invite"
 	end
+
+	-- An invite changes pending-invite state. Check the actor's role and the
+	-- target's membership against a DataStore snapshot read *after* the guild
+	-- lock is owned, rather than trusting an earlier cached read.
+	local fresh: GuildInvite? = nil
+	local ok, err = withGuildLock(gid, function()
+		if playerGuildId(officer) ~= gid then
+			error("not in a guild", 0)
+		end
+		local g = loadGuildFresh(gid)
+		if not g then
+			error("guild not loaded", 0)
+		end
+		local actor = memberRecord(g, officer.UserId)
+		if not actor or rankOf(actor.role) < ROLE_RANK.Officer then
+			error("officer required", 0)
+		end
+		if memberRecord(g, targetUserId) then
+			error("already a member", 0)
+		end
+		local memberCount = 0
+		for _ in pairs(g.Members) do
+			memberCount += 1
+		end
+		if memberCount >= gget("MaxMembers", Config.Social.Guild.MaxMembers, 50) then
+			error("guild full", 0)
+		end
+		fresh = {
+			kind = "guild",
+			guildId = gid,
+			name = g.Name,
+			tag = g.Tag,
+			fromUserId = officer.UserId,
+			fromName = officer.Name,
+			at = os.time(),
+		}
+		return true
+	end)
+	if not ok or not fresh then
+		return false, tostring(err)
+	end
+	local item: GuildInvite = fresh
 
 	-- Deliver invite. Same-server: direct on the in-RAM pending set + OnInvite
 	-- signal. Cross-server: durable InviteQueue entry, drained at PlayerAdded.
 	local Players = game:GetService("Players")
-	local item = {
-		kind = "guild",
-		guildId = gid,
-		name = g.Name,
-		tag = g.Tag,
-		fromUserId = officer.UserId,
-		fromName = officer.Name,
-		at = os.time(),
-	}
 	local target = Players:GetPlayerByUserId(targetUserId)
 	if target then
 		guildInvites[target.UserId] = guildInvites[target.UserId] or {}
 		guildInvites[target.UserId][gid] = item
-		Guild.OnInvite:Fire(target, gid, g.Name, officer.Name)
+		Guild.OnInvite:Fire(target, gid, item.name, officer.Name)
 	else
 		-- For MockPlayer / cross-server: ALSO write into the in-RAM map so the
 		-- same-server test flow (AcceptInvite immediately after Invite) works
@@ -353,20 +543,22 @@ function Guild.Invite(officer: any, targetUserId: number): (boolean, string?)
 		-- InviteQueue drain at PlayerAdded.
 		guildInvites[targetUserId] = guildInvites[targetUserId] or {}
 		guildInvites[targetUserId][gid] = item
-		local InviteQueue = s.InviteQueue
-		if InviteQueue then
-			InviteQueue.Push("guild", targetUserId, item, gget("InviteQueueTTLDays", 7) * 86400)
-		end
+		InviteQueue.Push(
+			"guild",
+			targetUserId,
+			item,
+			gget("InviteQueueTTLDays", Config.Social.Guild.InviteQueueTTLDays, 7) * 86400
+		)
 	end
 	return true, nil
 end
 
-function Guild.GetPendingInvites(player: any): { any }
+function Guild.GetPendingInvites(player: any): { GuildPendingInvite }
 	if not player or typeof(player.UserId) ~= "number" then
 		return {}
 	end
-	local out = {}
-	local ttl = gget("InviteQueueTTLDays", 7) * 86400
+	local out: { GuildPendingInvite } = {}
+	local ttl = gget("InviteQueueTTLDays", Config.Social.Guild.InviteQueueTTLDays, 7) * 86400
 	for _, inv in pairs(guildInvites[player.UserId] or {}) do
 		table.insert(out, {
 			guildId = inv.guildId,
@@ -378,9 +570,15 @@ function Guild.GetPendingInvites(player: any): { any }
 	return out
 end
 
+-- Joins `guildId` from a pending invite. (false, why) on "invalid player",
+-- "data not loaded", "no such invite", "already in a guild", "guild full", ...
 function Guild.AcceptInvite(player: any, guildId: string): (boolean, string?)
-	if not player or typeof(player.UserId) ~= "number" then
-		return false, "invalid player"
+	local problem = actorProblem(player, "invalid player")
+	if problem then
+		return false, problem
+	end
+	if not isId(guildId, MAX_ID_LEN) then
+		return false, "no such invite"
 	end
 	local invs = guildInvites[player.UserId] or {}
 	if not invs[guildId] then
@@ -389,23 +587,36 @@ function Guild.AcceptInvite(player: any, guildId: string): (boolean, string?)
 	if playerGuildId(player) then
 		return false, "already in a guild"
 	end
-	local ok, err = withGuildLock(guildId, function()
-		local g = loadGuild(guildId)
-		if not g then
-			error("guild gone")
-		end
-		local count = 0
-		for _ in pairs(g.Members) do
-			count += 1
-		end
-		if count >= gget("MaxMembers", 50) then
-			error("guild full")
-		end
-		g.Members[player.UserId] = { name = player.Name, role = "Member", joined = os.time() }
-		if not saveGuild(guildId, g) then
-			error("save failed")
-		end
-		return true
+	local ok, err = withMembershipMutation(player, function()
+		return withGuildLock(guildId, function()
+			-- Both the invite and the player's membership can have changed while
+			-- Acquire waited. Check them again before adding a member.
+			if not (guildInvites[player.UserId] or {})[guildId] then
+				error("no such invite", 0)
+			end
+			if playerGuildId(player) then
+				error("already in a guild", 0)
+			end
+			local g = loadGuildFresh(guildId)
+			if not g then
+				error("guild gone", 0)
+			end
+			if memberRecord(g, player.UserId) then
+				error("already in a guild", 0)
+			end
+			local count = 0
+			for _ in pairs(g.Members) do
+				count += 1
+			end
+			if count >= gget("MaxMembers", Config.Social.Guild.MaxMembers, 50) then
+				error("guild full", 0)
+			end
+			g.Members[player.UserId] = { name = player.Name, role = "Member", joined = os.time() }
+			if not saveGuild(guildId, g) then
+				error("save failed", 0)
+			end
+			return true
+		end)
 	end)
 	if not ok then
 		return false, tostring(err)
@@ -417,21 +628,27 @@ function Guild.AcceptInvite(player: any, guildId: string): (boolean, string?)
 end
 
 function Guild.DeclineInvite(player: any, guildId: string): (boolean, string?)
-	if not player or typeof(player.UserId) ~= "number" then
+	if not player or not isUserId(player.UserId) then
 		return false, "invalid player"
+	end
+	if not isId(guildId, MAX_ID_LEN) then
+		return false, "no such invite"
 	end
 	local invs = guildInvites[player.UserId] or {}
 	if not invs[guildId] then
 		return false, "no such invite"
 	end
+	-- This only removes the caller's in-memory invite and does not yield or
+	-- change shared guild state, so there is no post-lock authorization window.
 	invs[guildId] = nil
 	return true, nil
 end
 
 -- ── mutateGuild: shared wrapper for every role/membership write ──
--- Acquires the lock, loads the guild, runs the mutator, saves, releases. The
--- mutator returns (true) or (false, errString) — false aborts the save AND
--- propagates the error string out as the second return value.
+-- Acquires the lock, refreshes the guild directly from DataStore, runs the
+-- mutator, saves, then releases. The mutator returns (true) or
+-- (false, errString) — false aborts the save AND propagates the error string
+-- out as the second return value.
 --
 -- Side-effects (signals, setPlayerGuildId) MUST be deferred via the `post`
 -- callback so they only fire if the save actually succeeds; otherwise observers
@@ -439,7 +656,7 @@ end
 type PostCommit = () -> ()
 local function mutateGuild(
 	actor: any,
-	mutator: (g: any, post: (PostCommit) -> ()) -> (boolean, string?)
+	mutator: (g: GuildData, post: (PostCommit) -> ()) -> (boolean, string?)
 ): (boolean, string?)
 	local gid = playerGuildId(actor)
 	if not gid then
@@ -451,16 +668,19 @@ local function mutateGuild(
 	end
 
 	local ok, err = withGuildLock(gid, function()
-		local g = loadGuild(gid)
+		if playerGuildId(actor) ~= gid then
+			error("not in a guild", 0)
+		end
+		local g = loadGuildFresh(gid)
 		if not g then
-			error("guild gone")
+			error("guild gone", 0)
 		end
 		local mOk, mErr = mutator(g, schedule)
 		if not mOk then
-			error(mErr or "mutate failed")
+			error(mErr or "mutate failed", 0)
 		end
 		if not saveGuild(gid, g) then
-			error("save failed")
+			error("save failed", 0)
 		end
 		return true
 	end)
@@ -479,8 +699,12 @@ end
 
 -- ── Public: Kick / Promote / Demote / Transfer / Leave / Disband ──
 function Guild.Kick(actor: any, targetUserId: number): (boolean, string?)
-	if not actor or typeof(actor.UserId) ~= "number" then
-		return false, "invalid actor"
+	local problem = actorProblem(actor, "invalid actor")
+	if problem then
+		return false, problem
+	end
+	if not isUserId(targetUserId) then
+		return false, "invalid target"
 	end
 	local actorRole = Guild.RoleOf(actor)
 	if rankOf(actorRole) < ROLE_RANK.Officer then
@@ -490,11 +714,15 @@ function Guild.Kick(actor: any, targetUserId: number): (boolean, string?)
 		return false, "use Leave to remove yourself"
 	end
 	return mutateGuild(actor, function(g, post)
-		local victim = g.Members[targetUserId]
+		local freshActor = memberRecord(g, actor.UserId)
+		if not freshActor or rankOf(freshActor.role) < ROLE_RANK.Officer then
+			return false, "officer required"
+		end
+		local victim = memberRecord(g, targetUserId)
 		if not victim then
 			return false, "not a member"
 		end
-		if rankOf(victim.role) >= rankOf(actorRole) then
+		if rankOf(victim.role) >= rankOf(freshActor.role) then
 			return false, "cannot kick equal or higher rank"
 		end
 		g.Members[targetUserId] = nil
@@ -511,11 +739,22 @@ function Guild.Kick(actor: any, targetUserId: number): (boolean, string?)
 end
 
 function Guild.Promote(owner: any, userId: number): (boolean, string?)
+	local problem = actorProblem(owner, "invalid actor")
+	if problem then
+		return false, problem
+	end
+	if not isUserId(userId) then
+		return false, "invalid target"
+	end
 	if Guild.RoleOf(owner) ~= "Owner" then
 		return false, "owner only"
 	end
 	return mutateGuild(owner, function(g, post)
-		local rec = g.Members[userId]
+		local freshOwner = memberRecord(g, owner.UserId)
+		if not freshOwner or freshOwner.role ~= "Owner" then
+			return false, "owner only"
+		end
+		local rec = memberRecord(g, userId)
 		if not rec then
 			return false, "not a member"
 		end
@@ -528,7 +767,7 @@ function Guild.Promote(owner: any, userId: number): (boolean, string?)
 				officerCount += 1
 			end
 		end
-		if officerCount >= gget("OfficerCap", 5) then
+		if officerCount >= gget("OfficerCap", Config.Social.Guild.OfficerCap, 5) then
 			return false, "officer cap reached"
 		end
 		rec.role = "Officer"
@@ -540,11 +779,22 @@ function Guild.Promote(owner: any, userId: number): (boolean, string?)
 end
 
 function Guild.Demote(owner: any, userId: number): (boolean, string?)
+	local problem = actorProblem(owner, "invalid actor")
+	if problem then
+		return false, problem
+	end
+	if not isUserId(userId) then
+		return false, "invalid target"
+	end
 	if Guild.RoleOf(owner) ~= "Owner" then
 		return false, "owner only"
 	end
 	return mutateGuild(owner, function(g, post)
-		local rec = g.Members[userId]
+		local freshOwner = memberRecord(g, owner.UserId)
+		if not freshOwner or freshOwner.role ~= "Owner" then
+			return false, "owner only"
+		end
+		local rec = memberRecord(g, userId)
 		if not rec then
 			return false, "not a member"
 		end
@@ -560,11 +810,22 @@ function Guild.Demote(owner: any, userId: number): (boolean, string?)
 end
 
 function Guild.Transfer(owner: any, newOwnerUserId: number): (boolean, string?)
+	local problem = actorProblem(owner, "invalid actor")
+	if problem then
+		return false, problem
+	end
+	if not isUserId(newOwnerUserId) then
+		return false, "invalid target"
+	end
 	if Guild.RoleOf(owner) ~= "Owner" then
 		return false, "owner only"
 	end
 	return mutateGuild(owner, function(g, post)
-		if not g.Members[newOwnerUserId] then
+		local freshOwner = memberRecord(g, owner.UserId)
+		if not freshOwner or freshOwner.role ~= "Owner" then
+			return false, "owner only"
+		end
+		if not memberRecord(g, newOwnerUserId) then
 			return false, "target not a member"
 		end
 		g.Members[owner.UserId].role = "Officer"
@@ -579,6 +840,10 @@ function Guild.Transfer(owner: any, newOwnerUserId: number): (boolean, string?)
 end
 
 function Guild.Leave(player: any): (boolean, string?)
+	local problem = actorProblem(player, "invalid player")
+	if problem then
+		return false, problem
+	end
 	local role = Guild.RoleOf(player)
 	if not role then
 		return false, "not in a guild"
@@ -587,6 +852,13 @@ function Guild.Leave(player: any): (boolean, string?)
 		return false, "owner must transfer or disband first"
 	end
 	return mutateGuild(player, function(g, post)
+		local freshMember = memberRecord(g, player.UserId)
+		if not freshMember then
+			return false, "not in a guild"
+		end
+		if freshMember.role == "Owner" then
+			return false, "owner must transfer or disband first"
+		end
 		g.Members[player.UserId] = nil
 		post(function()
 			Guild.OnMemberLeave:Fire(g.Id, player.UserId, "left")
@@ -597,6 +869,10 @@ function Guild.Leave(player: any): (boolean, string?)
 end
 
 function Guild.Disband(player: any): (boolean, string?)
+	local problem = actorProblem(player, "invalid player")
+	if problem then
+		return false, problem
+	end
 	if Guild.RoleOf(player) ~= "Owner" then
 		return false, "owner only"
 	end
@@ -605,9 +881,16 @@ function Guild.Disband(player: any): (boolean, string?)
 		return false, "not in a guild"
 	end
 	local ok, err = withGuildLock(gid, function()
-		local g = loadGuild(gid)
+		if playerGuildId(player) ~= gid then
+			error("not in a guild", 0)
+		end
+		local g = loadGuildFresh(gid)
 		if not g then
-			error("guild gone")
+			error("guild gone", 0)
+		end
+		local freshOwner = memberRecord(g, player.UserId)
+		if not freshOwner or freshOwner.role ~= "Owner" then
+			error("owner only", 0)
 		end
 		local memberIds = {}
 		for uid in pairs(g.Members) do
@@ -629,7 +912,7 @@ function Guild.Disband(player: any): (boolean, string?)
 			getGuildStore():RemoveAsync("guild:" .. gid)
 		end)
 		if not okR then
-			error(tostring(errR))
+			error(tostring(errR), 0)
 		end
 		guildCache[gid] = nil
 		vaultCache[gid] = nil
@@ -643,11 +926,22 @@ function Guild.Disband(player: any): (boolean, string?)
 end
 
 function Guild.SetDescription(actor: any, text: string): (boolean, string?)
+	local problem = actorProblem(actor, "invalid actor")
+	if problem then
+		return false, problem
+	end
+	if typeof(text) ~= "string" then
+		return false, "bad text"
+	end
 	if rankOf(Guild.RoleOf(actor)) < ROLE_RANK.Officer then
 		return false, "officer required"
 	end
-	local trimmed = trimString(text, gget("MaxDescLen", 280))
+	local trimmed = trimString(text, gget("MaxDescLen", Config.Social.Guild.MaxDescLen, 280))
 	return mutateGuild(actor, function(g, _post)
+		local freshActor = memberRecord(g, actor.UserId)
+		if not freshActor or rankOf(freshActor.role) < ROLE_RANK.Officer then
+			return false, "officer required"
+		end
 		g.Description = trimmed
 		return true
 	end)
@@ -657,6 +951,11 @@ end
 -- If a player's profile says they're in a guild but the guild no longer exists,
 -- clear it. Avoids zombie membership after a disband on another server.
 local function reconcileOnJoin(player: Player): ()
+	-- Runs from PlayerAdded, before the profile has loaded: wait for it, or the
+	-- GuildId reads as nil and an orphan is never cleared.
+	if DataManager.WaitFor(player, 60) == nil then
+		return
+	end
 	local gid = playerGuildId(player)
 	if not gid then
 		return
@@ -674,20 +973,22 @@ local function reconcileOnJoin(player: Player): ()
 		return
 	end
 	if data == nil then
-		setPlayerGuildId(player, nil)
+		-- Only clear the GuildId this check was about (the player may have
+		-- left meanwhile, or the field may have changed during the yield).
+		if player.Parent ~= nil and playerGuildId(player) == gid then
+			setPlayerGuildId(player, nil)
+		end
 	else
 		-- Hydrate cache as a side benefit.
-		guildCache[gid] = data
+		local decoded = decodeGuild(data)
+		if decoded then
+			guildCache[gid] = decoded
+		end
 	end
 end
 
 -- ── Drain cross-server invite queue at PlayerAdded ──
 local function drainInvitesOnJoin(player: Player): ()
-	local s = server()
-	local InviteQueue = s and s.InviteQueue
-	if not InviteQueue then
-		return
-	end
 	local items = InviteQueue.DrainFor("guild", player.UserId)
 	local pmap = guildInvites[player.UserId] or {}
 	guildInvites[player.UserId] = pmap
@@ -699,7 +1000,9 @@ local function drainInvitesOnJoin(player: Player): ()
 	end
 end
 
-do
+-- Runs in Init. Reconcile and drain yield (DataStore / MemoryStore), so each
+-- runs on its own thread.
+local function hookPlayers(): ()
 	local Players = game:GetService("Players")
 	Players.PlayerAdded:Connect(function(p)
 		task.spawn(reconcileOnJoin, p)
@@ -707,6 +1010,7 @@ do
 	end)
 	Players.PlayerRemoving:Connect(function(p)
 		guildInvites[p.UserId] = nil
+		remoteBuckets[p.UserId] = nil
 	end)
 	for _, p in ipairs(Players:GetPlayers()) do
 		task.spawn(reconcileOnJoin, p)
@@ -724,7 +1028,7 @@ local VAULT_STORE = "GaxiaGuildVaults"
 local vaultStore: any = nil
 local function getVaultStore(): any
 	if not vaultStore then
-		vaultStore = DataStoreService:GetDataStore(storeName("GuildVaults", VAULT_STORE))
+		vaultStore = DataStoreService:GetDataStore(Config.Admin.Stores.GuildVaults or VAULT_STORE)
 	end
 	return vaultStore
 end
@@ -740,6 +1044,28 @@ local function loadVault(guildId: string): { [string]: number }
 		return getVaultStore():GetAsync("vault:" .. guildId)
 	end)
 	local v: { [string]: number } = (ok and typeof(data) == "table") and data or {}
+	vaultCache[guildId] = v
+	return v
+end
+
+-- Like loadVault, but read past the DataStore cache (for writes under the lock).
+-- nil when the read failed; an empty vault when there is none yet.
+local function loadVaultFresh(guildId: string): { [string]: number }?
+	local ok, data = pcall(function()
+		return getVaultStore():GetAsync("vault:" .. guildId, getFreshReadOptions())
+	end)
+	if not ok then
+		return nil
+	end
+	if data == nil then
+		local empty: { [string]: number } = {}
+		vaultCache[guildId] = empty
+		return empty
+	end
+	if typeof(data) ~= "table" then
+		return nil
+	end
+	local v = data :: { [string]: number }
 	vaultCache[guildId] = v
 	return v
 end
@@ -792,12 +1118,13 @@ function Guild.VaultGetUsed(player: any): number
 end
 
 function Guild.VaultGetCapacity(_player: any): number
-	return gget("VaultCapacity", 500)
+	return gget("VaultCapacity", Config.Social.Guild.VaultCapacity, 500)
 end
 
 function Guild.VaultDeposit(player: any, itemId: string, count: number?): (boolean, string?)
-	if not player or typeof(player.UserId) ~= "number" then
-		return false, "invalid player"
+	local problem = actorProblem(player, "invalid player")
+	if problem then
+		return false, problem
 	end
 	local gid = playerGuildId(player)
 	if not gid then
@@ -807,23 +1134,37 @@ function Guild.VaultDeposit(player: any, itemId: string, count: number?): (boole
 	if not Guild.RoleOf(player) then
 		return false, "not a member"
 	end
-	local n: number = count or 1
-	if typeof(n) ~= "number" or n < 1 then
+	local n: number = if count == nil then 1 else count
+	-- A whole number, 1 or more: NaN, ±inf and fractions are refused.
+	if not isWholeNumber(n) or n < 1 then
 		return false, "bad count"
 	end
-	if typeof(itemId) ~= "string" or #itemId == 0 then
+	if not isId(itemId, MAX_ITEM_ID_LEN) then
 		return false, "bad itemId"
 	end
 
 	local ok, err = withGuildLock(gid, function()
-		local v = loadVault(gid)
-		local cap = gget("VaultCapacity", 500)
+		if playerGuildId(player) ~= gid then
+			error("not in a guild", 0)
+		end
+		local g = loadGuildFresh(gid)
+		if not g then
+			error("guild gone", 0)
+		end
+		if not memberRecord(g, player.UserId) then
+			error("not a member", 0)
+		end
+		local v = loadVaultFresh(gid)
+		if not v then
+			error("vault unavailable", 0)
+		end
+		local cap = gget("VaultCapacity", Config.Social.Guild.VaultCapacity, 500)
 		if vaultUsed(v) + n > cap then
-			error("vault full")
+			error("vault full", 0)
 		end
 		v[itemId] = (v[itemId] or 0) + n
 		if not saveVault(gid, v) then
-			error("save failed")
+			error("save failed", 0)
 		end
 		return true
 	end)
@@ -831,21 +1172,18 @@ function Guild.VaultDeposit(player: any, itemId: string, count: number?): (boole
 		return false, tostring(err)
 	end
 	Guild.OnVaultChange:Fire(gid, itemId, n)
-	-- Best-effort cross-server broadcast (no-op if CrossServerMessaging absent
-	-- or not yet wired into the loader). pcall-guarded so test envs without
+	-- Best-effort cross-server broadcast. pcall-guarded so test envs without
 	-- MessagingService never break a successful vault write.
-	local s = server()
-	if s.Messages and s.Messages.Publish then
-		pcall(function()
-			s.Messages.Publish("guild:vault", { guildId = gid, itemId = itemId, delta = n })
-		end)
-	end
+	pcall(function()
+		CrossServerMessaging.Publish("guild:vault", { guildId = gid, itemId = itemId, delta = n })
+	end)
 	return true, nil
 end
 
 function Guild.VaultWithdraw(player: any, itemId: string, count: number?): (boolean, string?)
-	if not player or typeof(player.UserId) ~= "number" then
-		return false, "invalid player"
+	local problem = actorProblem(player, "invalid player")
+	if problem then
+		return false, problem
 	end
 	local gid = playerGuildId(player)
 	if not gid then
@@ -855,26 +1193,41 @@ function Guild.VaultWithdraw(player: any, itemId: string, count: number?): (bool
 	if rankOf(Guild.RoleOf(player)) < ROLE_RANK.Officer then
 		return false, "officer required to withdraw"
 	end
-	local n: number = count or 1
-	if typeof(n) ~= "number" or n < 1 then
+	local n: number = if count == nil then 1 else count
+	-- A whole number, 1 or more: NaN, ±inf and fractions are refused.
+	if not isWholeNumber(n) or n < 1 then
 		return false, "bad count"
 	end
-	if typeof(itemId) ~= "string" or #itemId == 0 then
+	if not isId(itemId, MAX_ITEM_ID_LEN) then
 		return false, "bad itemId"
 	end
 
 	local ok, err = withGuildLock(gid, function()
-		local v = loadVault(gid)
+		if playerGuildId(player) ~= gid then
+			error("not in a guild", 0)
+		end
+		local g = loadGuildFresh(gid)
+		if not g then
+			error("guild gone", 0)
+		end
+		local member = memberRecord(g, player.UserId)
+		if not member or rankOf(member.role) < ROLE_RANK.Officer then
+			error("officer required to withdraw", 0)
+		end
+		local v = loadVaultFresh(gid)
+		if not v then
+			error("vault unavailable", 0)
+		end
 		local have = v[itemId] or 0
 		if have < n then
-			error("not enough")
+			error("not enough", 0)
 		end
 		v[itemId] = have - n
 		if (v[itemId] or 0) <= 0 then
 			v[itemId] = nil
 		end
 		if not saveVault(gid, v) then
-			error("save failed")
+			error("save failed", 0)
 		end
 		return true
 	end)
@@ -882,107 +1235,395 @@ function Guild.VaultWithdraw(player: any, itemId: string, count: number?): (bool
 		return false, tostring(err)
 	end
 	Guild.OnVaultChange:Fire(gid, itemId, -n)
-	local s = server()
-	if s.Messages and s.Messages.Publish then
-		pcall(function()
-			s.Messages.Publish("guild:vault", { guildId = gid, itemId = itemId, delta = -n })
-		end)
-	end
+	pcall(function()
+		CrossServerMessaging.Publish("guild:vault", { guildId = gid, itemId = itemId, delta = -n })
+	end)
 	return true, nil
 end
 
 -- Subscribe to cross-server vault changes → invalidate cache so the next local
--- read re-fetches from DataStore. Deferred via task.spawn because this module
--- is itself being required THROUGH the loader's __index metamethod — calling
--- server() (which re-requires the loader) synchronously here would yield across
--- the metamethod/C-call boundary. task.spawn defers to a fresh coroutine that
--- runs AFTER the loader's metamethod returns, so the re-require is safe.
-task.spawn(function()
-	local s = server()
-	if s.Messages and s.Messages.Subscribe then
-		pcall(function()
-			s.Messages.Subscribe("guild:vault", function(msg)
-				if typeof(msg) == "table" and typeof(msg.guildId) == "string" then
-					vaultCache[msg.guildId] = nil
-				end
-			end)
+-- read re-fetches from DataStore. Runs in Start (SubscribeAsync yields).
+local function subscribeVault(): ()
+	pcall(function()
+		CrossServerMessaging.Subscribe("guild:vault", function(msg)
+			if typeof(msg) == "table" and typeof(msg.guildId) == "string" then
+				vaultCache[msg.guildId] = nil
+			end
 		end)
-	end
-end)
+	end)
+end
 
--- ── RemoteFunction surface ──
-do
+-- ── Net gateway + outbound notification surface ──
+-- Each client operation gets its own logical RPC (Gaxia.Net.Client.Invoke)
+-- rather than a broad action envelope; the legacy Events/Guild/Action
+-- RemoteFunction is not created or handled. The gateway owns the RemoteFunction,
+-- transport, size budget, rate/concurrency gates, and replay handling; this
+-- module owns only domain schema and state/role validation. Inbound data is
+-- never coerced with tostring: a malformed request stops before a Guild API can
+-- observe it.
+--
+-- On top of Net's per-RPC gates, every Guild RPC first spends a token from the
+-- per-player bucket shared by all of them (Social.Guild.RemoteRate per second,
+-- up to RemoteBurst at once); a refused request is rejected by Net's `validate`
+-- step before any DataStore read.
+local function remoteAllowed(player: Player): boolean
+	local rate = gget("RemoteRate", Config.Social.Guild.RemoteRate, 4)
+	local burst = gget("RemoteBurst", Config.Social.Guild.RemoteBurst, 10)
+	local now = os.clock()
+	local b = remoteBuckets[player.UserId]
+	if not b then
+		b = { tokens = burst, last = now }
+		remoteBuckets[player.UserId] = b
+	end
+	b.tokens = math.min(burst, b.tokens + (now - b.last) * rate)
+	b.last = now
+	if b.tokens < 1 then
+		return false
+	end
+	b.tokens -= 1
+	return true
+end
+
+type RpcReply = { ok: boolean, data: any }
+type RpcValidate = (context: any, payload: any) -> boolean
+
+local MAX_USER_ID = 9_007_199_254_740_991
+local MAX_CONFIGURED_TEXT_LENGTH = 2_048
+
+local function reply(ok: boolean, data: any): RpcReply
+	return { ok = ok, data = data }
+end
+
+local function isPositiveFiniteInteger(value: any): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value ~= math.huge
+		and value ~= -math.huge
+		and value % 1 == 0
+		and value > 0
+end
+
+local function configuredPositiveInteger(key: string, configured: number?, fallback: number, ceiling: number): number
+	local value = gget(key, configured, fallback)
+	if not isPositiveFiniteInteger(value) then
+		return fallback
+	end
+	return math.min(value, ceiling)
+end
+
+local function hasOnlyKeys(payload: any, allowed: { [string]: boolean }): boolean
+	if typeof(payload) ~= "table" then
+		return false
+	end
+	for key in pairs(payload) do
+		if typeof(key) ~= "string" or allowed[key] ~= true then
+			return false
+		end
+	end
+	return true
+end
+
+local function isEmptyPayload(payload: any): boolean
+	return hasOnlyKeys(payload, {})
+end
+
+local function isSafeText(value: any, minimum: number, maximum: number): boolean
+	return typeof(value) == "string"
+		and #value >= minimum
+		and #value <= maximum
+		and string.find(value, "[\r\n%z]") == nil
+end
+
+-- A userId sent by a client: a positive whole number (stricter than isUserId,
+-- which game code and Studio's negative test-player ids also go through).
+local function isPayloadUserId(value: any): boolean
+	return isPositiveFiniteInteger(value) and value <= MAX_USER_ID
+end
+
+local function guildIdSchema(payload: any): boolean
+	return hasOnlyKeys(payload, { guildId = true })
+		and isSafeText(payload.guildId, 1, MAX_ID_LEN)
+end
+
+local function targetSchema(payload: any): boolean
+	return hasOnlyKeys(payload, { target = true }) and isPayloadUserId(payload.target)
+end
+
+local function isLivePlayer(player: Player): boolean
+	return player.Parent == game:GetService("Players")
+end
+
+local function freshMembership(player: Player): (GuildData?, boolean)
+	if not isLivePlayer(player) then
+		return nil, true
+	end
+	local gid = playerGuildId(player)
+	if not gid then
+		return nil, true
+	end
+	local ok, raw = pcall(function()
+		return getGuildStore():GetAsync("guild:" .. gid, getFreshReadOptions())
+	end)
+	if not ok then
+		return nil, false
+	end
+	-- The DataStore read yielded. A membership mutation may have completed
+	-- while it was in flight; never reconcile against a stale GuildId.
+	if not isLivePlayer(player) or playerGuildId(player) ~= gid then
+		return nil, false
+	end
+	local guild = decodeGuild(raw)
+	if not guild then
+		setPlayerGuildId(player, nil)
+		return nil, true
+	end
+	guildCache[gid] = guild
+	if memberRecord(guild, player.UserId) == nil then
+		-- A cross-server kick/revocation is authoritative. Reconcile only after
+		-- a successful fresh read; never clear on DataStore failure.
+		setPlayerGuildId(player, nil)
+		return nil, true
+	end
+	return guild, true
+end
+
+local function currentGuild(player: Player): GuildData?
+	local guild = freshMembership(player)
+	return guild
+end
+
+local function roleInCurrentGuild(player: Player, minimum: number): GuildData?
+	local guild = currentGuild(player)
+	if not guild then
+		return nil
+	end
+	local member = guild.Members[player.UserId]
+	if typeof(member) ~= "table" or rankOf(member.role) < minimum then
+		return nil
+	end
+	return guild
+end
+
+local function validateCreate(context: any, _payload: any): boolean
+	return isLivePlayer(context.player) and Guild.GetGuild(context.player) == nil
+end
+
+local function validateOfficer(context: any, _payload: any): boolean
+	return roleInCurrentGuild(context.player, ROLE_RANK.Officer) ~= nil
+end
+
+local function validateOwner(context: any, _payload: any): boolean
+	return roleInCurrentGuild(context.player, ROLE_RANK.Owner) ~= nil
+end
+
+local function validateLeave(context: any, _payload: any): boolean
+	local guild = currentGuild(context.player)
+	return guild ~= nil and guild.Members[context.player.UserId].role ~= "Owner"
+end
+
+local function validateInvite(context: any, payload: any): boolean
+	local guild = roleInCurrentGuild(context.player, ROLE_RANK.Officer)
+	return guild ~= nil
+		and payload.target ~= context.player.UserId
+		and guild.Members[payload.target] == nil
+end
+
+local function validatePendingInvite(context: any, payload: any): boolean
+	return isLivePlayer(context.player)
+		and Guild.GetGuild(context.player) == nil
+		and (guildInvites[context.player.UserId] or {})[payload.guildId] ~= nil
+end
+
+local function validateDecline(context: any, payload: any): boolean
+	return isLivePlayer(context.player)
+		and (guildInvites[context.player.UserId] or {})[payload.guildId] ~= nil
+end
+
+local function validateKick(context: any, payload: any): boolean
+	local guild = roleInCurrentGuild(context.player, ROLE_RANK.Officer)
+	if not guild or payload.target == context.player.UserId then
+		return false
+	end
+	local actor = guild.Members[context.player.UserId]
+	local target = guild.Members[payload.target]
+	return typeof(target) == "table" and rankOf(target.role) < rankOf(actor.role)
+end
+
+local function validatePromote(context: any, payload: any): boolean
+	local guild = roleInCurrentGuild(context.player, ROLE_RANK.Owner)
+	local target = guild and guild.Members[payload.target]
+	return typeof(target) == "table" and target.role == "Member"
+end
+
+local function validateDemote(context: any, payload: any): boolean
+	local guild = roleInCurrentGuild(context.player, ROLE_RANK.Owner)
+	local target = guild and guild.Members[payload.target]
+	return typeof(target) == "table" and target.role == "Officer"
+end
+
+local function validateTransfer(context: any, payload: any): boolean
+	local guild = roleInCurrentGuild(context.player, ROLE_RANK.Owner)
+	return guild ~= nil and guild.Members[payload.target] ~= nil
+end
+
+local function validateCurrentGuild(context: any, _payload: any): boolean
+	return isLivePlayer(context.player) and currentGuild(context.player) ~= nil
+end
+
+-- The shared per-player bucket first (cheap, no yield), then the RPC's own check.
+local function budgeted(validate: RpcValidate): RpcValidate
+	return function(context: any, payload: any): boolean
+		return remoteAllowed(context.player) and validate(context, payload)
+	end
+end
+
+local function registerRead(
+	name: string,
+	schema: (payload: any) -> boolean,
+	handler: (player: Player, payload: any) -> (boolean, any),
+	validate: RpcValidate?
+): ()
+	Net.Server.RegisterFunction(name, {
+		schema = schema,
+		validate = budgeted(validate or function(context: any, _payload: any): boolean
+			return isLivePlayer(context.player)
+		end),
+		handler = function(context: any, payload: any): RpcReply
+			local ok, data = handler(context.player, payload)
+			return reply(ok, data)
+		end,
+		rate = 4,
+		burst = 8,
+		budget = "tiny",
+		concurrency = 2,
+	})
+end
+
+local function registerMutation(
+	name: string,
+	schema: (payload: any) -> boolean,
+	validate: RpcValidate,
+	handler: (player: Player, payload: any) -> (boolean, any)
+): ()
+	Net.Server.RegisterFunction(name, {
+		schema = schema,
+		validate = budgeted(validate),
+		mutation = true,
+		handler = function(context: any, payload: any): RpcReply
+			local ok, data = handler(context.player, payload)
+			return reply(ok, data)
+		end,
+		rate = 2,
+		burst = 4,
+		budget = "small",
+		concurrency = 1,
+	})
+end
+
+-- Runs in Init (createRemotes).
+local function registerRpcs(): ()
+	registerRead("Guild.Get", isEmptyPayload, function(player: Player, _payload: any): (boolean, any)
+		local guild = currentGuild(player)
+		return true, guild
+	end, validateCurrentGuild)
+
+	registerRead("Guild.Members", isEmptyPayload, function(player: Player, _payload: any): (boolean, any)
+		local guild = currentGuild(player)
+		return true, if guild then Guild.GetMembers(guild.Id) else {}
+	end, validateCurrentGuild)
+
+	registerRead("Guild.PendingInvites", isEmptyPayload, function(player: Player, _payload: any): (boolean, any)
+		return true, Guild.GetPendingInvites(player)
+	end)
+
+	registerRead("Guild.VaultContents", isEmptyPayload, function(player: Player, _payload: any): (boolean, any)
+		return true, Guild.VaultGetContents(player)
+	end, validateCurrentGuild)
+
+	registerMutation("Guild.Create", function(payload: any): boolean
+		return hasOnlyKeys(payload, { name = true, tag = true })
+			and isSafeText(
+				payload.name,
+				2,
+				configuredPositiveInteger("MaxNameLen", Config.Social.Guild.MaxNameLen, 24, MAX_CONFIGURED_TEXT_LENGTH)
+			)
+			and isSafeText(
+				payload.tag,
+				2,
+				configuredPositiveInteger("MaxTagLen", Config.Social.Guild.MaxTagLen, 4, MAX_CONFIGURED_TEXT_LENGTH)
+			)
+	end, validateCreate, function(player: Player, payload: any): (boolean, any)
+		return Guild.Create(player, payload.name, payload.tag)
+	end)
+
+	registerMutation("Guild.Disband", isEmptyPayload, validateOwner, function(player: Player, _payload: any): (boolean, any)
+		return Guild.Disband(player)
+	end)
+
+	registerMutation("Guild.Leave", isEmptyPayload, validateLeave, function(player: Player, _payload: any): (boolean, any)
+		return Guild.Leave(player)
+	end)
+
+	registerMutation("Guild.Invite", targetSchema, validateInvite, function(player: Player, payload: any): (boolean, any)
+		return Guild.Invite(player, payload.target)
+	end)
+
+	registerMutation("Guild.AcceptInvite", guildIdSchema, validatePendingInvite, function(player: Player, payload: any): (boolean, any)
+		return Guild.AcceptInvite(player, payload.guildId)
+	end)
+
+	registerMutation("Guild.DeclineInvite", guildIdSchema, validateDecline, function(player: Player, payload: any): (boolean, any)
+		return Guild.DeclineInvite(player, payload.guildId)
+	end)
+
+	registerMutation("Guild.Kick", targetSchema, validateKick, function(player: Player, payload: any): (boolean, any)
+		return Guild.Kick(player, payload.target)
+	end)
+
+	registerMutation("Guild.Promote", targetSchema, validatePromote, function(player: Player, payload: any): (boolean, any)
+		return Guild.Promote(player, payload.target)
+	end)
+
+	registerMutation("Guild.Demote", targetSchema, validateDemote, function(player: Player, payload: any): (boolean, any)
+		return Guild.Demote(player, payload.target)
+	end)
+
+	registerMutation("Guild.Transfer", targetSchema, validateTransfer, function(player: Player, payload: any): (boolean, any)
+		return Guild.Transfer(player, payload.target)
+	end)
+
+	registerMutation("Guild.SetDescription", function(payload: any): boolean
+		return hasOnlyKeys(payload, { text = true })
+			and isSafeText(
+				payload.text,
+				0,
+				configuredPositiveInteger("MaxDescLen", Config.Social.Guild.MaxDescLen, 280, MAX_CONFIGURED_TEXT_LENGTH)
+			)
+	end, validateOfficer, function(player: Player, payload: any): (boolean, any)
+		return Guild.SetDescription(player, payload.text)
+	end)
+
+	-- VaultDeposit/VaultWithdraw intentionally have no client RPC registration yet.
+	-- The package has no authoritative inventory transfer adapter, so exposing these
+	-- ledger-only mutations would let a client mint or remove vault contents without
+	-- changing player inventory. Keep the server API available for a future
+	-- inventory-backed transaction, but fail closed at the transport boundary.
+end
+
+-- ── Net RPCs + Events/Guild/Inbound (created in Init) ──
+-- Events/Guild/Inbound stays only for server-to-client invite/membership notices.
+local function createRemotes(): ()
+	registerRpcs()
+
 	local Events = ReplicatedStorage:FindFirstChild("Events") or Instance.new("Folder")
 	Events.Name = "Events"
 	Events.Parent = ReplicatedStorage
 	local GuildFolder = Events:FindFirstChild("Guild") or Instance.new("Folder")
 	GuildFolder.Name = "Guild"
 	GuildFolder.Parent = Events
-	local Action = GuildFolder:FindFirstChild("Action") or Instance.new("RemoteFunction")
-	Action.Name = "Action"
-	Action.Parent = GuildFolder
 	local Inbound = GuildFolder:FindFirstChild("Inbound") or Instance.new("RemoteEvent")
 	Inbound.Name = "Inbound"
 	Inbound.Parent = GuildFolder
-
-	Action.OnServerInvoke = function(player: Player, e: any): (boolean, any)
-		if typeof(e) ~= "table" or typeof(e.type) ~= "string" then
-			return false, "bad envelope"
-		end
-		if e.type == "create" then
-			return Guild.Create(player, tostring(e.name), tostring(e.tag))
-		end
-		if e.type == "disband" then
-			return Guild.Disband(player)
-		end
-		if e.type == "leave" then
-			return Guild.Leave(player)
-		end
-		if e.type == "invite" then
-			return Guild.Invite(player, e.target)
-		end
-		if e.type == "accept" then
-			return Guild.AcceptInvite(player, e.guildId)
-		end
-		if e.type == "decline" then
-			return Guild.DeclineInvite(player, e.guildId)
-		end
-		if e.type == "kick" then
-			return Guild.Kick(player, e.target)
-		end
-		if e.type == "promote" then
-			return Guild.Promote(player, e.target)
-		end
-		if e.type == "demote" then
-			return Guild.Demote(player, e.target)
-		end
-		if e.type == "transfer" then
-			return Guild.Transfer(player, e.target)
-		end
-		if e.type == "desc" then
-			return Guild.SetDescription(player, tostring(e.text or ""))
-		end
-		if e.type == "get" then
-			return true, Guild.GetGuild(player)
-		end
-		if e.type == "members" then
-			local g = Guild.GetGuild(player)
-			return true, g and Guild.GetMembers(g.Id) or {}
-		end
-		if e.type == "pending" then
-			return true, Guild.GetPendingInvites(player)
-		end
-		if e.type == "vault_get" then
-			return true, Guild.VaultGetContents(player)
-		end
-		if e.type == "vault_dep" then
-			return Guild.VaultDeposit(player, tostring(e.itemId), e.count)
-		end
-		if e.type == "vault_with" then
-			return Guild.VaultWithdraw(player, tostring(e.itemId), e.count)
-		end
-		return false, "unknown action"
-	end
 
 	Guild.OnInvite:Connect(function(toPlayer, guildId, name, fromName)
 		Inbound:FireClient(
@@ -1018,5 +1659,20 @@ do
 		end
 	end)
 end
+
+Lifecycle.Define(Guild, {
+	Name = "Guild",
+	-- DataManager: Init's existing-player reconcile reads the profile GuildId.
+	-- InviteQueue: Init's existing-player drain calls DrainFor.
+	-- CrossServerMessaging: Start subscribes "guild:vault" into it.
+	Needs = { DataManager, InviteQueue, CrossServerMessaging },
+	Init = function()
+		-- Same order as the old module body: player hooks + existing-player
+		-- reconcile/drain, then the Events/Guild remotes and client forwarders.
+		hookPlayers()
+		createRemotes()
+	end,
+	Start = subscribeVault,
+})
 
 return Guild
