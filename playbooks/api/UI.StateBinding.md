@@ -12,12 +12,12 @@
 ## `Gaxia.UI.StateBinding`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/StateBinding.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/StateBinding.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local StateBinding = Gaxia.UI.StateBinding
 ```
 

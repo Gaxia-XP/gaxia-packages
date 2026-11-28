@@ -1,5 +1,5 @@
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Data = GaxiaServer.Data
 
 Players.PlayerAdded:Connect(function(player)

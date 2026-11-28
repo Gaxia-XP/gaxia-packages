@@ -20,7 +20,7 @@ Create a **Script** in **ServerScriptService** named **Progression**. It shows L
 ```lua
 -- Script: ServerScriptService/Progression
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Level"), "Progression needs the Level package: install it (playbooks/start/01-install-packages.md)")
@@ -124,7 +124,7 @@ Create a **Script** in **ServerScriptService** named **AppleSpawner**. It places
 ```lua
 -- Script: ServerScriptService/AppleSpawner
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Quest"), "AppleSpawner needs the Quest package: install it (playbooks/start/01-install-packages.md)")
 

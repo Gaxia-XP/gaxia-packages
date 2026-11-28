@@ -12,12 +12,12 @@
 ## `Gaxia.UI.Accessibility`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/Accessibility.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/Accessibility.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Accessibility = Gaxia.UI.Accessibility
 ```
 

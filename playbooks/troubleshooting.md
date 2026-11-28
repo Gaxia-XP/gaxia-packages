@@ -22,10 +22,10 @@ A. requires and loading · B. packages missing, nil services · C. player data �
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `init is not a valid member of ModuleScript "ServerStorage.Gaxia_Packages_Server"` (or `...Gaxia_Packages`) | `.init` after the package name | `local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)`; client: `local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)` |
-| `Gaxia_Packages_Server is not a valid member of ServerStorage` in a **LocalScript** | The client cannot see ServerStorage: server code was put in client code | Client code requires only `Gaxia_Packages`. Do the server work in a Script and ask it with Net ([04-client-server](start/04-client-server-communication.md)). |
-| The same error in a **Script**, or `Gaxia_Packages is not a valid member of ReplicatedStorage` | Gaxia is not installed in this place (Rojo: not connected) | Install it ([01-install-packages](start/01-install-packages.md)). Rojo: run `rojo serve`, then **Plugins → Rojo → Connect**. |
-| `[Gaxia_Packages_Server] Cannot require server package from the client.` | A LocalScript or a ModuleScript in ReplicatedStorage requires the server package | Move that code to a Script in ServerScriptService. Never move `Gaxia_Packages_Server` out of ServerStorage. |
+| `init is not a valid member of ModuleScript "ServerStorage.__GaxPkgs_Server"` (or `...__GaxPkgs`) | `.init` after the package name | `local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)`; client: `local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)` |
+| `__GaxPkgs_Server is not a valid member of ServerStorage` in a **LocalScript** | The client cannot see ServerStorage: server code was put in client code | Client code requires only `__GaxPkgs`. Do the server work in a Script and ask it with Net ([04-client-server](start/04-client-server-communication.md)). |
+| The same error in a **Script**, or `__GaxPkgs is not a valid member of ReplicatedStorage` | Gaxia is not installed in this place (Rojo: not connected) | Install it ([01-install-packages](start/01-install-packages.md)). Rojo: run `rojo serve`, then **Plugins → Rojo → Connect**. |
+| `[__GaxPkgs_Server] Cannot require server package from the client.` | A LocalScript or a ModuleScript in ReplicatedStorage requires the server package | Move that code to a Script in ServerScriptService. Never move `__GaxPkgs_Server` out of ServerStorage. |
 | `Requested module experienced an error while loading` | Your ModuleScript errored while it was required | Fix the first red line above it (it names your ModuleScript). |
 | `GameModules is not a valid member of ServerStorage` | The Folder is missing or misnamed | Create a **Folder** named exactly `GameModules` in ServerStorage, with the ModuleScripts inside it. |
 | `attempt to yield across metamethod/C-call boundary` | Code that waits (`task.wait`, `WaitForChild`, `:Wait()`, `Data.WaitFor`, `Net.InvokeServer`) runs inside your own metatable `__index`/`__newindex`, or inside a `table.sort` comparator or `string.gsub` function | Wait first and keep the results in locals, then sort or index. Never wait inside those functions. |
@@ -46,9 +46,9 @@ A. requires and loading · B. packages missing, nil services · C. player data �
 | `attempt to index nil with 'Shake'` (or `'Show'`, `'PlayMusic'`) in a **Script** | `Gaxia.Camera`, `Gaxia.UI`, `Gaxia.Sound`, `Gaxia.Effects` are client modules: nil on the server | Call them in a LocalScript. The server tells clients with `Net.FireAllClients` ([effects-and-feel](game/effects-and-feel.md)). |
 | Robux receipts or another boot package do nothing after ticking **All** or `packages.mjs build --all` (`[CheckInstall] picked: nil`) | A full install records no pick: it boots only the fixed list in `Config/Features`, without `Monetization` | Install with a pick instead (Companion: **None**, then tick; Rojo: `--select`). Or call `GaxiaServer.Monetization.RegisterProduct` at the top of a Script (first use starts it). |
 | `Data` / `Monetization` stopped starting after you added `ServerStorage/GaxiaFeatures` | That module **replaces** the whole boot list | List every service that must boot (Data, Player, Monetization if you sell Robux items). |
-| `[Gaxia_Packages_Server] Features: "X" is not installed` | `GaxiaFeatures` lists a package this place does not have | Remove `X` from the list, or install it. |
-| `[Gaxia_Packages_Server] Chat is running without Admin: ...` | Admin is installed but not started (missing from `GaxiaFeatures`) | Add `"Admin"` to `GaxiaFeatures`, or delete `GaxiaFeatures`. |
-| Your Scripts or a changed Config module vanished after **Install / Update** | Install replaces `Gaxia_Packages`, `Gaxia_Packages_Server` and both bootstraps | Keep game code in your own Scripts and ModuleScripts. Settings: [config-and-flags](game/config-and-flags.md). |
+| `[__GaxPkgs_Server] Features: "X" is not installed` | `GaxiaFeatures` lists a package this place does not have | Remove `X` from the list, or install it. |
+| `[__GaxPkgs_Server] Chat is running without Admin: ...` | Admin is installed but not started (missing from `GaxiaFeatures`) | Add `"Admin"` to `GaxiaFeatures`, or delete `GaxiaFeatures`. |
+| Your Scripts or a changed Config module vanished after **Install / Update** | Install replaces `__GaxPkgs`, `__GaxPkgs_Server` and both bootstraps | Keep game code in your own Scripts and ModuleScripts. Settings: [config-and-flags](game/config-and-flags.md). |
 
 ### C. Player data
 
@@ -76,7 +76,7 @@ A. requires and loading · B. packages missing, nil services · C. player data �
 | `Infinite yield possible on 'ReplicatedStorage.Events.Net:WaitForChild("X")'` (or on `ReplicatedStorage:WaitForChild("X")`) without the `is still waiting` line | Your code waits for a remote by hand | Never `WaitForChild` or `Instance.new` remotes. Use `Gaxia.Net.OnClient`, `Gaxia.Net.FireServer`, `Gaxia.Net.InvokeServer`. |
 | `Net.OnServer is server-only` / `Net.FireServer is client-only` | A Net function is called on the wrong side | `OnServer`, `OnInvoke`, `FireClient`, `FireAllClients` in a Script; `OnClient`, `FireServer`, `InvokeServer` in a LocalScript. |
 | `[NetService] 'X' is a RemoteEvent, expected RemoteFunction` | One name is used for both kinds | A different name for each: `ShopBuy` (invoke), `ShopAnnounce` (event). |
-| Script Analysis: `Key 'Net' not found in table 'GaxiaServerPackage'` | Net comes from the shared package, not from GaxiaServer | Also require `Gaxia_Packages` in the Script and use `Gaxia.Net` ([04-client-server](start/04-client-server-communication.md)). |
+| Script Analysis: `Key 'Net' not found in table 'GaxiaServerPackage'` | Net comes from the shared package, not from GaxiaServer | Also require `__GaxPkgs` in the Script and use `Gaxia.Net` ([04-client-server](start/04-client-server-communication.md)). |
 | `Net.InvokeServer` returns nil | Over the rate limit (default 10/s, burst 20), a failed validator, or the server handler errored (red in the server's Output, ending `(error in the Net.OnInvoke('X') handler; the client got nil)`) | Handle `if ok == nil then`. Fix the red server error at the line it names. Raise `rate`/`burst` in the `Net.OnInvoke` options if honest clicks hit it. |
 | `[NetService] validator 1 of remote 'X' errored (request rejected)` | A function in `validators` errors on what the client sent (for example it indexes a number) | Use `Gaxia.Guard` checks, or check `typeof` first in your own validator. |
 | A server handler runs twice per request, or `[NetService] Net.OnServer('X') registered twice` / `Net.OnInvoke('X') registered twice` | The same name is registered twice (two scripts, or once per player) | Register each name once, at the top level. |
@@ -188,8 +188,8 @@ Create a **Script** in **ServerScriptService** named **HealthCheck**. Replace `C
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Types = require(game:GetService("ServerStorage").Gaxia_Packages_Server.Types)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Types = require(game:GetService("ServerStorage").__GaxPkgs_Server.Types)
 
 -- The services your scripts use (the names you write after GaxiaServer.). Replace this sample list.
 local CHECK: { Types.ServiceName } = { "Data", "Player", "Economy" }
@@ -197,7 +197,7 @@ local CHECK: { Types.ServiceName } = { "Data", "Player", "Economy" }
 local Lifecycle = GaxiaServer.Lifecycle
 
 local function checkServices()
-	print(`[HealthCheck] picked packages: {tostring(ServerStorage.Gaxia_Packages_Server:GetAttribute("GaxiaPackages"))}`)
+	print(`[HealthCheck] picked packages: {tostring(ServerStorage.__GaxPkgs_Server:GetAttribute("GaxiaPackages"))}`)
 	if ServerStorage:FindFirstChild("GaxiaFeatures") then
 		print("[HealthCheck] ServerStorage.GaxiaFeatures exists: only the services it lists start at boot")
 	end
@@ -206,7 +206,7 @@ local function checkServices()
 			warn(`[HealthCheck] {name}: NOT INSTALLED - install the {name} package (playbooks/start/01-install-packages.md)`)
 		-- Find loads the module (never starts it). The cast only tells the type checker that name is a service name.
 		elseif Lifecycle.Find(name :: Types.ServiceName) == nil then
-			warn(`[HealthCheck] {name}: FAILED TO LOAD - see the line "[Gaxia_Packages_Server] Failed to require '{name}'" above`)
+			warn(`[HealthCheck] {name}: FAILED TO LOAD - see the line "[__GaxPkgs_Server] Failed to require '{name}'" above`)
 		elseif Lifecycle.GetStateByName(name) == "failed" then
 			warn(`[HealthCheck] {name}: FAILED TO START - see the line "[Lifecycle] {name}.Init failed" above`)
 		elseif GaxiaServer.IsEnabled(name) then
@@ -261,7 +261,7 @@ Read its lines: `NOT INSTALLED` → install the package. `FAILED TO LOAD` / `FAI
 ## Step 4 — Still stuck: report, do not guess
 
 Tell the user exactly: the first red line (full text), the script and step you were doing, and what HealthCheck printed.
-Do not invent a function name, do not add `:: any`, and do not edit `Gaxia_Packages` or `Gaxia_Packages_Server`.
+Do not invent a function name, do not add `:: any`, and do not edit `__GaxPkgs` or `__GaxPkgs_Server`.
 
 ## Check that it works
 
@@ -277,7 +277,7 @@ Do not invent a function name, do not add `:: any`, and do not edit `Gaxia_Packa
 | Fixing the last red line first | Fix the first one, then Play again | Later errors are often caused by the first. |
 | `pcall` around the failing line to hide the error | Fix the cause from the tables | The feature still does not work, and the error is gone from Output. |
 | Adding `:: any` to silence Script Analysis | Install the missing package, or use the right name from [api/INDEX.md](api/INDEX.md) | `:: any` hides real mistakes and turns off autocomplete. |
-| Editing a module inside `Gaxia_Packages_Server` to "fix" it | Report the error to the user | Install / Update replaces the framework, and your change is lost. |
+| Editing a module inside `__GaxPkgs_Server` to "fix" it | Report the error to the user | Install / Update replaces the framework, and your change is lost. |
 | Guessing a function that "should" exist | Search [api/INDEX.md](api/INDEX.md) | A name that is not there does not exist. |
 
 ## Change it

@@ -37,7 +37,7 @@ Full install steps (plugin setup, Rojo serve, status lines): [01-install-package
 
 ```lua
 -- ModuleScript: ServerStorage/GameModules/SimConfig
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 local Data = GaxiaServer.Data
 
@@ -73,8 +73,8 @@ Create a **Script** in **ServerScriptService** named **SimStats**. Paste this wh
 -- Script: ServerScriptService/SimStats
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local SimConfig = require(ServerStorage.GameModules.SimConfig)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
@@ -148,7 +148,7 @@ Create a **Script** in **ServerScriptService** named **SimCoins**:
 -- Script: ServerScriptService/SimCoins
 local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local SimConfig = require(ServerStorage.GameModules.SimConfig)
 
 assert(GaxiaServer.IsInstalled("Economy"), "SimCoins needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -224,8 +224,8 @@ Create a **Script** in **ServerScriptService** named **SimShop**:
 ```lua
 -- Script: ServerScriptService/SimShop
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local SimConfig = require(ServerStorage.GameModules.SimConfig)
 
 assert(GaxiaServer.IsInstalled("Shop"), "SimShop needs the Shop package: install it (playbooks/start/01-install-packages.md)")
@@ -283,7 +283,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **S
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/SimHud
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.Toast"), "SimHud needs the UI.Toast package: install it (playbooks/start/01-install-packages.md)")
 assert(Gaxia.IsInstalled("UI.StateBinding"), "SimHud needs the UI.StateBinding package: install it (playbooks/start/01-install-packages.md)")

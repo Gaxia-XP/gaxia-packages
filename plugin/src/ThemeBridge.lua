@@ -8,8 +8,8 @@
 --           matches a known token.
 --
 -- Theme source: prefer the open place's Theme (ReplicatedStorage.
--- Gaxia_Packages.Shared.Theme); fall back to the plugin's bundled
--- Payload.Gaxia_Packages.Shared.Theme. Exact-match only — no nearest-
+-- __GaxPkgs.Shared.Theme); fall back to the plugin's bundled
+-- Payload.__GaxPkgs.Shared.Theme. Exact-match only — no nearest-
 -- neighbour matching, no per-channel tolerance.
 -- ─────────────────────────────────────────────────────────────
 
@@ -18,7 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ThemeBridge = {}
 
 local function findTheme(): ModuleScript?
-	local place = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local place = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if place then
 		local shared = place:FindFirstChild("Shared")
 		if shared then
@@ -30,7 +30,7 @@ local function findTheme(): ModuleScript?
 	local plugin_self = script.Parent
 	local payload = plugin_self and plugin_self:FindFirstChild("Payload")
 	if payload then
-		local gp = payload:FindFirstChild("Gaxia_Packages")
+		local gp = payload:FindFirstChild("__GaxPkgs")
 		local shared = gp and gp:FindFirstChild("Shared")
 		local mod = shared and shared:FindFirstChild("Theme")
 		if mod and mod:IsA("ModuleScript") then return mod end

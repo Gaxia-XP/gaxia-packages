@@ -12,14 +12,14 @@
 ## `Gaxia.MockPlayer`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/MockPlayer.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/MockPlayer.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local MockPlayer = Gaxia.MockPlayer
--- or, to get its types in your own ModuleScript: local MockPlayer = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.MockPlayer)
+-- or, to get its types in your own ModuleScript: local MockPlayer = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.MockPlayer)
 ```
 
 ### Functions

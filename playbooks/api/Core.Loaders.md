@@ -7,7 +7,7 @@
 ## `GaxiaServer` (server only)
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 ```
 
 - `GaxiaServer.VERSION : string`
@@ -21,7 +21,7 @@ local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Serv
 ## `Gaxia` (server and client)
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 ```
 
 - `Gaxia.VERSION : string`

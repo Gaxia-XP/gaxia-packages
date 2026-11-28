@@ -14,14 +14,14 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
-    "ReplicatedStorage.Gaxia_Packages.Shared.NetService":
-        "src/ReplicatedStorage/Gaxia_Packages/Shared/NetService.lua",
-    "ReplicatedStorage.Gaxia_Packages.Shared.RemoteObfuscator":
-        "src/ReplicatedStorage/Gaxia_Packages/Shared/RemoteObfuscator.lua",
-    "ServerStorage.Gaxia_Packages_Server.AntiCheat":
-        "src/ServerStorage/Gaxia_Packages_Server/AntiCheat/init.lua",
-    "ServerStorage.Gaxia_Packages_Server.Lib.GuildService":
-        "src/ServerStorage/Gaxia_Packages_Server/Lib/GuildService.lua",
+    "ReplicatedStorage.__GaxPkgs.Shared.NetService":
+        "src/ReplicatedStorage/__GaxPkgs/Shared/NetService.lua",
+    "ReplicatedStorage.__GaxPkgs.Shared.RemoteObfuscator":
+        "src/ReplicatedStorage/__GaxPkgs/Shared/RemoteObfuscator.lua",
+    "ServerStorage.__GaxPkgs_Server.AntiCheat":
+        "src/ServerStorage/__GaxPkgs_Server/AntiCheat/init.lua",
+    "ServerStorage.__GaxPkgs_Server.Lib.GuildService":
+        "src/ServerStorage/__GaxPkgs_Server/Lib/GuildService.lua",
 }
 
 
@@ -121,7 +121,7 @@ def main():
         parser.error("Luau not on PATH; supply --luau. Studio will NOT be used as a fallback.")
     cli = str(Path(args.luau).resolve())
     verifier = (ROOT / "tests/hardening_verify.luau").read_text(encoding="utf-8")
-    encoder = (ROOT / SOURCES["ReplicatedStorage.Gaxia_Packages.Shared.RemoteObfuscator"]).read_text(
+    encoder = (ROOT / SOURCES["ReplicatedStorage.__GaxPkgs.Shared.RemoteObfuscator"]).read_text(
         encoding="utf-8"
     )
     suite = (ROOT / "tests/remote_obfuscator.unit.luau").read_text(encoding="utf-8")

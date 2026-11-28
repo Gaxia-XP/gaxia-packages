@@ -20,7 +20,7 @@ Create a **Script** in **ServerScriptService** named **AntiCheatLog**. Paste thi
 ```lua
 -- Script: ServerScriptService/AntiCheatLog
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("AntiCheatAdmin"), "AntiCheatLog needs the AntiCheatAdmin package: install it (playbooks/start/01-install-packages.md)")
 
@@ -73,7 +73,7 @@ Create a **Script** in **ServerScriptService** named **SpeedPad**:
 -- Script: ServerScriptService/SpeedPad
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Player"), "SpeedPad needs the Player package: install it (playbooks/start/01-install-packages.md)")
 
@@ -156,7 +156,7 @@ Do this step only when the user asks to kick cheaters, and only after Step 3 sho
 
 ```lua
 -- Script: ServerScriptService/AntiCheatEnforce
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("AntiCheat"), "AntiCheatEnforce needs the AntiCheat package: install it (playbooks/start/01-install-packages.md)")
 

@@ -19,7 +19,7 @@ Create a **Script** in **ServerScriptService** named **CoinLeaderstats**. Paste 
 ```lua
 -- Script: ServerScriptService/CoinLeaderstats
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Economy"), "CoinLeaderstats needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -71,7 +71,7 @@ Create a **Script** in **ServerScriptService** named **CoinPayout**:
 ```lua
 -- Script: ServerScriptService/CoinPayout
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Economy"), "CoinPayout needs the Economy package: install it (playbooks/start/01-install-packages.md)")
 
@@ -130,7 +130,7 @@ Create a **Script** in **ServerScriptService** named **StudioTestCoins**:
 -- Studio only: tops each tester up to TEST_COINS Coins on join. Does nothing in a live game.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Economy"), "StudioTestCoins needs the Economy package: install it (playbooks/start/01-install-packages.md)")
 

@@ -5,7 +5,7 @@
 **Use this when** the user asks for: "add an anti-cheat detector", "a new cheat check in Gaxia", "detect hover / float exploits", "extend AntiCheat" (ไทย: "เพิ่มตัวตรวจโกง", "เพิ่ม detector ใน AntiCheat", "ตรวจจับคนลอยตัว").
 **Job:** B (you change the Gaxia repo). A game that only needs its own check calls `GaxiaServer.AntiCheat.Flag` or `GaxiaServer.AntiCheat.RegisterDetector` from its own Script ([anti-cheat and bans](../game/anticheat-and-bans.md)).
 **Before you start:** do [change the framework](change-the-framework.md), Step 1 (tools and the type-error baseline `lsp-before.txt`, `lsp-v2-before.txt`).
-**You will create:** `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/HoverDetector.lua`. You will edit `AntiCheat/init.lua`, `Config/AntiCheat.lua`, `CHANGELOG.md`, `MANUAL.md` and `playbooks/game/anticheat-and-bans.md`, and add a test Script `ServerScriptService/AntiCheatFlagLog` in Studio.
+**You will create:** `src/ServerStorage/__GaxPkgs_Server/AntiCheat/HoverDetector.lua`. You will edit `AntiCheat/init.lua`, `Config/AntiCheat.lua`, `CHANGELOG.md`, `MANUAL.md` and `playbooks/game/anticheat-and-bans.md`, and add a test Script `ServerScriptService/AntiCheatFlagLog` in Studio.
 
 **Code blocks marked `-- fragment: <file>` are repo files.** Do not paste that first line. Run every command from the repo root.
 
@@ -18,14 +18,14 @@
 
 ## Step 1 — Create the detector module
 
-Create `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/HoverDetector.lua` with this block (without its first line):
+Create `src/ServerStorage/__GaxPkgs_Server/AntiCheat/HoverDetector.lua` with this block (without its first line):
 
 ```lua
--- fragment: src/ServerStorage/Gaxia_Packages_Server/AntiCheat/HoverDetector.lua
+-- fragment: src/ServerStorage/__GaxPkgs_Server/AntiCheat/HoverDetector.lua
 --!strict
 --[[
 	Module : HoverDetector
-	Location: ServerStorage.Gaxia_Packages_Server.AntiCheat.HoverDetector
+	Location: ServerStorage.__GaxPkgs_Server.AntiCheat.HoverDetector
 	Purpose : Flags a character that stays in Freefall without falling (hover
 	          exploits). A real jump or fall passes through Freefall with a clear
 	          vertical speed; hovering keeps it near 0 for seconds.
@@ -124,19 +124,19 @@ It follows the rules: the body only defines things (R4), requires are static and
 
 ## Step 2 — Register it in AntiCheat/init.lua
 
-Open `src/ServerStorage/Gaxia_Packages_Server/AntiCheat/init.lua`.
+Open `src/ServerStorage/__GaxPkgs_Server/AntiCheat/init.lua`.
 
 1. In the `DETECTORS` table, add this line in A→Z order (after `HeuristicDetector`). Copy it exactly. The `require` inside `Load` is allowed (R6 allow-list): detectors must not load when AntiCheat is required, so never move it to the top.
 
 ```lua
--- fragment: add to DETECTORS in src/ServerStorage/Gaxia_Packages_Server/AntiCheat/init.lua
+-- fragment: add to DETECTORS in src/ServerStorage/__GaxPkgs_Server/AntiCheat/init.lua
 	{ Module = "HoverDetector",           Load = function() return require(script.HoverDetector) end },
 ```
 
 2. In `export type DetectorAccess`, add this line after `Heuristic: …`:
 
 ```lua
--- fragment: add to DetectorAccess in src/ServerStorage/Gaxia_Packages_Server/AntiCheat/init.lua
+-- fragment: add to DetectorAccess in src/ServerStorage/__GaxPkgs_Server/AntiCheat/init.lua
 	Hover: typeof(require(script.HoverDetector))?,
 ```
 
@@ -144,19 +144,19 @@ The `DETECTORS` entry loads it when AntiCheat starts. The `DetectorAccess` line 
 
 ## Step 3 — Add its Config section
 
-Open `src/ServerStorage/Gaxia_Packages_Server/Config/AntiCheat.lua`.
+Open `src/ServerStorage/__GaxPkgs_Server/Config/AntiCheat.lua`.
 
 1. In `export type AntiCheatConfig`, under the comment `-- Optional sections: …`, add after the `WorldBounds: …` line:
 
 ```lua
--- fragment: add to AntiCheatConfig in src/ServerStorage/Gaxia_Packages_Server/Config/AntiCheat.lua
+-- fragment: add to AntiCheatConfig in src/ServerStorage/__GaxPkgs_Server/Config/AntiCheat.lua
 	Hover: { MaxVerticalSpeed: number, StreakRequired: number, SpawnGraceSeconds: number, Enabled: boolean?, Severity: Severity }?,
 ```
 
 2. In the `AntiCheat` table, add after the `WorldBounds = …` line:
 
 ```lua
--- fragment: add to the AntiCheat table in src/ServerStorage/Gaxia_Packages_Server/Config/AntiCheat.lua
+-- fragment: add to the AntiCheat table in src/ServerStorage/__GaxPkgs_Server/Config/AntiCheat.lua
 	-- Freefall without falling for StreakRequired samples in a row (hover exploits)
 	Hover         = { MaxVerticalSpeed   = 2, StreakRequired = 6, SpawnGraceSeconds = 5, Severity = "soft" },
 ```
@@ -194,7 +194,7 @@ Then update the docs:
 ```lua
 -- Script: ServerScriptService/AntiCheatFlagLog
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("AntiCheat"), "AntiCheatFlagLog needs the AntiCheat package: install it (playbooks/start/01-install-packages.md)")
 
@@ -231,7 +231,7 @@ print("[AntiCheatFlagLog] ready")
 
 ```lua
 -- fragment: Studio command bar (server view), during Play
-local Hover = require(game.ServerStorage.Gaxia_Packages_Server.AntiCheat.HoverDetector) local p = game.Players:GetPlayers()[1] local m = Instance.new("Model") for i = 1, 20 do local f = Hover.Sample(p, { clock = i * 0.5, character = m, velocity = Vector3.zero, state = Enum.HumanoidStateType.Freefall }) if f then print("sample", i, f.reason, f.severity) end end
+local Hover = require(game.ServerStorage.__GaxPkgs_Server.AntiCheat.HoverDetector) local p = game.Players:GetPlayers()[1] local m = Instance.new("Model") for i = 1, 20 do local f = Hover.Sample(p, { clock = i * 0.5, character = m, velocity = Vector3.zero, state = Enum.HumanoidStateType.Freefall }) if f then print("sample", i, f.reason, f.severity) end end
 ```
 
    Output shows `sample 16 Hover soft`: sample 1 sees the character, samples 2 to 10 are grace (9 samples), samples 11 to 16 are the streak (6 in a row).

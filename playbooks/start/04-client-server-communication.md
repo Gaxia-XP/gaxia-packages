@@ -11,7 +11,7 @@ How it works:
 - The client never changes the game. It only **asks**: `Gaxia.Net.InvokeServer` (ask and wait for an answer) or `Gaxia.Net.FireServer` (ask, no answer).
 - The server registers each handler once, at the top level of a Script: `Gaxia.Net.OnInvoke` (answers) or `Gaxia.Net.OnServer` (no answer). A remote only the server fires is created with `Gaxia.Net.DeclareEvent`. The client's `InvokeServer` / `FireServer` wait up to 10 seconds for a remote the server has not created yet, then error; `OnClient` keeps waiting and warns after 5 seconds.
 - The server talks to clients with `Gaxia.Net.FireClient` (one player) or `Gaxia.Net.FireAllClients` (everyone). The client listens with `Gaxia.Net.OnClient`.
-- `Gaxia.Net` works on both sides, so a server Script requires `Gaxia_Packages` too (Step 1 has both require lines). Net creates the remotes for you in `ReplicatedStorage.Events.Net`. Never create a RemoteEvent yourself.
+- `Gaxia.Net` works on both sides, so a server Script requires `__GaxPkgs` too (Step 1 has both require lines). Net creates the remotes for you in `ReplicatedStorage.Events.Net`. Never create a RemoteEvent yourself.
 - Net limits each player to 10 requests per second per remote (burst 20) by default. Extra requests are dropped.
 
 ## Step 1 — Create the server handler
@@ -21,9 +21,9 @@ Create a **Script** in **ServerScriptService** named **PotionStand**. Paste this
 ```lua
 -- Script: ServerScriptService/PotionStand
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
--- Gaxia.Net works on the server too, so this server Script also requires Gaxia_Packages.
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+-- Gaxia.Net works on the server too, so this server Script also requires __GaxPkgs.
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Economy"), "PotionStand needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -110,7 +110,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **P
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/PotionStandButton
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Net = Gaxia.Net
 local player = Players.LocalPlayer

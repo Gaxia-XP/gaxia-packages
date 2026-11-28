@@ -13,8 +13,8 @@ You get the packages you pick, the packages they need, and **Core** (always inst
 
 | Instance | What it is |
 |---|---|
-| `ReplicatedStorage/Gaxia_Packages` | Shared and client modules (`Gaxia`) |
-| `ServerStorage/Gaxia_Packages_Server` | Server services (`GaxiaServer`) |
+| `ReplicatedStorage/__GaxPkgs` | Shared and client modules (`Gaxia`) |
+| `ServerStorage/__GaxPkgs_Server` | Server services (`GaxiaServer`) |
 | `ServerScriptService/Gaxia_ServerBootstrap` | Starts the server side (boots the framework) |
 | `StarterPlayer/StarterPlayerScripts/Gaxia_ClientBootstrap` | Starts the client side |
 
@@ -41,7 +41,7 @@ Feature → package: coins/gems `Economy` · items `Item` · shop `Shop` · Robu
 **Boot or first use** (true after Step 2 with a pick):
 - These start at server boot: every **server** package you picked, and every installed package marked **Boot** (`Data`, `Player`, `Monetization`, `Settings`, `Cooldown`, `AntiCheat`, `Admin`, `Chat`, …), even as a dependency. Boot rows show `· starts at boot` after the name in the Companion, and `●` before the name in `packages.mjs list`.
 - Every other installed server package starts the first time game code uses it. Client packages load on the client when code uses them.
-- Exceptions: a **full install** records no pick. A full install is the Companion's **All**, `packages.mjs build --all`, or a pick that holds every package. It boots only the fixed list in `Gaxia_Packages_Server/Config/Features` (it has no `Monetization` and no `Settings`); every other package starts on first use. A `ServerStorage/GaxiaFeatures` module replaces the list completely (see Change it).
+- Exceptions: a **full install** records no pick. A full install is the Companion's **All**, `packages.mjs build --all`, or a pick that holds every package. It boots only the fixed list in `__GaxPkgs_Server/Config/Features` (it has no `Monetization` and no `Settings`); every other package starts on first use. A `ServerStorage/GaxiaFeatures` module replaces the list completely (see Change it).
 
 ## Step 2 — Install
 
@@ -77,11 +77,11 @@ node tools/packages.mjs build --select Data,Player,AntiCheat,Admin,Input,Economy
 ```
 
 3. Serve it. **The game has no `default.project.json` of its own:** run `rojo serve ../MyGame/gaxia/default.project.json` (still inside `gaxia-packages`).
-   **The game has its own `default.project.json`:** do not serve the Gaxia one. Copy its four nodes (`Gaxia_Packages`, `Gaxia_Packages_Server`, `Gaxia_ServerBootstrap`, `Gaxia_ClientBootstrap`) into the same services of the game's project. Keep `$attributes` and `$ignoreUnknownInstances`. Put `gaxia/` in front of every `$path` (paths are relative to `MyGame`):
+   **The game has its own `default.project.json`:** do not serve the Gaxia one. Copy its four nodes (`__GaxPkgs`, `__GaxPkgs_Server`, `Gaxia_ServerBootstrap`, `Gaxia_ClientBootstrap`) into the same services of the game's project. Keep `$attributes` and `$ignoreUnknownInstances`. Put `gaxia/` in front of every `$path` (paths are relative to `MyGame`):
 
 ```json
 "ReplicatedStorage": {
-  "Gaxia_Packages": { "$path": "gaxia/src/ReplicatedStorage/Gaxia_Packages", "$ignoreUnknownInstances": false,
+  "__GaxPkgs": { "$path": "gaxia/src/ReplicatedStorage/__GaxPkgs", "$ignoreUnknownInstances": false,
     "$attributes": { "GaxiaPackages": "Data,Player,AntiCheat,Admin,Input,Economy" } }
 }
 ```
@@ -102,7 +102,7 @@ Create a **Script** in **ServerScriptService** named **CheckInstall**. Replace `
 -- Script: ServerScriptService/CheckInstall
 local ServerStorage = game:GetService("ServerStorage")
 
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Your server packages (the names you write after GaxiaServer.). Replace this sample list.
 local NEEDED = { "Data", "Player", "AntiCheat", "Admin" }
@@ -118,7 +118,7 @@ for _, name in NEEDED do
 end
 
 -- The pick saved on the package root. nil = a full install (All / --all / every package), "" = Core only.
-local picked = ServerStorage.Gaxia_Packages_Server:GetAttribute("GaxiaPackages")
+local picked = ServerStorage.__GaxPkgs_Server:GetAttribute("GaxiaPackages")
 print(`[CheckInstall] picked: {tostring(picked)}`)
 
 -- Wait until Gaxia_ServerBootstrap has booted the framework, then list what runs.
@@ -132,7 +132,7 @@ end)
 
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/CheckInstallClient
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 -- Your client and shared packages (the name you write after Gaxia.). Replace this sample list.
 -- Util is a folder: write "Util.Table" (or another Util.* module), never "Util".
@@ -164,8 +164,8 @@ If you cannot press Play, ask the user to do it and paste the Output lines liste
 
 | Wrong | Right | Why |
 |---|---|---|
-| Editing modules inside `Gaxia_Packages_Server` (Config too) | Settings: [config and flags](../game/config-and-flags.md); boot list: `ServerStorage/GaxiaFeatures` | Install / Update replaces the whole package. |
-| Game Scripts inside `Gaxia_Packages`, `Gaxia_Packages_Server` or `MyGame/gaxia` | Your own Scripts in `ServerScriptService` / `StarterPlayerScripts` | They are deleted by the next Install / Update or build. |
+| Editing modules inside `__GaxPkgs_Server` (Config too) | Settings: [config and flags](../game/config-and-flags.md); boot list: `ServerStorage/GaxiaFeatures` | Install / Update replaces the whole package. |
+| Game Scripts inside `__GaxPkgs`, `__GaxPkgs_Server` or `MyGame/gaxia` | Your own Scripts in `ServerScriptService` / `StarterPlayerScripts` | They are deleted by the next Install / Update or build. |
 | Ticking **All**, or `build --all` | Tick (or `--select`) only what the game uses | A full install records no pick (`picked: nil`): every package is copied, but only the fixed list in `Config/Features` boots (no `Monetization`, so Robux receipts are not granted until a Script uses Monetization). Unused packages make the place bigger. |
 | `--out` inside the Gaxia repo, or a folder with other files | An empty folder next to the repo, such as `../MyGame/gaxia` | `build` refuses, or would delete files. |
 | Serving `gaxia/default.project.json` when the game has its own project | Copy the four nodes into the game's project (2B step 3) | Rojo connects to one server: the game's own scripts stop syncing. |
@@ -180,7 +180,7 @@ If you cannot press Play, ask the user to do it and paste the Output lines liste
 
 ```lua
 -- ModuleScript: ServerStorage/GaxiaFeatures
-local Types = require(game:GetService("ServerStorage").Gaxia_Packages_Server.Types)
+local Types = require(game:GetService("ServerStorage").__GaxPkgs_Server.Types)
 
 -- ONLY these services start at server boot. Every other installed service starts on first use.
 local Features: Types.Features = {
@@ -194,8 +194,8 @@ return Features
 
 ```lua
 -- ModuleScript: ReplicatedStorage/GaxiaClientFeatures
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
-local Features = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Features)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local Features = require(game:GetService("ReplicatedStorage").__GaxPkgs.Features)
 
 -- This game's extra client modules, loaded when the player spawns.
 local EXTRA: { Features.ClientEntry } = { { Key = "Effects" } }

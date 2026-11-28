@@ -12,12 +12,12 @@
 ## `Gaxia.Promise`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Promise.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Promise.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Promise = Gaxia.Promise
 -- Promise itself is untyped: annotate values with PromiseTypes (see below)
 ```
@@ -75,12 +75,12 @@ local Promise = Gaxia.Promise
 ## `PromiseTypes`
 
 - Runs: **types only (server and client)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/PromiseTypes.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/PromiseTypes.lua`
 
 Get it:
 
 ```lua
-local PromiseTypes = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.PromiseTypes)
+local PromiseTypes = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.PromiseTypes)
 -- then: PromiseTypes.Promise<T>
 ```
 

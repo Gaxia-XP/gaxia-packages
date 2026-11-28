@@ -7,14 +7,14 @@
 ## `Gaxia.RemoteObfuscator`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/RemoteObfuscator.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/RemoteObfuscator.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local RemoteObfuscator = Gaxia.RemoteObfuscator
--- or, to get its types in your own ModuleScript: local RemoteObfuscator = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.RemoteObfuscator)
+-- or, to get its types in your own ModuleScript: local RemoteObfuscator = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.RemoteObfuscator)
 ```
 
 ### Functions

@@ -4,8 +4,8 @@ param()
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $sourceRoot = Join-Path $repoRoot "src"
-$netServicePath = "src/ReplicatedStorage/Gaxia_Packages/Shared/NetService.lua"
-$trapPath = "src/ServerStorage/Gaxia_Packages_Server/AntiCheat/RemoteTrap.lua"
+$netServicePath = "src/ReplicatedStorage/__GaxPkgs/Shared/NetService.lua"
+$trapPath = "src/ServerStorage/__GaxPkgs_Server/AntiCheat/RemoteTrap.lua"
 $inboundPattern = "FireServer\(|InvokeServer\(|OnServerEvent\s*:Connect|OnServerInvoke\s*="
 $pathSeparators = [char[]]@([char]'\', [char]'/')
 

@@ -84,5 +84,5 @@ Sprout Quest ไม่ใช่เกมแข่ง ไม่มีศัตร
 ## หมายเหตุ
 
 - เอกสาร asset + image prompts อยู่ที่ [AssetPrompts.md](AssetPrompts.md)
-- เกมนี้สร้างบน **Gaxia_Packages framework** (DialogSystem, leaderstats, QuestSystem, CollectionService tags)
+- เกมนี้สร้างบน **__GaxPkgs framework** (DialogSystem, leaderstats, QuestSystem, CollectionService tags)
 - สถานะ: prototype ถูกลบออกจาก Studio แล้ว — เอกสารนี้เก็บไว้เป็น design reference สำหรับสร้างใหม่

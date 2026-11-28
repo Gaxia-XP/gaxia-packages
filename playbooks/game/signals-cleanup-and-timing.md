@@ -16,7 +16,7 @@ In **ServerStorage**, insert a **Folder** named **GameModules** (skip if it exis
 -- ModuleScript: ServerStorage/GameModules/GameEvents
 -- Signals that server Scripts use to tell each other what happened.
 -- This require gives the Signal type too (Gaxia.Signal is the same module).
-local Signal = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Signal)
+local Signal = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Signal)
 
 local GameEvents = {
 	-- Fired by ChestServer when a player opens a chest: (player, coins)
@@ -35,7 +35,7 @@ Create a **Script** in **ServerScriptService** named **ChestServer**:
 ```lua
 -- Script: ServerScriptService/ChestServer
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local GameEvents = require(ServerStorage.GameModules.GameEvents)
 
 assert(GaxiaServer.IsInstalled("Cooldown"), "ChestServer needs the Cooldown package: install it (playbooks/start/01-install-packages.md)")
@@ -81,7 +81,7 @@ Create a **Script** in **ServerScriptService** named **ChestRewards**:
 ```lua
 -- Script: ServerScriptService/ChestRewards
 local ServerStorage = game:GetService("ServerStorage")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local GameEvents = require(ServerStorage.GameModules.GameEvents)
 
 assert(Gaxia.IsInstalled("Pool"), "ChestRewards needs the Pool package: install it (playbooks/start/01-install-packages.md)")
@@ -130,13 +130,13 @@ Create a **Script** in **ServerScriptService** named **PlayerTimers**:
 ```lua
 -- Script: ServerScriptService/PlayerTimers
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("Scheduler"), "PlayerTimers needs the Scheduler package: install it (playbooks/start/01-install-packages.md)")
 assert(Gaxia.IsInstalled("Promise"), "PlayerTimers needs the Promise package: install it (playbooks/start/01-install-packages.md)")
 
 -- The promise TYPES live here (Gaxia.Promise itself has none).
-local PromiseTypes = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.PromiseTypes)
+local PromiseTypes = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.PromiseTypes)
 
 local Trove = Gaxia.Trove
 local Scheduler = Gaxia.Scheduler
@@ -238,7 +238,7 @@ print("[PlayerTimers] ready")
 ## Change it
 
 - Only the next fire: `GameEvents.ChestOpened:Once(fn)`. Stop one listener: `local connection = GameEvents.ChestOpened:Connect(fn)`, later `connection:Disconnect()`. Stop all: `GameEvents.ChestOpened:DisconnectAll()`.
-- To give real coins: at the top of `ChestRewards`, add `local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)` and `assert(GaxiaServer.IsInstalled("Economy"), "ChestRewards needs the Economy package")`. In the handler, call `GaxiaServer.Economy.Add(player, "Coins", coins)` ([coins and leaderstats](currency-and-leaderstats.md)). It returns `false` while the player's data is still loading.
+- To give real coins: at the top of `ChestRewards`, add `local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)` and `assert(GaxiaServer.IsInstalled("Economy"), "ChestRewards needs the Economy package")`. In the handler, call `GaxiaServer.Economy.Add(player, "Coins", coins)` ([coins and leaderstats](currency-and-leaderstats.md)). It returns `false` while the player's data is still loading.
 - To run code 5 seconds from now and maybe cancel it: `local cancel = Scheduler.After(5, fn)`, later `cancel()`.
 - To save only after the player stops clicking for 2 seconds: `local saveSoon = Scheduler.Debounce(function(player: Player) ... end, 2)`, then call `saveSoon(player)` on every click.
 - To wait for a promise inside a function that may wait: `local ok, name = welcomeAfter(player, 3):await()`, then check `ok`. Never `:expect()`: it throws when the promise is cancelled.

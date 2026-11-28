@@ -29,7 +29,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const SERVER = join(HERE, 'src/ServerStorage/Gaxia_Packages_Server')
+const SERVER = join(HERE, 'src/ServerStorage/__GaxPkgs_Server')
 const LIB_DIR = join(SERVER, 'Lib')
 const INIT = join(SERVER, 'init.lua')
 const TYPES = join(SERVER, 'Types.lua')
@@ -62,7 +62,7 @@ const filePath = join(LIB_DIR, `${moduleName}.lua`)
 const template = `--!strict
 -- ─────────────────────────────────────────────────────────────
 -- ${moduleName}.lua
--- Location: ServerStorage/Gaxia_Packages_Server/Lib/${moduleName}
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/${moduleName}
 -- Purpose : ${description}
 --
 -- Access  : GaxiaServer.${key}  (server)
@@ -74,7 +74,7 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- ── Dependencies (static requires only; see playbooks/framework) ──
-local Shared    = ReplicatedStorage.Gaxia_Packages.Shared
+local Shared    = ReplicatedStorage.__GaxPkgs.Shared
 local Signal    = require(Shared.Signal)
 local Lifecycle = require(script.Parent.ServiceLifecycle)
 
@@ -155,7 +155,7 @@ if (problems.length) die(problems.join('\n✗ '))
 
 if (dryRun) {
   console.log('— DRY RUN (nothing written) —')
-  console.log(`would create : src/ServerStorage/Gaxia_Packages_Server/Lib/${moduleName}.lua`)
+  console.log(`would create : src/ServerStorage/__GaxPkgs_Server/Lib/${moduleName}.lua`)
   console.log(`would add    : Types.ServiceName | "${key}"`)
   console.log(`would add    : init.lua  LIB_KEY_MAP ${key} = "${moduleName}"  +  GaxiaServerPackage.${key}`)
   console.log(`would add    : Packages.lua package "${key}" (${category}${boot ? ', Boot' : ''})`)

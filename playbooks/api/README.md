@@ -6,8 +6,8 @@ Generated from the source: every function, signal, field and type listed here ex
 If something is not on these pages, it does not exist — do not guess names.
 
 - **[INDEX.md](INDEX.md)** — every function and signal on one line each (search it first).
-- Server code gets services from `GaxiaServer` (`local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)`).
-- Client and shared code gets modules from `Gaxia` (`local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)`).
+- Server code gets services from `GaxiaServer` (`local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)`).
+- Client and shared code gets modules from `Gaxia` (`local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)`).
 
 ## Core (always installed)
 

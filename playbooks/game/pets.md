@@ -30,7 +30,7 @@ Create a **Script** in **ServerScriptService** named **PetSetup**. Paste this wh
 ```lua
 -- Script: ServerScriptService/PetSetup
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Pet"), "PetSetup needs the Pet package: install it (playbooks/start/01-install-packages.md)")
@@ -113,7 +113,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **P
 
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/PetPanel
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.PetController"), "PetPanel needs the Pet package: install it (playbooks/start/01-install-packages.md)")
 
@@ -146,7 +146,7 @@ Create a **Script** in **ServerScriptService** named **EggStand**:
 ```lua
 -- Script: ServerScriptService/EggStand
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Pet"), "EggStand needs the Pet package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Interaction"), "EggStand needs the Interaction package: install it (playbooks/start/01-install-packages.md)")

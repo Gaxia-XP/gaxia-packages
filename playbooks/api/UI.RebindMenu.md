@@ -12,12 +12,12 @@
 ## `Gaxia.UI.RebindMenu`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/RebindMenu.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/RebindMenu.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local RebindMenu = Gaxia.UI.RebindMenu
 ```
 

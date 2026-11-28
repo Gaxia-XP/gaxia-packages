@@ -58,8 +58,8 @@ Create a **Script** in **ServerScriptService** named **LanguageServer**. Paste t
 ```lua
 -- Script: ServerScriptService/LanguageServer
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Settings"), "LanguageServer needs the Settings package: install it (playbooks/start/01-install-packages.md)")
 
@@ -122,7 +122,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **L
 local Players = game:GetService("Players")
 local LocalizationService = game:GetService("LocalizationService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Gaxia = require(ReplicatedStorage.Gaxia_Packages)
+local Gaxia = require(ReplicatedStorage.__GaxPkgs)
 local Strings = require(ReplicatedStorage:WaitForChild("GameShared"):WaitForChild("Strings"))
 for _, package in { "Localization", "UI.Toast", "UI.Components" } do
 	assert(Gaxia.IsInstalled(package), `LanguageUI needs the {package} package: install it (playbooks/start/01-install-packages.md)`)

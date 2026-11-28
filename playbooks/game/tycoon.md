@@ -66,8 +66,8 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local ServerStorage = game:GetService("ServerStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Economy"), "Tycoon needs the Economy package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Player"), "Tycoon needs the Player package: install it (playbooks/start/01-install-packages.md)")
@@ -354,7 +354,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **T
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/TycoonShopUI
 local Players = game:GetService("Players")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 local Net = Gaxia.Net
 local player = Players.LocalPlayer

@@ -12,12 +12,12 @@
 ## `GaxiaServer.Achievement`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/AchievementSystem.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/AchievementSystem.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Achievement = GaxiaServer.Achievement
 ```
 

@@ -52,8 +52,8 @@ rokit install      # or: aftman install (adds wally next to rojo, lune, stylua, 
 wally install      # creates Packages/ and ServerPackages/ from wally.lock
 ```
 
-`Packages/` (mapped to `Gaxia_Packages.Packages`) and `ServerPackages/` (mapped to
-`Gaxia_Packages_Server.ServerPackages`) are generated and ignored by Git; `wally.lock` pins the versions.
+`Packages/` (mapped to `__GaxPkgs.Packages`) and `ServerPackages/` (mapped to
+`__GaxPkgs_Server.ServerPackages`) are generated and ignored by Git; `wally.lock` pins the versions.
 Licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ### Anti-cheat and networking hardening

@@ -12,12 +12,12 @@
 ## `GaxiaServer.Friend`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/FriendService.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/FriendService.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Friend = GaxiaServer.Friend
 ```
 
@@ -83,12 +83,12 @@ export type FriendInvite = { fromUserId: number, fromName: string, at: number }
 ## `Gaxia.UI.FriendListPanel`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/FriendListPanel.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/FriendListPanel.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local FriendListPanel = Gaxia.UI.FriendListPanel
 ```
 

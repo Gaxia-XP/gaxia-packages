@@ -17,13 +17,13 @@ import { fileURLToPath } from 'node:url'
 import { readManifest } from './packages.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SERVER_DIR = 'src/ServerStorage/Gaxia_Packages_Server'
-const REPLICATED_DIR = 'src/ReplicatedStorage/Gaxia_Packages'
+const SERVER_DIR = 'src/ServerStorage/__GaxPkgs_Server'
+const REPLICATED_DIR = 'src/ReplicatedStorage/__GaxPkgs'
 const OUT_DIR = path.join(ROOT, 'playbooks', 'api')
 const IGNORED = /(\.spec\.luau?|\.test\.luau?|jest\.config\.luau|wally\.toml)$/
 
-const SERVER_REQUIRE = 'local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)'
-const SHARED_REQUIRE = 'local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)'
+const SERVER_REQUIRE = 'local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)'
+const SHARED_REQUIRE = 'local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)'
 
 // ── loader key maps (parsed from the loaders, so they stay in sync) ──────────
 function readKeyMap(file, name) {
@@ -78,11 +78,11 @@ function access(side, p) {
   }
   if (side === 'Server') {
     const key = p === 'AntiCheat' ? 'AntiCheat' : p === 'Config' ? 'Config' : LIB_KEYS[leaf]
-    const instPath = `game:GetService("ServerStorage").Gaxia_Packages_Server.${p.replaceAll('/', '.')}`
+    const instPath = `game:GetService("ServerStorage").__GaxPkgs_Server.${p.replaceAll('/', '.')}`
     if (key) return { context: 'server only (Script / server ModuleScript)', name: `GaxiaServer.${key}`, how: [SERVER_REQUIRE, `local ${key} = GaxiaServer.${key}`] }
     return { context: 'server only (Script / server ModuleScript)', name: leaf, how: [`local ${leaf} = require(${instPath})`] }
   }
-  const instPath = `game:GetService("ReplicatedStorage").Gaxia_Packages.${p.replaceAll('/', '.')}`
+  const instPath = `game:GetService("ReplicatedStorage").__GaxPkgs.${p.replaceAll('/', '.')}`
   if (p.startsWith('Client/UI/')) {
     return { context: 'client only (LocalScript / client ModuleScript)', name: `Gaxia.UI.${leaf}`, how: [SHARED_REQUIRE, `local ${leaf} = Gaxia.UI.${leaf}`] }
   }

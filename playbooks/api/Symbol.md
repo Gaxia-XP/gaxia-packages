@@ -12,14 +12,14 @@
 ## `Gaxia.Symbol`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Symbol.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Symbol.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Symbol = Gaxia.Symbol
--- or, to get its types in your own ModuleScript: local Symbol = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Symbol)
+-- or, to get its types in your own ModuleScript: local Symbol = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Symbol)
 ```
 
 ### Functions

@@ -7,14 +7,14 @@
 ## `Gaxia.Flags`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Flags.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Flags.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Flags = Gaxia.Flags
--- or, to get its types in your own ModuleScript: local Flags = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Flags)
+-- or, to get its types in your own ModuleScript: local Flags = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Flags)
 ```
 
 ### Functions

@@ -12,12 +12,12 @@
 ## `Gaxia.UI.MenuController`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/MenuController.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/MenuController.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local MenuController = Gaxia.UI.MenuController
 ```
 

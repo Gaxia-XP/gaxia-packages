@@ -7,12 +7,12 @@
 ## `Types`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Types.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Types.lua`
 
 Get it:
 
 ```lua
-local Types = require(game:GetService("ServerStorage").Gaxia_Packages_Server.Types)
+local Types = require(game:GetService("ServerStorage").__GaxPkgs_Server.Types)
 ```
 
 ### Types

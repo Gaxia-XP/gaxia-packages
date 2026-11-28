@@ -157,7 +157,7 @@ function Serializer.toScript(roots: { Instance }, opts: Opts?): string
 	if useTokens and #themed:tokensUsed() > 0 then
 		header:line("local RS = game:GetService(\"ReplicatedStorage\")")
 		header:line(
-			"local Theme = require(RS:WaitForChild(\"Gaxia_Packages\"):WaitForChild(\"Shared\"):WaitForChild(\"Theme\"))"
+			"local Theme = require(RS:WaitForChild(\"__GaxPkgs\"):WaitForChild(\"Shared\"):WaitForChild(\"Theme\"))"
 		)
 		header:line("")
 	end

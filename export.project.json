@@ -12,15 +12,15 @@
   ],
   "tree": {
     "$className": "Folder",
-    "Gaxia_Packages": {
-      "$path": "src/ReplicatedStorage/Gaxia_Packages",
+    "__GaxPkgs": {
+      "$path": "src/ReplicatedStorage/__GaxPkgs",
       "$ignoreUnknownInstances": true,
       "Packages": {
         "$path": "Packages"
       }
     },
-    "Gaxia_Packages_Server": {
-      "$path": "src/ServerStorage/Gaxia_Packages_Server",
+    "__GaxPkgs_Server": {
+      "$path": "src/ServerStorage/__GaxPkgs_Server",
       "$ignoreUnknownInstances": true,
       "ServerPackages": {
         "$path": "ServerPackages"

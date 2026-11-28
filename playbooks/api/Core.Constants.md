@@ -7,14 +7,14 @@
 ## `Gaxia.Constants`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Constants.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Constants.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Constants = Gaxia.Constants
--- or, to get its types in your own ModuleScript: local Constants = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Constants)
+-- or, to get its types in your own ModuleScript: local Constants = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Constants)
 ```
 
 ### Values
@@ -33,7 +33,7 @@ local Constants = table.freeze({
 	REMOTE_CONCURRENCY_DEFAULT = 4, -- in-flight handlers/player/RPC
 
 	-- ── Anti-cheat thresholds ────────────────────────────────
-	-- MOVED to ServerStorage/Gaxia_Packages_Server/Config.AntiCheat — kept
+	-- MOVED to ServerStorage/__GaxPkgs_Server/Config.AntiCheat — kept
 	-- server-private (NOT replicated) so cheat clients cannot read tolerances
 	-- to tune around them. Detectors + orchestrator require() that Config now.
 

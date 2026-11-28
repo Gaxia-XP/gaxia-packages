@@ -12,12 +12,12 @@
 ## `Gaxia.UI.Motion`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/Motion.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/Motion.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Motion = Gaxia.UI.Motion
 ```
 

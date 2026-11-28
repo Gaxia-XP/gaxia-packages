@@ -30,8 +30,8 @@ Create a **Script** in **ServerScriptService** named **BoomPad**. Paste this who
 ```lua
 -- Script: ServerScriptService/BoomPad
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 for _, package in { "VFX", "SFX", "Motion3D" } do
 	assert(GaxiaServer.IsInstalled(package), `BoomPad needs the {package} package: install it (playbooks/start/01-install-packages.md)`)
@@ -100,7 +100,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **B
 -- LocalScript: StarterPlayer/StarterPlayerScripts/BoomFeel
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("Camera"), "BoomFeel needs the Camera package: install it (playbooks/start/01-install-packages.md)")
 assert(Gaxia.IsInstalled("TweenUtil"), "BoomFeel needs the TweenUtil package: install it (playbooks/start/01-install-packages.md)")

@@ -12,14 +12,14 @@
 ## `Gaxia.Perf`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/PerformanceMonitor.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/PerformanceMonitor.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Perf = Gaxia.Perf
--- or, to get its types in your own ModuleScript: local PerformanceMonitor = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.PerformanceMonitor)
+-- or, to get its types in your own ModuleScript: local PerformanceMonitor = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.PerformanceMonitor)
 ```
 
 ### Functions

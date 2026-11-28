@@ -12,12 +12,12 @@
 ## `GaxiaServer.Motion3D`
 
 - Runs: **server only (Script / server ModuleScript)**
-- Source: `src/ServerStorage/Gaxia_Packages_Server/Lib/Motion3DService.lua`
+- Source: `src/ServerStorage/__GaxPkgs_Server/Lib/Motion3DService.lua`
 
 Get it:
 
 ```lua
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Motion3D = GaxiaServer.Motion3D
 ```
 

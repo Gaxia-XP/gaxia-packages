@@ -60,22 +60,22 @@ local function markers(path: { string }, expected: { string }): ()
 	end
 end
 
-markers({ "ReplicatedStorage", "Gaxia_Packages", "Shared", "NetService" }, {
+markers({ "ReplicatedStorage", "__GaxPkgs", "Shared", "NetService" }, {
 	"player.Parent ~= Players",
 	"state.active or player.Parent ~= Players",
 })
-markers({ "ReplicatedStorage", "Gaxia_Packages", "Shared", "RemoteObfuscator" }, {
+markers({ "ReplicatedStorage", "__GaxPkgs", "Shared", "RemoteObfuscator" }, {
 	'if valueType == "function" or valueType == "thread" then',
 	"cannot be sent through NetService",
 })
-markers({ "ServerStorage", "Gaxia_Packages_Server", "AntiCheat" }, {
+markers({ "ServerStorage", "__GaxPkgs_Server", "AntiCheat" }, {
 	"script:GetChildren()",
 	'EConfig.Clear("AntiCheat.Enforce")',
 	'evidenceSource ~= "server"',
 	'and evidenceSource ~= "transport"',
 	'and evidenceSource ~= "trap"',
 })
-markers({ "ServerStorage", "Gaxia_Packages_Server", "Lib", "GuildService" }, {
+markers({ "ServerStorage", "__GaxPkgs_Server", "Lib", "GuildService" }, {
 	"local function freshMembership(",
 	"local function loadVaultFresh(",
 	"local function validateCurrentGuild(",

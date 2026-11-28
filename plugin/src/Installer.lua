@@ -30,16 +30,16 @@ end
 
 -- Where each Payload root belongs in the place's DataModel.
 local DEST: { [string]: Instance } = {
-	Gaxia_Packages         = ReplicatedStorage,
-	Gaxia_Packages_Server  = ServerStorage,
+	__GaxPkgs         = ReplicatedStorage,
+	__GaxPkgs_Server  = ServerStorage,
 	Gaxia_ServerBootstrap  = ServerScriptService,
 	Gaxia_ClientBootstrap  = StarterPlayer:FindFirstChild("StarterPlayerScripts") :: Instance,
 }
 
 -- Which side of Packages.lua each package root is.
 local SIDE: { [string]: PackageSelect.Side } = {
-	Gaxia_Packages        = "Replicated",
-	Gaxia_Packages_Server = "Server",
+	__GaxPkgs        = "Replicated",
+	__GaxPkgs_Server = "Server",
 }
 
 export type Opts = {
@@ -61,7 +61,7 @@ end
 
 -- The pick recorded by the last install in this place, or nil.
 function Installer.currentPick(): { string }?
-	local root = ServerStorage:FindFirstChild("Gaxia_Packages_Server")
+	local root = ServerStorage:FindFirstChild("__GaxPkgs_Server")
 	local value = root and root:GetAttribute(PackageSelect.ATTRIBUTE)
 	if type(value) ~= "string" then
 		return nil
@@ -71,8 +71,8 @@ end
 
 -- The packages this place has installed now, or nil when Gaxia is not installed.
 function Installer.installedPackages(manifest: PackageSelect.Manifest): { string }?
-	local serverRoot = ServerStorage:FindFirstChild("Gaxia_Packages_Server")
-	local replicatedRoot = ReplicatedStorage:FindFirstChild("Gaxia_Packages")
+	local serverRoot = ServerStorage:FindFirstChild("__GaxPkgs_Server")
+	local replicatedRoot = ReplicatedStorage:FindFirstChild("__GaxPkgs")
 	if serverRoot == nil and replicatedRoot == nil then
 		return nil
 	end

@@ -31,7 +31,7 @@ end
 local ServerStorage = game:GetService("ServerStorage")
 
 -- ── Master loader + boot ──────────────────────────────────────
-local GaxiaServer = require(ServerStorage:WaitForChild("Gaxia_Packages_Server"))
+local GaxiaServer = require(ServerStorage:WaitForChild("__GaxPkgs_Server"))
 GaxiaServer.Boot()
 
 -- ── AntiCheat action handling ─────────────────────────────────

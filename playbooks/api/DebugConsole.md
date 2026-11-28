@@ -12,12 +12,12 @@
 ## `Gaxia.DebugConsole`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/DebugConsole.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/DebugConsole.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local DebugConsole = Gaxia.DebugConsole
 ```
 

@@ -5,7 +5,7 @@
 **Use this when** the user asks for: "add a service to the framework", "a new Gaxia package", "scaffold a service", "new:service", "add GaxiaServer.X" (ไทย: "เพิ่ม service ใน framework", "สร้าง package ใหม่ให้ Gaxia", "เพิ่มระบบใหม่เข้า Gaxia").
 **Job:** B (you change the Gaxia repo). A game feature never needs this: it goes in the game's own Scripts ([AGENTS.md](../../AGENTS.md)).
 **Before you start:** do [change the framework](change-the-framework.md), Step 1. It installs the tools and saves the type-error baseline (`lsp-before.txt`, `lsp-v2-before.txt`) that Step 6 compares against.
-**You will create:** `src/ServerStorage/Gaxia_Packages_Server/Lib/PlaytimeService.lua` and `src/ServerStorage/Gaxia_Packages_Server/Config/Playtime.lua`. You also edit `Config/init.lua` and `CHANGELOG.md`. The scaffold edits `Types.lua`, `init.lua`, `Packages.lua` and `playbooks/api/`.
+**You will create:** `src/ServerStorage/__GaxPkgs_Server/Lib/PlaytimeService.lua` and `src/ServerStorage/__GaxPkgs_Server/Config/Playtime.lua`. You also edit `Config/init.lua` and `CHANGELOG.md`. The scaffold edits `Types.lua`, `init.lua`, `Packages.lua` and `playbooks/api/`.
 
 The example service counts how long each player has been in the server. It has one function (`Get`), one signal (`OnMilestone`), player hooks, a loop, a Config section and an optional link to Economy.
 
@@ -22,7 +22,7 @@ The example service counts how long each player has been in the server. It has o
 Check the key is free. This command must print nothing:
 
 ```sh
-grep -n '"Playtime"' src/ServerStorage/Gaxia_Packages_Server/Types.lua
+grep -n '"Playtime"' src/ServerStorage/__GaxPkgs_Server/Types.lua
 ```
 
 ## Step 2 — Run the scaffold
@@ -46,10 +46,10 @@ The dry run prints four `would …` lines and writes nothing. The real run ends 
 
 ## Step 3 — Write the service
 
-Replace the whole content of `src/ServerStorage/Gaxia_Packages_Server/Lib/PlaytimeService.lua` with this block (without its first line):
+Replace the whole content of `src/ServerStorage/__GaxPkgs_Server/Lib/PlaytimeService.lua` with this block (without its first line):
 
 ```lua
--- fragment: src/ServerStorage/Gaxia_Packages_Server/Lib/PlaytimeService.lua
+-- fragment: src/ServerStorage/__GaxPkgs_Server/Lib/PlaytimeService.lua
 --!strict
 -- PlaytimeService.lua — seconds each player has played in this server, with milestone rewards.
 -- Access: GaxiaServer.Playtime (server). The body only defines things; Init connects
@@ -58,7 +58,7 @@ local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- ── Dependencies (static requires only, all at the top) ──
-local Shared    = ReplicatedStorage.Gaxia_Packages.Shared
+local Shared    = ReplicatedStorage.__GaxPkgs.Shared
 local Signal    = require(Shared.Signal)
 local Lifecycle = require(script.Parent.ServiceLifecycle)
 local Config    = require(script.Parent.Parent.Config)
@@ -145,10 +145,10 @@ The comment line right above each function and signal becomes its description on
 
 ## Step 4 — Add the Config section
 
-1. Create `src/ServerStorage/Gaxia_Packages_Server/Config/Playtime.lua`:
+1. Create `src/ServerStorage/__GaxPkgs_Server/Config/Playtime.lua`:
 
 ```lua
--- fragment: src/ServerStorage/Gaxia_Packages_Server/Config/Playtime.lua
+-- fragment: src/ServerStorage/__GaxPkgs_Server/Config/Playtime.lua
 --!strict
 -- Config/Playtime.lua — PlaytimeService tunables
 export type PlaytimeConfig = {
@@ -164,10 +164,10 @@ local Playtime: PlaytimeConfig = {
 return Playtime
 ```
 
-2. In `src/ServerStorage/Gaxia_Packages_Server/Config/init.lua`, add this line just above the `Features = require(script.Features),` line:
+2. In `src/ServerStorage/__GaxPkgs_Server/Config/init.lua`, add this line just above the `Features = require(script.Features),` line:
 
 ```lua
--- fragment: add to src/ServerStorage/Gaxia_Packages_Server/Config/init.lua
+-- fragment: add to src/ServerStorage/__GaxPkgs_Server/Config/init.lua
 	Playtime    = require(script.Playtime),
 ```
 
@@ -181,7 +181,7 @@ Keep the `: PlaytimeConfig` annotation on the local: it types GaxiaServer.Config
 |---|---|
 | The module body only defines things: requires, constants, tables, `Signal.new()`, functions. No `:Connect`, `Instance.new`, `task.spawn` or loops at the top level. [R4] | Requiring a service must never start it. |
 | Every `require` is at the top, with a static path: `require(script.Parent.X)`, `require(Shared.Signal)`. Never inside a function, never through `WaitForChild` or a variable. [R3, R6] | `packages.mjs` reads requires to build each package's `Requires`. |
-| Never require a loader (`Gaxia_Packages`, `Gaxia_Packages_Server`) and never `require(...) :: any`. [R1, R2] | Require the module you use, typed. |
+| Never require a loader (`__GaxPkgs`, `__GaxPkgs_Server`) and never `require(...) :: any`. [R1, R2] | Require the module you use, typed. |
 | Never require `ProfileService`, `PerformanceMonitor`, `Maid`, `Janitor`, `ComponentLegacy` or `ReplicatedState` at the top of a Lib module. Use `Trove` instead of Maid or Janitor. [R7] | They have side effects or are deprecated. |
 | `Lifecycle.Define(...)` is the last statement before `return`, and every Lib service has one. [R5, R11] | Define wraps every function defined above it. |
 | `Name` is in `Types.ServiceName`, `LIB_KEY_MAP` and `GaxiaServerPackage`. [R9] | The scaffold did this. |
@@ -225,12 +225,12 @@ In `CHANGELOG.md`, under `## Unreleased`, add a heading `### Added — Playtime 
 1. All the commands in Step 6 pass, and the `grep` counts are as Step 6 says.
 2. `playbooks/api/Playtime.md` lists `Playtime.Get(player: Player): number` and the signal `Playtime.OnMilestone`.
 3. `git status` shows only: `Lib/PlaytimeService.lua`, `Config/Playtime.lua`, `Config/init.lua`, `Types.lua`, `init.lua`, `Packages.lua`, `CHANGELOG.md` and files in `playbooks/api/`. (`globalTypes.d.luau` and `lsp-*.txt` are hidden by [change the framework](change-the-framework.md), Step 1.)
-4. In `src/ServerStorage/Gaxia_Packages_Server/Config/Playtime.lua`, set `MilestoneSeconds = 5` for the test.
+4. In `src/ServerStorage/__GaxPkgs_Server/Config/Playtime.lua`, set `MilestoneSeconds = 5` for the test.
 5. In Studio: run `rojo serve`, connect, and add a test Script in **ServerScriptService** named **PlaytimeCheck** (without its first line):
 
 ```lua
 -- fragment: test Script ServerScriptService/PlaytimeCheck (delete it after the test)
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 assert(GaxiaServer.IsInstalled("Playtime"), "PlaytimeCheck needs the Playtime package")
 -- This line is the first use: it starts the service. No change to Config/Features.lua is needed.
 local Playtime = GaxiaServer.Playtime

@@ -6,9 +6,9 @@ the file-push vs Studio-edit conflict).
 
 ## What the project maps (and what it leaves alone)
 `default.project.json` maps **only the Gaxia framework** instances:
-- `ReplicatedStorage.Gaxia_Packages` (ModuleScript from `init.lua`; children `Shared`, `Client`, `Features`,
+- `ReplicatedStorage.__GaxPkgs` (ModuleScript from `init.lua`; children `Shared`, `Client`, `Features`,
   plus `Packages` from the Wally `Packages/` folder)
-- `ServerStorage.Gaxia_Packages_Server` (ModuleScript from `init.lua`; children `Types`, `Config`, `Lib`, `AntiCheat`,
+- `ServerStorage.__GaxPkgs_Server` (ModuleScript from `init.lua`; children `Types`, `Config`, `Lib`, `AntiCheat`,
   plus `ServerPackages` from the Wally `ServerPackages/` folder)
 - `ServerScriptService.Gaxia_ServerBootstrap`
 - `StarterPlayer.StarterPlayerScripts.Gaxia_ClientBootstrap`
@@ -17,10 +17,10 @@ Every mapped service has `$ignoreUnknownInstances: true`, so **the Sprout game
 content (HarvestService, the map, etc.) is NOT touched or deleted** by Rojo.
 
 `default.project.json` maps each package directory with a plain `$path`, so Rojo's
-`init.lua` convention applies: `src/ReplicatedStorage/Gaxia_Packages/init.lua` becomes
-the `Gaxia_Packages` **ModuleScript itself**, with `Shared/` and `Client/` as its children
-(same for `Gaxia_Packages_Server` and `AntiCheat`). Require the package directly —
-`require(ReplicatedStorage.Gaxia_Packages)` — there is no child called `init`.
+`init.lua` convention applies: `src/ReplicatedStorage/__GaxPkgs/init.lua` becomes
+the `__GaxPkgs` **ModuleScript itself**, with `Shared/` and `Client/` as its children
+(same for `__GaxPkgs_Server` and `AntiCheat`). Require the package directly —
+`require(ReplicatedStorage.__GaxPkgs)` — there is no child called `init`.
 
 `Packages/` and `ServerPackages/` are created by `wally install` and are not in Git. The project maps
 them by `$path`, so `rojo serve` / `rojo build` / `rojo sourcemap` fail until `wally install` has run once.
@@ -36,9 +36,9 @@ wally install
 # 3. VERIFY the tree WITHOUT touching your real place — build a throwaway file:
 rojo build default.project.json --output GaxiaTest.rbxl
 #    open GaxiaTest.rbxl in Studio and confirm:
-#      ReplicatedStorage.Gaxia_Packages  is a ModuleScript with children: Shared, Client, Features, Packages
-#      ServerStorage.Gaxia_Packages_Server  has a ServerPackages child holding ProfileStore
-#      ServerStorage.Gaxia_Packages_Server.AntiCheat  is a ModuleScript with one child per detector file
+#      ReplicatedStorage.__GaxPkgs  is a ModuleScript with children: Shared, Client, Features, Packages
+#      ServerStorage.__GaxPkgs_Server  has a ServerPackages child holding ProfileStore
+#      ServerStorage.__GaxPkgs_Server.AntiCheat  is a ModuleScript with one child per detector file
 #    (if the structure is right, the live sync below is safe)
 ```
 

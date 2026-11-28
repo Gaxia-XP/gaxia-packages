@@ -7,14 +7,14 @@
 ## `Gaxia.State`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/ReplicatedState.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/ReplicatedState.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local State = Gaxia.State
--- or, to get its types in your own ModuleScript: local ReplicatedState = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.ReplicatedState)
+-- or, to get its types in your own ModuleScript: local ReplicatedState = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.ReplicatedState)
 ```
 
 ### Functions

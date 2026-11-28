@@ -12,14 +12,14 @@
 ## `Gaxia.Theme`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Theme.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Theme.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Theme = Gaxia.Theme
--- or, to get its types in your own ModuleScript: local Theme = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Theme)
+-- or, to get its types in your own ModuleScript: local Theme = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Theme)
 ```
 
 ### Functions

@@ -22,7 +22,7 @@ Create a **Script** in **ServerScriptService** named **PlayerStats**. Paste this
 ```lua
 -- Script: ServerScriptService/PlayerStats
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(GaxiaServer.IsInstalled("Data"), "PlayerStats needs the Data package: install it (playbooks/start/01-install-packages.md)")
@@ -71,7 +71,7 @@ Create a **Script** in **ServerScriptService** named **PlayTimeTracker**:
 ```lua
 -- Script: ServerScriptService/PlayTimeTracker
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Data"), "PlayTimeTracker needs the Data package: install it (playbooks/start/01-install-packages.md)")
 
@@ -115,7 +115,7 @@ Create a **Script** in **ServerScriptService** named **DataMigrations**:
 
 ```lua
 -- Script: ServerScriptService/DataMigrations
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Migration"), "DataMigrations needs the Migration package: install it (playbooks/start/01-install-packages.md)")
 

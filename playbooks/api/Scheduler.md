@@ -12,14 +12,14 @@
 ## `Gaxia.Scheduler`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/Scheduler.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Scheduler.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Scheduler = Gaxia.Scheduler
--- or, to get its types in your own ModuleScript: local Scheduler = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.Scheduler)
+-- or, to get its types in your own ModuleScript: local Scheduler = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Scheduler)
 ```
 
 ### Functions

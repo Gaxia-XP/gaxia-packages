@@ -12,12 +12,12 @@
 ## `Gaxia.UI.LoadingScreenController`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/UI/LoadingScreenController.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/UI/LoadingScreenController.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local LoadingScreenController = Gaxia.UI.LoadingScreenController
 ```
 

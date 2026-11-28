@@ -24,7 +24,7 @@ How it works:
 ```lua
 -- Script: ServerScriptService/StaffRoles
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Admin"), "StaffRoles needs the Admin package: install it (playbooks/start/01-install-packages.md)")
 
@@ -70,7 +70,7 @@ Create a **Script** in **ServerScriptService** named **StaffCommands**:
 
 ```lua
 -- Script: ServerScriptService/StaffCommands
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Admin"), "StaffCommands needs the Admin package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Economy"), "StaffCommands needs the Economy package: install it (playbooks/start/01-install-packages.md)")
@@ -125,7 +125,7 @@ Create a **Script** in **ServerScriptService** named **ChatCommands**:
 
 ```lua
 -- Script: ServerScriptService/ChatCommands
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Chat"), "ChatCommands needs the Chat package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Economy"), "ChatCommands needs the Economy package: install it (playbooks/start/01-install-packages.md)")

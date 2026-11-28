@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // tools/packages.mjs — pick which Gaxia packages a game installs
 //
-// The catalogue is src/ServerStorage/Gaxia_Packages_Server/Packages.lua. Picking
+// The catalogue is src/ServerStorage/__GaxPkgs_Server/Packages.lua. Picking
 // a package installs it plus every package it Requires (transitively) plus Core.
 //
 // Usage:
@@ -30,8 +30,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SERVER_DIR = 'src/ServerStorage/Gaxia_Packages_Server'
-const REPLICATED_DIR = 'src/ReplicatedStorage/Gaxia_Packages'
+const SERVER_DIR = 'src/ServerStorage/__GaxPkgs_Server'
+const REPLICATED_DIR = 'src/ReplicatedStorage/__GaxPkgs'
 const MANIFEST = path.join(ROOT, SERVER_DIR, 'Packages.lua')
 // Same exclusions as default.project.json's globIgnorePaths.
 const IGNORED = /(\.spec\.luau?|\.test\.luau?|jest\.config\.luau|wally\.toml|ProfileStoreTest\.server\.luau)$/
@@ -48,16 +48,16 @@ const DYNAMIC_REQUIRES = {
 
 // Instance-path prefixes (also the side names used in Packages.lua).
 const SIDES = {
-  Server: { inst: 'ServerStorage.Gaxia_Packages_Server', dir: SERVER_DIR },
-  Replicated: { inst: 'ReplicatedStorage.Gaxia_Packages', dir: REPLICATED_DIR },
+  Server: { inst: 'ServerStorage.__GaxPkgs_Server', dir: SERVER_DIR },
+  Replicated: { inst: 'ReplicatedStorage.__GaxPkgs', dir: REPLICATED_DIR },
 }
 
 // Wally-installed libraries (`wally install`), mounted inside the package roots by
 // default.project.json. They are not catalogue modules: a require into them is an
 // external dependency, and every build ships both folders whole.
 const WALLY = [
-  { dir: 'Packages', inst: 'ReplicatedStorage.Gaxia_Packages.Packages' },
-  { dir: 'ServerPackages', inst: 'ServerStorage.Gaxia_Packages_Server.ServerPackages' },
+  { dir: 'Packages', inst: 'ReplicatedStorage.__GaxPkgs.Packages' },
+  { dir: 'ServerPackages', inst: 'ServerStorage.__GaxPkgs_Server.ServerPackages' },
 ]
 const isWally = (inst) => WALLY.some((w) => within(inst, w.inst))
 
@@ -477,7 +477,7 @@ function cmdBuild(args) {
   // Every package picked = a full install: no pick is recorded, so Config/Features
   // decides what boots — the same as ticking everything in the Companion.
   const full = manifest.Packages.every((p) => picked.includes(p.Name))
-  for (const node of [project.tree.ReplicatedStorage.Gaxia_Packages, project.tree.ServerStorage.Gaxia_Packages_Server]) {
+  for (const node of [project.tree.ReplicatedStorage.__GaxPkgs, project.tree.ServerStorage.__GaxPkgs_Server]) {
     if (!full) node.$attributes = { [ATTRIBUTE]: pick }
     node.$ignoreUnknownInstances = false
   }

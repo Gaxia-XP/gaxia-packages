@@ -12,14 +12,14 @@
 ## `Gaxia.TestRunner`
 
 - Runs: **server and client**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Shared/TestRunner.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/TestRunner.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local TestRunner = Gaxia.TestRunner
--- or, to get its types in your own ModuleScript: local TestRunner = require(game:GetService("ReplicatedStorage").Gaxia_Packages.Shared.TestRunner)
+-- or, to get its types in your own ModuleScript: local TestRunner = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.TestRunner)
 ```
 
 ### Functions

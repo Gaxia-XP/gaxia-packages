@@ -22,7 +22,7 @@ end
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- ── Master loader ──
-local packageRoot = ReplicatedStorage:WaitForChild("Gaxia_Packages")
+local packageRoot = ReplicatedStorage:WaitForChild("__GaxPkgs")
 local Gaxia = require(packageRoot) :: any
 
 -- ── Which client modules to load now (Features.lua or the game-owned override) ──

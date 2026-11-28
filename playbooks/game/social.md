@@ -20,8 +20,8 @@ Create a **Script** in **ServerScriptService** named **FriendCommands**. Paste t
 
 ```lua
 -- Script: ServerScriptService/FriendCommands
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Friend"), "FriendCommands needs the Friend package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Chat"), "FriendCommands needs the Chat package: install it (playbooks/start/01-install-packages.md)")
@@ -76,8 +76,8 @@ Create a **Script** in **ServerScriptService** named **PartyCommands**:
 
 ```lua
 -- Script: ServerScriptService/PartyCommands
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Party"), "PartyCommands needs the Party package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Chat"), "PartyCommands needs the Chat package: install it (playbooks/start/01-install-packages.md)")
@@ -122,8 +122,8 @@ Create a **Script** in **ServerScriptService** named **GuildCommands**:
 
 ```lua
 -- Script: ServerScriptService/GuildCommands
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Guild"), "GuildCommands needs the Guild package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Chat"), "GuildCommands needs the Chat package: install it (playbooks/start/01-install-packages.md)")
@@ -172,7 +172,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **S
 
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/SocialNotices
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.Toast"), "SocialNotices needs the UI.Toast package: install it (playbooks/start/01-install-packages.md)")
 Gaxia.Net.OnClient("SocialNotice", function(text: any)

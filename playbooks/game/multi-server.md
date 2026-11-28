@@ -25,7 +25,7 @@ Create a **Script** in **ServerScriptService** named **TravelPortal**. Paste thi
 -- Script: ServerScriptService/TravelPortal
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Teleport"), "TravelPortal needs the Teleport package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Interaction"), "TravelPortal needs the Interaction package: install it (playbooks/start/01-install-packages.md)")
@@ -92,8 +92,8 @@ Create a **Script** in **ServerScriptService** named **GlobalAnnouncements**:
 ```lua
 -- Script: ServerScriptService/GlobalAnnouncements
 local TextService = game:GetService("TextService")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Messages"), "GlobalAnnouncements needs the Messages package: install it (playbooks/start/01-install-packages.md)")
 assert(GaxiaServer.IsInstalled("Admin"), "GlobalAnnouncements needs the Admin package: install it (playbooks/start/01-install-packages.md)")
@@ -145,7 +145,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **A
 
 ```lua
 -- LocalScript: StarterPlayer/StarterPlayerScripts/AnnouncementToast
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(Gaxia.IsInstalled("UI.Toast"), "AnnouncementToast needs the UI.Toast package: install it (playbooks/start/01-install-packages.md)")
 Gaxia.Net.OnClient("Announcement", function(text: any)
@@ -163,7 +163,7 @@ Create a **Script** in **ServerScriptService** named **GlobalPlayerCount**:
 -- Script: ServerScriptService/GlobalPlayerCount
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(GaxiaServer.IsInstalled("Memory"), "GlobalPlayerCount needs the Memory package: install it (playbooks/start/01-install-packages.md)")
 

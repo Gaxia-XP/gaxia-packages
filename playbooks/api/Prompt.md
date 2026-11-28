@@ -12,12 +12,12 @@
 ## `Gaxia.Prompt`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/PromptManager.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/PromptManager.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Prompt = Gaxia.Prompt
 ```
 

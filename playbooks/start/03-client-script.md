@@ -26,7 +26,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **G
 -- LocalScript: StarterPlayer/StarterPlayerScripts/GameClient
 local Players = game:GetService("Players")
 
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 -- Stop early, with a clear message, if a package this script needs is missing.
 assert(Gaxia.IsInstalled("UI.Toast"), "GameClient needs the UI.Toast package: add it (playbooks/start/01-install-packages.md, Change it)")
@@ -76,7 +76,7 @@ Why `CharacterAdded` plus the `if player.Character` check: the first character m
 
 | Available on the client (`Gaxia.…`) | Not available on the client |
 |---|---|
-| UI: `Gaxia.UI.Toast`, `Gaxia.UI.NotificationService`, `Gaxia.UI.HUDController`, `Gaxia.UI.Components`, … | The server package `Gaxia_Packages_Server` (requiring it errors) |
+| UI: `Gaxia.UI.Toast`, `Gaxia.UI.NotificationService`, `Gaxia.UI.HUDController`, `Gaxia.UI.Components`, … | The server package `__GaxPkgs_Server` (requiring it errors) |
 | Client systems: `Gaxia.Input`, `Gaxia.Camera`, `Gaxia.Sound`, `Gaxia.Effects`, `Gaxia.Dialog`, `Gaxia.Tooltip` | Server services: Data, Economy, Item, Shop, Quest, … |
 | Shared: `Gaxia.Signal`, `Gaxia.Trove`, `Gaxia.Util`, `Gaxia.TweenUtil`, `Gaxia.Net`, `Gaxia.State`, `Gaxia.Theme` | Anything in `ServerStorage` or `ServerScriptService` (the client cannot see them) |
 
@@ -107,8 +107,8 @@ If you cannot press Play: run the `luau-lsp analyze` command from AGENTS.md sect
 |---|---|---|
 | A **Script** in StarterPlayerScripts | A **LocalScript** | Scripts are server code and do not run there. |
 | A LocalScript in `Workspace` or `ServerScriptService` | `StarterPlayer/StarterPlayerScripts` | LocalScripts only run in player places (StarterPlayerScripts, StarterGui, StarterCharacterScripts). |
-| `require(game:GetService("ServerStorage").Gaxia_Packages_Server)` in a LocalScript | `require(game:GetService("ReplicatedStorage").Gaxia_Packages)` | The client cannot see ServerStorage. |
-| `require(...Gaxia_Packages) :: any` | The require line exactly as above | `:: any` turns off type checking and autocomplete. |
+| `require(game:GetService("ServerStorage").__GaxPkgs_Server)` in a LocalScript | `require(game:GetService("ReplicatedStorage").__GaxPkgs)` | The client cannot see ServerStorage. |
+| `require(...__GaxPkgs) :: any` | The require line exactly as above | `:: any` turns off type checking and autocomplete. |
 | `local character = player.CharacterAdded:Wait()` at the top | `player.CharacterAdded:Connect(...)` + `if player.Character` | `Wait()` hangs forever if the character already spawned, and misses respawns. |
 | Binding **F2**, **F3** or **P** | Another key, such as **H** | Gaxia uses F2 (admin panel), F3 (debug console) and P (pet panel). |
 | `UserInputService.InputBegan` for game keys | `Gaxia.Input.Bind` | `Bind` ignores keys typed in chat and supports rebinding. |

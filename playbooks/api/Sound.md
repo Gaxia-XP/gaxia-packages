@@ -12,12 +12,12 @@
 ## `Gaxia.Sound`
 
 - Runs: **client only (LocalScript / client ModuleScript)**
-- Source: `src/ReplicatedStorage/Gaxia_Packages/Client/SoundController.lua`
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/SoundController.lua`
 
 Get it:
 
 ```lua
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Sound = Gaxia.Sound
 ```
 

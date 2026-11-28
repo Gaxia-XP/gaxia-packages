@@ -25,8 +25,8 @@ Create a **Script** in **ServerScriptService** named **GiftServer**. Paste this 
 ```lua
 -- Script: ServerScriptService/GiftServer
 local Players = game:GetService("Players")
-local GaxiaServer = require(game:GetService("ServerStorage").Gaxia_Packages_Server)
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 
 assert(GaxiaServer.IsInstalled("Economy"), "GiftServer needs the Economy package: install it (playbooks/start/01-install-packages.md)")
 
@@ -70,7 +70,7 @@ Create a **LocalScript** in **StarterPlayer → StarterPlayerScripts** named **G
 -- LocalScript: StarterPlayer/StarterPlayerScripts/GameMenu
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local Gaxia = require(game:GetService("ReplicatedStorage").Gaxia_Packages)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 for _, package in { "UI.Toast", "UI.Components", "UI.Router", "UI.Responsive" } do
 	assert(Gaxia.IsInstalled(package), `GameMenu needs the {package} package: install it (playbooks/start/01-install-packages.md)`)
 end
