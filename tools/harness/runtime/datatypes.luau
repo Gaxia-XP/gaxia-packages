@@ -175,6 +175,9 @@ local function fakeItem(enum, enumName: string, itemName: string)
 	return item
 end
 
+-- Old item names Roblox still accepts (LegacyNames in its API dump) and Lune does not.
+local LEGACY_ITEMS = { KeyCode = { Unknown = "None" } }
+
 local EnumMT = {}
 EnumMT.__index = function(self, key)
 	local d = enumData[self]
@@ -209,6 +212,8 @@ EnumMT.__index = function(self, key)
 		end
 	end
 	if d.real then
+		local legacy = LEGACY_ITEMS[d.name]
+		key = legacy and legacy[key] or key
 		local ok, item = pcall(function()
 			return d.real[key]
 		end)

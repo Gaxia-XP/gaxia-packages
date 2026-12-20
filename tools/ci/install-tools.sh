@@ -14,16 +14,16 @@ DEST="${1:?usage: install-tools.sh <dest-dir>}"
 mkdir -p "$DEST/bin" "$DEST/defs" "$DEST/dl"
 DEST="$(cd "$DEST" && pwd)"
 
-ROJO_VERSION=7.4.4         # needs only `rojo sourcemap`; rokit.toml pins 7.7.0-rc.1 for Studio sync
-LUNE_VERSION=0.10.4        # = rokit.toml
+ROJO_VERSION=7.8.1         # = rokit.toml; needs only `rojo sourcemap`
+LUNE_VERSION=0.11.2        # = rokit.toml
 LUAU_LSP_VERSION=1.70.0    # the version the type checks were last verified with
 LUAU_VERSION=0.744         # luau-ubuntu.zip ships luau-ast (check-architecture.mjs)
 WALLY_VERSION=0.3.2        # = rokit.toml; installs Packages/ (Observers) and ServerPackages/ (ProfileStore)
 
 # name|url|sha256
 ASSETS=(
-  "rojo.zip|https://github.com/rojo-rbx/rojo/releases/download/v${ROJO_VERSION}/rojo-${ROJO_VERSION}-linux-x86_64.zip|784e2cd42af3d565826c4910df94f45080fc7ed6206eb6808dbc79b516323652"
-  "lune.zip|https://github.com/lune-org/lune/releases/download/v${LUNE_VERSION}/lune-${LUNE_VERSION}-linux-x86_64.zip|ffba0bd404ae078c9543ef5ac12479938a741aab255768a11a08517ae963b288"
+  "rojo.zip|https://github.com/rojo-rbx/rojo/releases/download/v${ROJO_VERSION}/rojo-${ROJO_VERSION}-linux-x86_64.zip|4d451aa970f3c5f2bd28382fab7998c4e4e15c2090ba5dbd59b807d6eeacd863"
+  "lune.zip|https://github.com/lune-org/lune/releases/download/v${LUNE_VERSION}/lune-${LUNE_VERSION}-linux-x86_64.zip|319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e"
   "luau-lsp.zip|https://github.com/JohnnyMorganz/luau-lsp/releases/download/${LUAU_LSP_VERSION}/luau-lsp-linux-x86_64.zip|4ff08890ea0d4b6d9de25fdff1a4c87e0dc9f2e45d782c894e83475e51d55813"
   "luau.zip|https://github.com/luau-lang/luau/releases/download/${LUAU_VERSION}/luau-ubuntu.zip|6506f0852c623aaffcb28494aac16c26dc04a269ea0e16cc0aafc8c8ac79f3ec"
   "wally.zip|https://github.com/UpliftGames/wally/releases/download/v${WALLY_VERSION}/wally-v${WALLY_VERSION}-linux.zip|21fdbb53dfee397fd21ca7fdd208db65cff0f87f0fd045cdb594b951981bd73f"

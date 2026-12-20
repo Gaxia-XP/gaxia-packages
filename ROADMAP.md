@@ -37,7 +37,7 @@
 - [x] **P1 — RPC gateway:** บล็อกก่อนถึง handler ด้วย schema/size/finite/context/permission/server-state validation, rate/concurrency limits, idempotency และ nonce replay protection; ย้าย raw remotes เข้า boundary เดียว
 - [ ] **P2 — Blink pilot:** ทดลองกับ RPC ความเสี่ยงต่ำหนึ่งชุด (เช่น Settings), วัด compatibility/latency/payload/debuggability แล้วตัดสินใจว่าจะใช้ Blink หรือคง transport เดิม; ห้ามเดินสอง production transports ถาวร
 - [x] **P2 — Detection traps:** เพิ่ม honeypot และ wrong-direction remote พร้อม journal/evidence; ยังไม่ permanent-ban จน false-positive tests ผ่าน
-- [ ] **P2 — Verification:** static remote-surface audit, Rojo build และ isolated Studio smoke test ผ่านแล้ว; ยังต้องทำ malformed/fuzz, load, false-positive และ live client/server integration ก่อนเปิด enforcement
+- [ ] **P2 — Verification:** static remote-surface audit, Rojo build, isolated Studio smoke test และ headless fuzz/load/forged-evidence (`zd`/`ze`/`zf` ใน `tools/harness/tests`) ผ่านแล้ว; ยังต้องทำ false-positive matrix ที่ต้องใช้ network/physics จริง (ping, jitter, low FPS, มือถือ), soak 10 นาที และ live client/server integration ก่อนเปิด enforcement
 - [ ] **P3 — Server Authority (opt-in):** audit/migrate InputAction, fixed simulation, deferred signals, `BindToSimulation()` และ prediction; ห้ามเปิดทั่วทุกเกมด้วย toggle เดียว
 
 ## ✅ Phase 17 — Hardening & Integrity (DONE)

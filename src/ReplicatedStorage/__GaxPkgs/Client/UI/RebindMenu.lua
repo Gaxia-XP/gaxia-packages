@@ -84,7 +84,7 @@ function RebindMenu.CaptureNext(onCaptured: (key: RebindKey?, cancelled: boolean
 			stop()
 			onCaptured(t, false)
 		elseif string.find(t.Name, "Gamepad") ~= nil then
-			if input.KeyCode.Name ~= "Unknown" then -- Enum.KeyCode.Unknown (absent from the type definitions)
+			if input.KeyCode.Value ~= 0 then -- 0 = no key: Enum.KeyCode.None (named Unknown before)
 				stop()
 				onCaptured(input.KeyCode, false)
 			end

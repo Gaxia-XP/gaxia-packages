@@ -31,7 +31,7 @@ local dHead, dTail = 1, 0
 local function isGameSource(src: string): boolean
 	local c = string.sub(src, 1, 1)
 	return src ~= "" and c ~= "/" and c ~= "." and c ~= "[" and c ~= "@" and c ~= "=" and not string.find(src, "__mlua", 1, true)
-		and not string.find(src, "tools/harness", 1, true)
+		and not string.find(string.gsub(src, "\\", "/"), "tools/harness", 1, true)
 end
 S.isGameSource = isGameSource
 

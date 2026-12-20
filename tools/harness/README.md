@@ -2,13 +2,13 @@
 
 `node tools/run-game.mjs` runs the game headlessly and prints what Studio **Play** would show in Output:
 red errors (script, line, stack), yellow warnings, prints, threads that wait forever (hangs) and kicks.
-It simulates one server and one client per player under [Lune](https://github.com/lune-org/lune) 0.10.
+It simulates one server and one client per player under [Lune](https://github.com/lune-org/lune) 0.11.
 Time is simulated (60 frames per second), so a 10 second run takes about one second.
 
 ## Install once
 
 - Node 18 or newer.
-- `lune` 0.10.x on your PATH. Easiest (Linux x86_64, what CI uses): from the repo root run
+- `lune` 0.11.x on your PATH. Easiest (Linux x86_64, what CI uses): from the repo root run
   `bash tools/ci/install-tools.sh /tmp/gaxia-tools && export PATH=/tmp/gaxia-tools/bin:$PATH`
   (it also installs `luau-lsp` and the Roblox type definitions in `/tmp/gaxia-tools/defs`). Or `rokit install`
   (it is in `rokit.toml`), or download it from https://github.com/lune-org/lune/releases, or set `LUNE=/path/to/lune`.

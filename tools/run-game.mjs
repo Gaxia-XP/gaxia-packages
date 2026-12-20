@@ -399,7 +399,7 @@ async function runGameInner(opts, notes, layout, run) {
     let spawnFailed = false
     child.on('error', (e) => {
       spawnFailed = true
-      report.harness.push({ message: e.code === 'ENOENT' ? 'lune is not installed or not on PATH. Install it with `rokit install` (rokit.toml lists lune) or from https://github.com/lune-org/lune/releases (0.10.x), or set LUNE=/path/to/lune' : `lune failed to start: ${e.message}`, lune: 'missing' })
+      report.harness.push({ message: e.code === 'ENOENT' ? 'lune is not installed or not on PATH. Install it with `rokit install` (rokit.toml lists lune) or from https://github.com/lune-org/lune/releases (0.11.x), or set LUNE=/path/to/lune' : `lune failed to start: ${e.message}`, lune: 'missing' })
     })
     child.stdout.on('data', (d) => {
       arm() // any output is progress: the watchdog only fires after timeoutMs of silence

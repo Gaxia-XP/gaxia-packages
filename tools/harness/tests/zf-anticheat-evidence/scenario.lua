@@ -1,0 +1,6 @@
+harness.advance(2)
+harness.join("Forger", 6001)
+harness.join("Clicker", 6002)
+harness.join("Walker", 6003)
+harness.join("Control", 6004)
+harness.advance(130)

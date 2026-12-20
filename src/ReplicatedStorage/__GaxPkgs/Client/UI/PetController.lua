@@ -383,8 +383,10 @@ function PetController.Toggle(): ()
 end
 
 -- ── Live updates from the server ──
+-- On their own threads: Net.OnClient waits (session handshake, remotes), and this
+-- body runs inside the Gaxia loader's __index metamethod, where require cannot wait.
 
-pcall(function()
+task.spawn(pcall, function()
 	Net.OnClient("PetSync", function(snap: any)
 		if typeof(snap) == "table" then
 			snapshot = snap
@@ -393,7 +395,7 @@ pcall(function()
 	end)
 end)
 
-pcall(function()
+task.spawn(pcall, function()
 	Net.OnClient("PetHatch", function(res: any)
 		if typeof(res) ~= "table" then
 			return
