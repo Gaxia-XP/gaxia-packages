@@ -30,11 +30,28 @@ end
 -- ── require ──────────────────────────────────────────────────────────────────
 local MODULE_FAILED = "Requested module experienced an error while loading"
 
+local loadingIn = setmetatable({}, { __mode = "k" }) -- module body thread -> its record
+
+-- True when the running thread is loading `rec`, directly or through the modules it requires.
+local function isRequiring(rec): boolean
+	local r = loadingIn[coroutine.running()]
+	while r do
+		if r == rec then
+			return true
+		end
+		r = loadingIn[r.requirer]
+	end
+	return false
+end
+
 function W.require(world, raw)
 	local rec = world.modules[raw]
 	while rec and rec.state == "loading" do
-		if rec.thread == coroutine.running() then
+		if isRequiring(rec) then
 			error("Requested module was required recursively", 3)
+		end
+		if not coroutine.isyieldable() then
+			error("thread is not yieldable", 3)
 		end
 		local w = S.suspend({ kind = "require", text = "require(" .. I.fullName(raw) .. ") waits for the module to finish loading", since = S.clock })
 		table.insert(rec.waiters, w)
@@ -47,7 +64,7 @@ function W.require(world, raw)
 		end
 		error(rec.message or MODULE_FAILED, 3)
 	end
-	rec = { state = "loading", waiters = {}, thread = coroutine.running() }
+	rec = { state = "loading", waiters = {}, requirer = coroutine.running() }
 	world.modules[raw] = rec
 	if raw.file and not raw.requiredReported then
 		raw.requiredReported = true
@@ -68,22 +85,37 @@ function W.require(world, raw)
 		finish("error", nil, MODULE_FAILED)
 		error(MODULE_FAILED, 3)
 	end
-	local r = table.pack(xpcall(fn, function(e)
-		return { e, debug.traceback(nil, 2) }
-	end))
-	if not r[1] then
-		local e = r[2]
-		H.gameError(world.id, S.cleanMessage(e[1]), S.formatTrace(e[2]), "require")
-		finish("error", nil, MODULE_FAILED)
-		error(MODULE_FAILED, 3)
+	-- Like Roblox, the module body runs on its own thread: it may wait, but then
+	-- require() has to wait too, which fails where the caller cannot yield (an
+	-- __index metamethod). The module still finishes loading in the background.
+	local thread = S.create(function()
+		local r = table.pack(xpcall(fn, function(e)
+			return { e, debug.traceback(nil, 2) }
+		end))
+		if not r[1] then
+			local e = r[2]
+			H.gameError(world.id, S.cleanMessage(e[1]), S.formatTrace(e[2]), "require")
+			finish("error", nil, MODULE_FAILED)
+		elseif r.n ~= 2 then
+			finish("error", nil, "Module code did not return exactly one value")
+		else
+			finish("done", r[2])
+		end
+	end, world, fn)
+	loadingIn[thread] = rec
+	S.resume(thread)
+	if rec.state == "loading" then
+		if not coroutine.isyieldable() then
+			error("thread is not yieldable", 3)
+		end
+		local w = S.suspend({ kind = "require", text = "require(" .. I.fullName(raw) .. ") waits for the module to finish loading", since = S.clock })
+		table.insert(rec.waiters, w)
+		coroutine.yield()
 	end
-	if r.n ~= 2 then
-		local msg = "Module code did not return exactly one value"
-		finish("error", nil, msg)
-		error(msg, 3)
+	if rec.state == "done" then
+		return rec.value
 	end
-	finish("done", r[2])
-	return r[2]
+	error(rec.message, 3)
 end
 
 -- ── globals ──────────────────────────────────────────────────────────────────

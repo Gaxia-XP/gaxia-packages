@@ -1,0 +1,9 @@
+{
+  "description": "(zc) every client module loads through the Gaxia loader at once: none waits while loading (Roblox: 'thread is not yieldable')",
+  "players": 1,
+  "seconds": 12,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "client modules loaded: all" }],
+  "summaryNot": ["thread is not yieldable", "unavailable"]
+}

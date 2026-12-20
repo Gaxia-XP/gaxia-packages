@@ -1,0 +1,7 @@
+{
+  "description": "(zg) modules that require each other (A → B → A) error like Roblox instead of hanging",
+  "framework": false,
+  "exit": 1,
+  "hangCount": 0,
+  "errors": [{ "contains": "Requested module was required recursively" }]
+}
