@@ -39,8 +39,9 @@ local POOL_TTL: number = 120
 -- them as Player, which is what a game has.
 type Party = { id: string, leader: any, members: { any } }
 
--- One queued party in the matchmaking pool (Memory sorted map value).
-export type PoolEntry = { partyId: string, memberIds: { number }, size: number, placeId: number }
+-- One queued party in the matchmaking pool (Memory sorted map value). Every server numbers
+-- its own parties, so `partyId` names a party only together with its server's `jobId`.
+export type PoolEntry = { partyId: string, jobId: string, memberIds: { number }, size: number, placeId: number }
 -- PollMatch result: the parties that formed the match and the reserved server.
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 
@@ -206,7 +207,12 @@ end
 -- ── Matchmaking (cross-server pool via Gaxia.Memory) ──
 
 local function poolName(matchType: string): string
-	return `mm_{matchType}`
+	return `mm2_{matchType}` -- "mm_" was keyed by party id alone; servers of that version must not share this pool
+end
+
+-- The pool is shared by every server, and each of them has a "party_1".
+local function poolKey(partyId: string): string
+	return `{game.JobId}:{partyId}`
 end
 
 function PartyService.QueueForMatch(
@@ -222,13 +228,13 @@ function PartyService.QueueForMatch(
 	for _, m in ipairs(p.members) do
 		table.insert(memberIds, m.UserId)
 	end
-	local entry: PoolEntry = { partyId = partyId, memberIds = memberIds, size = #p.members, placeId = placeId }
-	MemoryStore.MapSet(poolName(matchType), partyId, entry, partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL), os.time())
+	local entry: PoolEntry = { partyId = partyId, jobId = game.JobId, memberIds = memberIds, size = #p.members, placeId = placeId }
+	MemoryStore.MapSet(poolName(matchType), poolKey(partyId), entry, partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL), os.time())
 	return true, "ok"
 end
 
 function PartyService.Unqueue(partyId: string, matchType: string): ()
-	MemoryStore.MapRemove(poolName(matchType), partyId)
+	MemoryStore.MapRemove(poolName(matchType), poolKey(partyId))
 end
 
 -- Pull oldest queued parties until `neededPlayers` is reached; if a full match
@@ -236,11 +242,13 @@ end
 function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
 	local pool = MemoryStore.MapRange(poolName(matchType), partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true) -- oldest first
 	local chosen: { PoolEntry } = {}
+	local chosenKeys: { string } = {}
 	local total = 0
 	local placeId: number? = nil
 	for _, row in ipairs(pool) do
 		local entry = row.value
 		table.insert(chosen, entry)
+		table.insert(chosenKeys, row.key)
 		total += entry.size
 		placeId = entry.placeId
 		if total >= neededPlayers then
@@ -250,8 +258,8 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 	if total < neededPlayers then
 		return nil
 	end
-	for _, entry in ipairs(chosen) do
-		MemoryStore.MapRemove(poolName(matchType), entry.partyId)
+	for _, key in ipairs(chosenKeys) do
+		MemoryStore.MapRemove(poolName(matchType), key)
 	end
 	local accessCode = TeleportService.ReserveServer(placeId or 0)
 	PartyService.OnMatchFound:Fire(matchType, chosen, accessCode)

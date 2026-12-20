@@ -55,6 +55,21 @@ local function setTextTransparency(gui: GuiObject, value: number): boolean
 	return true
 end
 
+-- Where a GUI rests while SlideIn / Shake moves it, so a preset that starts mid-way ends
+-- there and not at the position it found. Each preset puts its own table in; the one that
+-- still owns the entry when it ends takes it out. Once its Tween stopped (Cancel, Pause) the
+-- game may have moved the GUI, so then the GUI's position counts again.
+type Rest = { Position: UDim2, Tween: Tween? }
+local resting: { [GuiObject]: Rest } = setmetatable({}, { __mode = "k" }) :: any
+
+local function holdRest(gui: GuiObject): Rest
+	local current = resting[gui]
+	local moving = current and current.Tween and current.Tween.PlaybackState == Enum.PlaybackState.Playing
+	local rest: Rest = { Position = if moving then current.Position else gui.Position }
+	resting[gui] = rest
+	return rest
+end
+
 -- ── Fades ──
 
 function Motion.FadeIn(gui: GuiObject, dur: number?): Tween
@@ -75,8 +90,10 @@ function Motion.FadeOut(gui: GuiObject, dur: number?): Tween
 		goal.TextTransparency = 1
 	end
 	local t = TweenService:Create(gui, info(dur), goal)
-	t.Completed:Once(function()
-		gui.Visible = false
+	t.Completed:Once(function(state: Enum.PlaybackState)
+		if state == Enum.PlaybackState.Completed then -- not when a FadeIn or Cancel interrupted it
+			gui.Visible = false
+		end
 	end)
 	t:Play()
 	return t
@@ -92,11 +109,18 @@ local OFFSCREEN: { [string]: UDim2 } = {
 }
 
 function Motion.SlideIn(gui: GuiObject, direction: (SlideDirection | string)?, dur: number?): Tween
-	local target = gui.Position
+	local rest = holdRest(gui)
+	local target = rest.Position
 	local off = OFFSCREEN[direction or "Left"] or OFFSCREEN.Left
 	gui.Position = target + off
 	gui.Visible = true
 	local t = TweenService:Create(gui, info(dur, Enum.EasingStyle.Quint), { Position = target })
+	rest.Tween = t
+	t.Completed:Once(function()
+		if resting[gui] == rest then
+			resting[gui] = nil
+		end
+	end)
 	t:Play()
 	return t
 end
@@ -115,15 +139,21 @@ end
 -- ── Shake ──
 
 function Motion.Shake(gui: GuiObject, intensity: number?, dur: number?): Tween
-	local origin = gui.Position
+	local rest = holdRest(gui)
+	local origin = rest.Position
+	gui.Position = origin -- the tween starts where the GUI is now: not mid-slide
 	local amt = intensity or 8
 	local t = TweenService:Create(
 		gui,
 		TweenInfo.new((dur or 0.3) / 6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 5, true),
 		{ Position = origin + UDim2.fromOffset(amt, 0) }
 	)
+	rest.Tween = t
 	t.Completed:Once(function()
-		gui.Position = origin
+		if resting[gui] == rest then
+			resting[gui] = nil
+			gui.Position = origin
+		end
 	end)
 	t:Play()
 	return t

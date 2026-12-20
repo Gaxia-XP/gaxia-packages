@@ -66,7 +66,7 @@ Connect with `:Connect(function(...) end)`; the parameters are the payload types
 Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
-export type PoolEntry = { partyId: string, memberIds: { number }, size: number, placeId: number }
+export type PoolEntry = { partyId: string, jobId: string, memberIds: { number }, size: number, placeId: number }
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 export type PendingInvite = {
     partyId: string,

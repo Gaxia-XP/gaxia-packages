@@ -1,0 +1,6 @@
+{
+  "description": "(zk) Guard.array rejects non-array keys, Serializer keeps number keys and gaps, Promise.retry retries a throw, Component lets go of refused instances, a stuck NPC has not arrived",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Fixes] ok" }]
+}

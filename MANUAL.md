@@ -2260,7 +2260,7 @@ if match then Party.StartMatch(pid, placeId) end
 
 **กลไก:**
 - Party state อยู่ใน memory; leader ออก → promote `members[1]` อัตโนมัติ
-- Matchmaking pool เก็บใน `Gaxia.Memory` (cross-server sorted map) — FIFO ตาม enqueue time
+- Matchmaking pool เก็บใน `Gaxia.Memory` (cross-server sorted map) — FIFO ตาม enqueue time; แต่ละ entry มี `jobId` ของเซิร์ฟเวอร์ต้นทาง เพราะทุกเซิร์ฟเวอร์มี `party_1` ของตัวเอง
 - `PollMatch()` pull oldest จนครบ `neededPlayers` แล้ว remove ออกจาก pool + `Teleport.ReserveServer`
 - `StartMatch()` teleport members จริงด้วย `Teleport.ToPrivate` พร้อม `partyId` ใน join data
 

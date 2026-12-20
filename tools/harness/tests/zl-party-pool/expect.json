@@ -1,0 +1,6 @@
+{
+  "description": "(zl) matchmaking: party ids repeat between servers, so a queued party never replaces or removes another server's party with the same id",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Pool] ok" }]
+}
