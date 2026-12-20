@@ -268,7 +268,7 @@ local function clickInput(world)
 	raw.Name = "InputObject"
 	raw.props.UserInputType = D.Enum.UserInputType.MouseButton1
 	raw.props.UserInputState = D.Enum.UserInputState.End
-	raw.props.KeyCode = D.Enum.KeyCode.Unknown
+	raw.props.KeyCode = D.Enum.KeyCode.None
 	raw.props.Position = D.Vector3.zero
 	raw.props.Delta = D.Vector3.zero
 	return I.wrap(world, raw)
