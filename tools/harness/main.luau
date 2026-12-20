@@ -726,6 +726,11 @@ end
 function harness.autoBuy(on)
 	H.options.autoBuy = on ~= false
 end
+-- From now on every DataStore call works ("ok") or errors ("fail"), like --datastore.
+function harness.dataStore(mode)
+	assert(mode == "ok" or mode == "fail", 'harness.dataStore(mode): mode is "ok" or "fail"')
+	H.options.dataStore = mode
+end
 function harness.exists(path)
 	return findPath(path, nil) ~= nil
 end

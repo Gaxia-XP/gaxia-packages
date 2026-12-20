@@ -1,0 +1,7 @@
+{
+  "description": "(zi) AI.Follow re-paths on its interval while it walks, stops inside StopDistance, and stop() ends it even while a path is being computed",
+  "exit": 0,
+  "seconds": 60,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Follow] ok" }]
+}

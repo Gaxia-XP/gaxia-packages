@@ -2013,7 +2013,7 @@ Mon.OnPurchase:Connect(function(player, productId, receipt) end)
 
 **กลไก:**
 - `HandleReceipt` ตรวจ `ProcessedReceipts` ใน profile ก่อน — ถ้าเคย grant แล้วคืน `PurchaseGranted` ทันที (ไม่ double-grant)
-- PurchaseId persist + `Data.Save` nudge ก่อน return — crash ก็ไม่หาย
+- หลัง grant จะรอจน PurchaseId ถูกเซฟลง DataStore จริง (`Data.SaveAndWait`) แล้วค่อยคืน `PurchaseGranted` — server crash หรือ DataStore ล่มก่อนหน้านั้น ของที่จ่ายเงินแล้วก็ไม่หาย. ผู้เล่นออกแล้วเซฟสุดท้ายไม่สำเร็จ → `NotProcessedYet` และ Roblox ส่งใบเสร็จมาใหม่
 - `OwnsGamePass` cache per-player (weak table) — ไม่ yield ซ้ำบน server loop; ถ้า Roblox check error จะคืน `false` แต่ไม่ cache (ถามใหม่ครั้งหน้า); ซื้อ pass ใน server นี้ (`PromptGamePassPurchaseFinished`) → cache เป็น `true` ทันที + ยิง `Mon.OnGamePassPurchased(player, passId)`
 - `ProcessedReceipts` เก็บแค่ 100 PurchaseId ล่าสุดต่อผู้เล่น (ตัดอันเก่าสุดทิ้ง) — data ไม่โตไม่จำกัด
 - `MarketplaceService.ProcessReceipt` ผูกตอน service **Init** → ต้องใส่ `"Monetization"` ใน Features (§4.1) หรือ touch `GaxiaServer.Monetization` ตอน boot — ไม่งั้น receipt แรกมาถึงก่อนผูก = ผู้เล่นไม่ได้ของ
@@ -2537,6 +2537,7 @@ AI.OnReached:Connect(function(model, target) end)  -- fired เมื่อ Move
 - Token ต่อ model — `MoveTo` / `Roam` / `Follow` ใหม่ cancel loop เก่าอัตโนมัติ
 - รองรับ Jump waypoints (`PathWaypointAction.Jump` → `ChangeState Jumping`)
 - `Stop()` หยุดทันที + clear target ใน Humanoid:MoveTo
+- `Follow` หาเส้นทางใหม่ทุก `Interval` ถ้าเป้าหมายขยับ (ระหว่างเดินอยู่ก็หาใหม่); เข้าใกล้กว่า `StopDistance` แล้วหยุด + ยิง `OnReached`
 - `ComputePath()` expose ไว้แยกต่างหาก — ใช้ unit-test geometry ได้โดยไม่มี model
 
 ---

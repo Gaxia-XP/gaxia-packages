@@ -42,8 +42,9 @@ export type ReceiptInfo = {
 	PlaceIdWherePurchased: number?,
 	[string]: any,
 }
--- Grants a Developer Product. Must be deterministic and side-effect-once; it is never
--- called twice for the same PurchaseId.
+-- Grants a Developer Product. Must be deterministic and side-effect-once; once it returned,
+-- it is never called again for the same PurchaseId. It must error when it could not give the
+-- reward (for example the player left while it yielded): Roblox then sends the receipt again.
 export type GrantFn = (player: Player, receipt: ReceiptInfo) -> ()
 
 -- Profile.Data key: { [purchaseId] = order }. `order` counts up per player (1, 2, 3 …) so
@@ -66,6 +67,9 @@ Monetization.OnPurchase = Signal.new() :: Signal.Signal<Player, number, ReceiptI
 Monetization.OnGamePassPurchased = Signal.new() :: Signal.Signal<Player, number>
 
 local productGrants : { [number]: GrantFn } = {}
+-- PurchaseIds whose grant is running, and those recorded but not confirmed as saved yet.
+local granting : { [string]: boolean } = {}
+local unconfirmed : { [string]: boolean } = {}
 local gamePassCache : { [Player]: { [number]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- ── Public API ──
@@ -133,7 +137,8 @@ end
 local Decision = Enum.ProductPurchaseDecision
 
 -- Record `pid` as granted, newest last, and drop the oldest records beyond
--- MAX_RECEIPT_HISTORY. Old `true` records (earlier versions) sort as the oldest.
+-- MAX_RECEIPT_HISTORY. Old `true` records (earlier versions) sort as the oldest. A record
+-- that is still waiting for its save stays: without it the receipt would never be confirmed.
 type ReceiptRecord = { pid: string, order: number }
 local function recordReceipt(processed: { [string]: any }, pid: string): ()
 	local entries: { ReceiptRecord } = {}
@@ -154,9 +159,29 @@ local function recordReceipt(processed: { [string]: any }, pid: string): ()
 		end
 		return a.pid < b.pid
 	end)
-	for i = 1, excess do
-		processed[entries[i].pid] = nil
+	for _, entry in ipairs(entries) do
+		if excess <= 0 then
+			break
+		end
+		if not unconfirmed[entry.pid] then
+			processed[entry.pid] = nil
+			excess -= 1
+		end
 	end
+end
+
+-- PurchaseGranted tells Roblox to never send the receipt again, so it waits until the
+-- saved data holds the PurchaseId: a crash or a DataStore outage before that would lose a
+-- paid item. NotProcessedYet (the player left and the last save failed) is safe: Roblox
+-- sends the receipt again and the PurchaseId, if it was saved after all, stops a second grant.
+local function confirmSaved(player: Player, pid: string): Enum.ProductPurchaseDecision
+	unconfirmed[pid] = true
+	local saved = DataManager.SaveAndWait(player, function(savedData: { [string]: any }): boolean
+		local receipts = savedData[RECEIPTS_KEY]
+		return typeof(receipts) == "table" and receipts[pid] ~= nil
+	end)
+	unconfirmed[pid] = nil
+	return if saved then Decision.PurchaseGranted else Decision.NotProcessedYet
 end
 
 -- A local function so Init binds this exact function (Monetization.HandleReceipt is
@@ -176,7 +201,7 @@ local function handleReceipt(receiptInfo: ReceiptInfo): Enum.ProductPurchaseDeci
 	end
 	local pid = tostring(receiptInfo.PurchaseId)
 	if processed[pid] then
-		return Decision.PurchaseGranted -- already granted → idempotent, never double-grant
+		return confirmSaved(player, pid) -- already granted → idempotent, never double-grant
 	end
 
 	local grant = productGrants[receiptInfo.ProductId]
@@ -185,18 +210,30 @@ local function handleReceipt(receiptInfo: ReceiptInfo): Enum.ProductPurchaseDeci
 		return Decision.NotProcessedYet
 	end
 
+	if granting[pid] then
+		return Decision.NotProcessedYet -- the same receipt again while its grant still yields
+	end
+	granting[pid] = true
 	local ok, err = pcall(grant :: (Player, ReceiptInfo) -> ...any, player, receiptInfo)
+	granting[pid] = nil
 	if not ok then
 		warn(`[Monetization] grant for product {receiptInfo.ProductId} failed: {err}`)
 		return Decision.NotProcessedYet -- grant errored → retry (don't mark processed)
 	end
 
-	-- Persist the PurchaseId BEFORE returning Granted so a retry can't re-grant.
+	-- The grant may have yielded while other receipts were recorded or the player left.
+	processed = DataManager.Get(player, RECEIPTS_KEY)
+	if typeof(processed) ~= "table" then
+		processed = {}
+	end
 	recordReceipt(processed, pid)
-	DataManager.Set(player, RECEIPTS_KEY, processed)
-	DataManager.Save(player) -- nudge a save so the receipt record isn't lost on a crash
+	if not DataManager.Set(player, RECEIPTS_KEY, processed) then
+		-- The player left while the grant yielded. It did not error, so the reward was given
+		-- before that and is in the player's last save: a retry would give it again.
+		return Decision.PurchaseGranted
+	end
 	Monetization.OnPurchase:Fire(player, receiptInfo.ProductId, receiptInfo)
-	return Decision.PurchaseGranted
+	return confirmSaved(player, pid)
 end
 Monetization.HandleReceipt = handleReceipt
 

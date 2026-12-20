@@ -16,6 +16,26 @@ this framework uses a single rolling version until a public release cut.
 - `Gaxia.UI.RebindMenu`: a gamepad input without a button is ignored again. Roblox renamed
   `Enum.KeyCode.Unknown` to `None`, so the menu bound it as a key.
 
+### Fixed — receipts, AI.Follow, pooled sounds
+
+- `Monetization`: a developer product receipt answers `PurchaseGranted` only once the player's data, with the
+  PurchaseId, is saved. Before, a server crash or a DataStore outage right after the purchase could lose a
+  paid item. The reward and `OnPurchase` still come at once. A game that calls `HandleReceipt` from its own
+  router: it now yields until the save lands.
+- The same receipt arriving again while its grant still yields no longer runs the grant twice.
+- `AI.Follow` computes a new path every `Interval` while the model walks, if the target moved; it used to
+  finish the old path first. Within `StopDistance` it now stops and fires `OnReached`, instead of walking on
+  to the target.
+- `Gaxia.Sound`: a reused Sound no longer keeps `SoundGroup`, roll-off, `Parent` or other properties from its
+  last use, and a Sound destroyed with its part is not reused. `PlayMusic` soon after `StopAll` is no longer
+  silenced by the fade-out of the track before it.
+
+### Added — `Data.SaveAndWait(player, isSaved)`
+
+- Saves and yields until the data in the DataStore passes `isSaved(savedData)`; false when the player left
+  and the last save failed.
+- Harness: `harness.dataStore("fail" | "ok")` starts and ends a DataStore outage in a scenario.
+
 ### Changed — tools
 
 - Rojo 7.8.1, StyLua 2.7.0, selene 0.33.0 and Lune 0.11.2 (`rokit.toml`, `aftman.toml`; CI uses the same

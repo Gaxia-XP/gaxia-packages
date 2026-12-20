@@ -11,6 +11,8 @@ How it works:
 - A **developer product** can be bought many times (100 Gems). A **game pass** is bought once and owned forever (VIP).
 - `Monetization.RegisterProduct(productId, grantFn)` says what a product gives. Monetization owns `MarketplaceService.ProcessReceipt` (it binds it when the server boots).
 - Each purchase runs `grantFn(player, receipt)` **once**: the purchase id is saved in the player's data (`ProcessedReceipts`, the last 100 per player).
+- Roblox is told "granted" only after that data is really saved. The player has the reward at once; only the answer to Roblox waits.
+- `grantFn` must error when it could not give the reward (`assert(Economy.Add(...))`), also when the player left while it waited for something.
 - If the player left, the data is not loaded, or `grantFn` errors, the purchase is not lost. Roblox retries later (for example when the player rejoins).
 - Game passes have no receipt. Check `Monetization.OwnsGamePass` on join, and apply the perk right after a purchase with `Monetization.OnGamePassPurchased`.
 

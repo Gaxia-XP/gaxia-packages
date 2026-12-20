@@ -733,8 +733,17 @@ I.define("Humanoid", {
 		Move = function() end,
 		MoveTo = function(self, pos)
 			local raw = self_(self, "MoveTo")
+			-- one goal at a time: a MoveTo to another point replaces it
+			if raw.moveGoal and raw.moveGoal.pos == pos then
+				return
+			end
+			local goal = { pos = pos }
+			raw.moveGoal = goal
 			H.afterDelay(1, function()
-				I.fire(raw, "MoveToFinished", true)
+				if raw.moveGoal == goal then
+					raw.moveGoal = nil
+					I.fire(raw, "MoveToFinished", true)
+				end
 			end)
 		end,
 		EquipTool = function(self, tool)
