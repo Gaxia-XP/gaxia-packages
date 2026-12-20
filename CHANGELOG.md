@@ -8,6 +8,30 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Fixed — client modules
+
+- The client boot no longer warns `Failed to require 'UI.PetController': thread is not yieldable` and
+  `UI.PetController unavailable`. `Gaxia.UI.PetController` waited for the server while it was loading;
+  it now subscribes to its remotes on their own threads.
+- `Gaxia.UI.RebindMenu`: a gamepad input without a button is ignored again. Roblox renamed
+  `Enum.KeyCode.Unknown` to `None`, so the menu bound it as a key.
+
+### Changed — tools
+
+- Rojo 7.8.1, StyLua 2.7.0, selene 0.33.0 and Lune 0.11.2 (`rokit.toml`, `aftman.toml`; CI uses the same
+  Rojo and Lune). Run `rokit install`. The Rojo Studio plugin protocol is unchanged (5).
+- The headless harness runs each ModuleScript on its own thread, like Roblox: a module that waits while it
+  loads inside an `__index` metamethod now fails with `thread is not yieldable`. It also accepts
+  `Enum.KeyCode.Unknown`, and its tracebacks hide its own files on Windows.
+
+### Added — anti-cheat tests (`node tools/run-game.mjs --self-test`)
+
+- `zd-net-fuzz`: 10,000 seeded malformed, replayed or schema-invalid requests; none reaches a handler.
+- `ze-net-load`: spamming one RPC, rotating RPCs, filling a slow RPC and leaving mid-request.
+- `zf-anticheat-evidence`: with enforcement on, forged client reports, rapid clicks, an authorised teleport
+  and a respawn punish nobody.
+- `zc-client-modules-load`: every client module loads through the Gaxia loader without waiting.
+
 ### Changed — the package roots are `__GaxPkgs` and `__GaxPkgs_Server`
 
 - `ReplicatedStorage.Gaxia_Packages` is now `ReplicatedStorage.__GaxPkgs`, and

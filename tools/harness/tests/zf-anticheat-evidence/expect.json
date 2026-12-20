@@ -1,0 +1,8 @@
+{
+  "description": "(zf) anti-cheat enforcing: 1,000 forged client reports, rapid clicks, an authorised teleport and a respawn punish nobody; repeated server evidence kicks (control)",
+  "exit": 0,
+  "errorCount": 0,
+  "kicks": 1,
+  "kickMessages": ["[AntiCheat] ControlEvidence"],
+  "prints": [{ "contains": "[Evidence] ok" }]
+}

@@ -1,0 +1,7 @@
+{
+  "description": "(ze) load: a client spamming one RPC, rotating RPCs or filling a slow RPC is capped, an honest player is served meanwhile, and leaving mid-request leaks no slot",
+  "exit": 0,
+  "errorCount": 0,
+  "kicks": 0,
+  "prints": [{ "contains": "[Load] ok" }, { "contains": "[Honest] ok" }]
+}
