@@ -237,26 +237,72 @@ function PartyService.Unqueue(partyId: string, matchType: string): ()
 	MemoryStore.MapRemove(poolName(matchType), poolKey(partyId))
 end
 
--- Pull oldest queued parties until `neededPlayers` is reached; if a full match
--- forms, remove those parties from the pool, reserve a server, and return it.
-function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
-	local pool = MemoryStore.MapRange(poolName(matchType), partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true) -- oldest first
-	local chosen: { PoolEntry } = {}
-	local chosenKeys: { string } = {}
+-- Indexes into `sizes` of parties that add up to exactly `needed`: the oldest parties that
+-- can make such a match (the smallest index list in order); nil when none can.
+local function exactFill(sizes: { number }, needed: number): { number }?
 	local total = 0
-	local placeId: number? = nil
-	for _, row in ipairs(pool) do
-		local entry = row.value
-		table.insert(chosen, entry)
-		table.insert(chosenKeys, row.key)
-		total += entry.size
-		placeId = entry.placeId
-		if total >= neededPlayers then
-			break
+	for _, size in ipairs(sizes) do
+		if size ~= math.huge then
+			total += size
 		end
 	end
-	if total < neededPlayers then
+	if needed % 1 ~= 0 or needed < 1 or needed > total then
+		return nil -- also bounds the table below: needed <= the players in the pool
+	end
+	-- reach[i][s]: parties i..#sizes can add up to exactly s.
+	local n = #sizes
+	local reach: { { [number]: boolean } } = table.create(n + 1)
+	reach[n + 1] = { [0] = true }
+	for i = n, 1, -1 do
+		local after, here = reach[i + 1], table.clone(reach[i + 1])
+		local size = sizes[i]
+		for s in after do
+			if s + size <= needed then
+				here[s + size] = true
+			end
+		end
+		reach[i] = here
+	end
+	if not reach[1][needed] then
 		return nil
+	end
+	-- Take each party, oldest first, when the rest can still be made from newer parties.
+	local picked: { number } = {}
+	local rest = needed
+	for i = 1, n do
+		if rest == 0 then
+			break
+		end
+		if sizes[i] <= rest and reach[i + 1][rest - sizes[i]] then
+			table.insert(picked, i)
+			rest -= sizes[i]
+		end
+	end
+	return picked
+end
+
+-- Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can
+-- make it; a party that would overfill it waits. When a match forms, remove those
+-- parties from the pool, reserve a server, and return it.
+function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
+	local pool = MemoryStore.MapRange(poolName(matchType), partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true) -- oldest first
+	local sizes: { number } = {}
+	for i, row in ipairs(pool) do
+		local size = row.value.size
+		sizes[i] = if typeof(size) == "number" and size >= 1 and size % 1 == 0 then size else math.huge
+	end
+	local picked = exactFill(sizes, neededPlayers)
+	if not picked then
+		return nil
+	end
+	local chosen: { PoolEntry } = {}
+	local chosenKeys: { string } = {}
+	local placeId: number? = nil
+	for _, i in ipairs(picked) do
+		local row = pool[i]
+		table.insert(chosen, row.value)
+		table.insert(chosenKeys, row.key)
+		placeId = row.value.placeId
 	end
 	for _, key in ipairs(chosenKeys) do
 		MemoryStore.MapRemove(poolName(matchType), key)

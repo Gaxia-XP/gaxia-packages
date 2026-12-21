@@ -50,6 +50,9 @@ this framework uses a single rolling version until a public release cut.
   party could replace or remove another server's in the queue. Pool entries have a new field `jobId`:
   in `PollMatch` / `OnMatchFound`, `partyId` names a party only together with it. The pool has a new
   name, so servers of the old and the new version do not match with each other during an update.
+- `Party.PollMatch` fills a match with exactly `neededPlayers`: it used to add parties until the total
+  reached it, so 3 + 2 players could fill a 4-player match. It takes the oldest parties that can make an
+  exact match; a party that would overfill it keeps waiting.
 - `Party` invites carry the server's `jobId` too. An invite queued on another server is still announced
   (`OnInvite`) but cannot be accepted here: before, the player could join this server's party with the
   same id (strangers), and it could replace a real invite from this server.
