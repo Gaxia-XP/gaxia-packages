@@ -84,6 +84,7 @@ export type ServiceName =
 	| "Motion3D" | "Ragdoll" | "Admin" | "Chat" | "Quest" | "Achievement" | "Level"
 	| "Migration" | "Leaderboard" | "Messages" | "Friend" | "Guild" | "GuildLock"
 	| "InviteQueue" | "Pet" | "AntiCheat" | "Enforcement"
+	| "Round"
 
 -- Every GaxiaServer.<Key> the loader resolves: services plus framework utilities.
 export type ModuleKey = ServiceName | "Lifecycle" | "EConfig"

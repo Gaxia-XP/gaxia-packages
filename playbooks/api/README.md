@@ -15,7 +15,7 @@ If something is not on these pages, it does not exist — do not guess names.
 |---|---|
 | [Loaders — GaxiaServer and Gaxia themselves](Core.Loaders.md) | GaxiaServer.Boot, GaxiaServer.IsInstalled, GaxiaServer.IsEnabled, Gaxia.IsInstalled, … |
 | [Types — shared type definitions (server)](Core.Types.md) | Types |
-| [Config — every config section (server)](Core.Config.md) | GaxiaServer.Config.Admin, GaxiaServer.Config.AntiCheat, GaxiaServer.Config.Cooldown, GaxiaServer.Config.CrossServer, GaxiaServer.Config.Daily, GaxiaServer.Config.Data, GaxiaServer.Config.Economy, GaxiaServer.Config.Event, GaxiaServer.Config.Features, GaxiaServer.Config.Idle, GaxiaServer.Config.Interaction, GaxiaServer.Config.Inventory, GaxiaServer.Config.Leaderboard, GaxiaServer.Config.Level, GaxiaServer.Config.Mail, GaxiaServer.Config.Party, GaxiaServer.Config.Pets, GaxiaServer.Config.Player, GaxiaServer.Config.Raid, GaxiaServer.Config.Runtime, GaxiaServer.Config.Social, GaxiaServer.Config.Teleport, GaxiaServer.Config.Vault, GaxiaServer.Config.Webhook |
+| [Config — every config section (server)](Core.Config.md) | GaxiaServer.Config.Admin, GaxiaServer.Config.AntiCheat, GaxiaServer.Config.Cooldown, GaxiaServer.Config.CrossServer, GaxiaServer.Config.Daily, GaxiaServer.Config.Data, GaxiaServer.Config.Economy, GaxiaServer.Config.Event, GaxiaServer.Config.Features, GaxiaServer.Config.Idle, GaxiaServer.Config.Interaction, GaxiaServer.Config.Inventory, GaxiaServer.Config.Leaderboard, GaxiaServer.Config.Level, GaxiaServer.Config.Mail, GaxiaServer.Config.Party, GaxiaServer.Config.Pets, GaxiaServer.Config.Player, GaxiaServer.Config.Raid, GaxiaServer.Config.Round, GaxiaServer.Config.Runtime, GaxiaServer.Config.Social, GaxiaServer.Config.Teleport, GaxiaServer.Config.Vault, GaxiaServer.Config.Webhook |
 | [Lifecycle — service start-up and soft dependencies (server)](Core.ServiceLifecycle.md) | GaxiaServer.Lifecycle |
 | [EConfig — config with runtime overrides (server)](Core.EffectiveConfig.md) | GaxiaServer.EConfig |
 | [Features — client modules loaded at spawn](Core.Features.md) | Features |
@@ -75,6 +75,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Event](Event.md) | yes | Timed live-ops events (start / end windows) with a scheduler loop. |
 | [Analytics](Analytics.md) | yes | Typed event funnel: Economy / Level / Quest events routed to one sink. |
 | [Idle](Idle.md) | yes | Passive and offline earnings (idle / tycoon loop). |
+| [Round](Round.md) |  | Rounds and waves: ordered phases with timers, several rounds per server, synced to clients. |
 
 ### Gameplay & world
 

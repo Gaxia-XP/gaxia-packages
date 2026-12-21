@@ -38,5 +38,6 @@ return {
 	Webhook     = require(script.Webhook),
 	Runtime     = require(script.Runtime),
 	Player      = require(script.Player),
+	Round       = require(script.Round),
 	Features    = require(script.Features),
 }

@@ -1,0 +1,478 @@
+--!strict
+-- ─────────────────────────────────────────────────────────────
+-- RoundService.lua
+-- Location: ServerStorage/__GaxPkgs_Server/Lib/RoundService
+-- Purpose : Rounds and waves: ordered phases with timers, several rounds per server, synced to clients.
+--
+-- Access  : GaxiaServer.Round  (server)
+--   local round = GaxiaServer.Round.new({ name = "Plot_3", phases = { … } })
+--   round:Start()
+--
+-- Each round runs its own loop, checking endWhen and the phase time every
+-- Config.Round.CheckInterval seconds. A phase token (a number that grows at every
+-- boundary) makes late callbacks and dead phase handles do nothing.
+--
+-- Lifecycle: the module body only defines things; it starts the first time it is used.
+-- ─────────────────────────────────────────────────────────────
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
+
+-- ── Dependencies (static requires only; see playbooks/framework) ──
+local Shared    = ReplicatedStorage.__GaxPkgs.Shared
+local Signal    = require(Shared.Signal)
+local Trove     = require(Shared.Trove)
+local Lifecycle = require(script.Parent.ServiceLifecycle)
+local Config    = require(script.Parent.Parent.Config)
+
+-- ── Types ──
+
+-- The value Trove.new() returns. (The exported Trove.Trove does not unify with it;
+-- see Client/TooltipSystem.)
+export type TroveObject = typeof(Trove.new())
+
+-- The handle onEnter gets: it acts only while its phase is the current one.
+export type PhaseHandle = {
+	-- cleaned when this phase ends (the same Trove as round.trove during the phase)
+	trove: TroveObject,
+	IsCurrent: (self: PhaseHandle) -> boolean,
+	Next: (self: PhaseHandle) -> (),
+	End: (self: PhaseHandle, result: any?) -> (),
+}
+
+export type PhaseDef = {
+	name: string,
+	length: number?, -- seconds; nil = until something ends it
+	endWhen: ((Round) -> boolean)?, -- checked every CheckInterval; must not yield
+	onEnter: ((Round, PhaseHandle) -> ())?, -- own thread, may yield
+	onExit: ((Round, string) -> ())?, -- (round, reason) own thread, may yield
+	nextPhase: string?, -- phase to hand over to (a loop); default the next one, or the end
+	nextWave: boolean?, -- add 1 to round.wave when this phase hands over
+}
+
+export type RoundDef = {
+	name: string,
+	phases: { PhaseDef },
+	players: { Player }?,
+	endWhenEmpty: boolean?,
+	onPlayerRemoved: ((Round, Player) -> ())?,
+	onEnd: ((Round, any) -> ())?,
+}
+
+export type Round = {
+	name: string,
+	phase: string, -- "" until Start
+	wave: number,
+	endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
+	trove: TroveObject, -- cleaned when the phase ends
+	roundTrove: TroveObject, -- cleaned when the round ends
+	-- (phase, wave, reason the previous phase ended; "" for the first phase)
+	PhaseChanged: Signal.Signal<string, number, string>,
+	-- (result) once, when the round ends
+	Ended: Signal.Signal<any>,
+	Start: (self: Round) -> (),
+	NextPhase: (self: Round) -> (),
+	GoTo: (self: Round, phase: string, wave: number?) -> (),
+	End: (self: Round, result: any?) -> (),
+	TimeLeft: (self: Round) -> number,
+	IsRunning: (self: Round) -> boolean,
+	AddPlayer: (self: Round, player: Player) -> (),
+	RemovePlayer: (self: Round, player: Player) -> (),
+	GetPlayers: (self: Round) -> { Player },
+}
+
+-- Internal state of a live round. Removed when the round ends, so every method
+-- of an ended round does nothing.
+type Private = {
+	def: RoundDef,
+	indexOf: { [string]: number },
+	running: boolean,
+	index: number, -- current phase (0 before Start)
+	token: number, -- grows at every boundary
+	open: boolean, -- the current phase has not started to end
+	failed: boolean, -- the current phase's onEnter errored: hand over on the next check
+	players: { Player },
+}
+
+local RoundService = {}
+
+-- (round) whenever RoundService.new creates a round
+RoundService.Created = Signal.new() :: Signal.Signal<Round>
+
+-- ── State ──
+local private: { [Round]: Private } = {}
+local byName: { [string]: Round } = {}
+local liveCount = 0
+
+-- ── Helpers ──
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+-- Prints red (like an uncaught error) without stopping the caller.
+local function report(round: Round, phase: string, err: any): ()
+	task.spawn(error, `[Round] {round.name}/{phase}: {tostring(err)}`, 0)
+end
+
+-- Runs fn(...) on its own thread, protected; onError runs after the error is printed.
+local function spawnProtected(round: Round, phase: string, onError: (() -> ())?, fn: (...any) -> ...any, ...: any): ()
+	task.spawn(function(...: any)
+		local ok, err = xpcall(fn, function(e: any): any
+			return e
+		end, ...)
+		if not ok then
+			report(round, phase, err)
+			if onError then
+				onError()
+			end
+		end
+	end, ...)
+end
+
+local function cleanTrove(round: Round, phase: string, trove: TroveObject): ()
+	local ok, err = pcall(trove.Clean :: any, trove)
+	if not ok then
+		report(round, phase, `cleaning its trove: {tostring(err)}`)
+	end
+end
+
+local function newHandle(round: Round, p: Private, token: number, trove: TroveObject): PhaseHandle
+	local warned = false
+	local function alive(): boolean
+		if private[round] == p and p.token == token then
+			return true
+		end
+		if not warned and RunService:IsStudio() then
+			warned = true
+			warn(`[Round] {round.name}: a phase handle was used after its phase ended; the call does nothing`)
+		end
+		return false
+	end
+	local handle: PhaseHandle = {
+		trove = trove,
+		IsCurrent = function(_self: PhaseHandle): boolean
+			return private[round] == p and p.token == token
+		end,
+		Next = function(_self: PhaseHandle): ()
+			if alive() then
+				round:NextPhase()
+			end
+		end,
+		End = function(_self: PhaseHandle, result: any?): ()
+			if alive() then
+				round:End(result)
+			end
+		end,
+	}
+	return handle
+end
+
+-- The one place that changes phase, wave and endsAt.
+local function enterPhase(round: Round, p: Private, index: number, wave: number, startedAt: number, reason: string): ()
+	local def = p.def.phases[index]
+	p.token += 1
+	local token = p.token
+	p.index = index
+	p.open = true
+	p.failed = false
+	round.phase = def.name
+	round.wave = wave
+	round.endsAt = if def.length ~= nil then startedAt + def.length else nil
+
+	round.PhaseChanged:Fire(def.name, wave, reason)
+	if private[round] ~= p or p.token ~= token then
+		return -- a listener moved the round on
+	end
+	local onEnter = def.onEnter
+	if onEnter then
+		local handle = newHandle(round, p, token, round.trove)
+		spawnProtected(round, def.name, function()
+			if private[round] == p and p.token == token then
+				p.failed = true
+			end
+		end, onEnter :: any, round, handle)
+	end
+end
+
+-- Ends the current phase with `reason` and starts the next one: `index`/`wave`
+-- when given, otherwise the phase's nextPhase (or the next in order, or the end).
+local function advance(round: Round, p: Private, reason: string, index: number?, wave: number?): ()
+	if not p.open then
+		return -- already ending
+	end
+	local def = p.def.phases[p.index]
+	-- A phase that ran out of time hands over at its nominal end, so a chain of
+	-- timed phases does not drift by up to one check each.
+	local startedAt = if reason == "time" and round.endsAt ~= nil then round.endsAt else now()
+	p.open = false
+	p.token += 1
+	local onExit = def.onExit
+	if onExit then
+		spawnProtected(round, def.name, nil, onExit :: any, round, reason)
+	end
+	local old = round.trove
+	round.trove = Trove.new()
+	cleanTrove(round, def.name, old)
+	if private[round] ~= p then
+		return -- onExit (or a cleanup) ended the round
+	end
+
+	local nextIndex = index
+	local nextWave = wave or round.wave
+	if nextIndex == nil then
+		if def.nextPhase ~= nil then
+			nextIndex = p.indexOf[def.nextPhase]
+		elseif p.index < #p.def.phases then
+			nextIndex = p.index + 1
+		end
+		if def.nextWave then
+			nextWave = round.wave + 1
+		end
+	end
+	if nextIndex == nil then
+		round:End(nil)
+		return
+	end
+	enterPhase(round, p, nextIndex, nextWave, startedAt, reason)
+end
+
+-- endWhen runs protected and must not yield: a yield counts as an error.
+local function callEndWhen(round: Round, endWhen: (Round) -> boolean): (boolean, any)
+	local thread = coroutine.create(endWhen)
+	local ok, result = coroutine.resume(thread, round)
+	if coroutine.status(thread) ~= "dead" then
+		task.cancel(thread)
+		return false, "endWhen yielded; it must return at once"
+	end
+	return ok, result
+end
+
+local function checkPhase(round: Round, p: Private): ()
+	local def = p.def.phases[p.index]
+	if p.failed then
+		advance(round, p, "error")
+		return
+	end
+	local endWhen = def.endWhen
+	if endWhen then
+		local token = p.token
+		local ok, result = callEndWhen(round, endWhen)
+		if private[round] ~= p or p.token ~= token then
+			return -- endWhen moved the round on itself
+		end
+		if not ok then
+			report(round, def.name, result)
+			advance(round, p, "error")
+			return
+		end
+		if result then
+			advance(round, p, "done")
+			return
+		end
+	end
+	local endsAt = round.endsAt
+	if endsAt ~= nil and now() >= endsAt then
+		advance(round, p, "time")
+	end
+end
+
+local function runLoop(round: Round, p: Private): ()
+	while private[round] == p do
+		task.wait(Config.Round.CheckInterval)
+		if private[round] == p and p.open then
+			checkPhase(round, p)
+		end
+	end
+end
+
+-- ── Round object ──
+
+local RoundClass = {}
+RoundClass.__index = RoundClass
+
+-- Starts the first phase (wave 1). Does nothing when already started or ended.
+function RoundClass.Start(self: Round): ()
+	local p = private[self]
+	if p == nil or p.running then
+		return
+	end
+	p.running = true
+	task.spawn(runLoop, self, p)
+	enterPhase(self, p, 1, 1, now(), "")
+end
+
+-- Ends the current phase ("skipped") and hands over as if it ended by itself.
+function RoundClass.NextPhase(self: Round): ()
+	local p = private[self]
+	if p == nil or not p.running then
+		return
+	end
+	advance(self, p, "skipped")
+end
+
+-- Ends the current phase ("skipped") and starts `phase`, at `wave` (default: the current wave).
+function RoundClass.GoTo(self: Round, phase: string, wave: number?): ()
+	local p = private[self]
+	if p == nil then
+		return
+	end
+	local index = p.indexOf[phase]
+	if index == nil then
+		error(`[Round] {self.name}: no phase named "{tostring(phase)}"`, 2)
+	end
+	if not p.running then
+		return
+	end
+	advance(self, p, "skipped", index, wave or self.wave)
+end
+
+-- Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves
+-- are cleaned, the name is freed and Ended fires with `result`. Later calls do nothing.
+function RoundClass.End(self: Round, result: any?): ()
+	local p = private[self]
+	if p == nil then
+		return
+	end
+	private[self] = nil
+	if byName[self.name] == self then
+		byName[self.name] = nil
+	end
+	liveCount -= 1
+	p.token += 1
+	if p.open then
+		p.open = false
+		local onExit = p.def.phases[p.index].onExit
+		if onExit then
+			spawnProtected(self, self.phase, nil, onExit :: any, self, "end")
+		end
+	end
+	local onEnd = p.def.onEnd
+	if onEnd then
+		spawnProtected(self, self.phase, nil, onEnd :: any, self, result)
+	end
+	cleanTrove(self, self.phase, self.trove)
+	cleanTrove(self, self.phase, self.roundTrove)
+	self.Ended:Fire(result)
+end
+
+-- Seconds left in the current phase: math.huge when it has no limit, 0 when the round is not running.
+function RoundClass.TimeLeft(self: Round): number
+	local p = private[self]
+	if p == nil or not p.running then
+		return 0
+	end
+	local endsAt = self.endsAt
+	if endsAt == nil then
+		return math.huge
+	end
+	return math.max(0, endsAt - now())
+end
+
+-- True between Start and End.
+function RoundClass.IsRunning(self: Round): boolean
+	local p = private[self]
+	return p ~= nil and p.running
+end
+
+-- Adds a player to the round (once).
+function RoundClass.AddPlayer(self: Round, player: Player): ()
+	local p = private[self]
+	if p ~= nil and table.find(p.players, player) == nil then
+		table.insert(p.players, player)
+	end
+end
+
+-- Removes a player from the round.
+function RoundClass.RemovePlayer(self: Round, player: Player): ()
+	local p = private[self]
+	local at = p and table.find(p.players, player)
+	if p ~= nil and at ~= nil then
+		table.remove(p.players, at)
+	end
+end
+
+-- The round's players (a copy).
+function RoundClass.GetPlayers(self: Round): { Player }
+	local p = private[self]
+	return if p ~= nil then table.clone(p.players) else {}
+end
+
+-- ── Public API ──
+
+-- Creates a round (not started: call round:Start()). Errors when the name is used by a
+-- live round, when Config.Round.MaxRounds rounds are live, or when the phases are wrong.
+function RoundService.new(def: RoundDef): Round
+	assert(type(def) == "table", "[Round] new expects a table")
+	assert(type(def.name) == "string" and def.name ~= "", "[Round] new: name must be a non-empty string")
+	local name = def.name
+	assert(type(def.phases) == "table" and #def.phases > 0, `[Round] {name}: phases must be a non-empty list`)
+	local indexOf: { [string]: number } = {}
+	for i, phase in def.phases do
+		assert(type(phase.name) == "string" and phase.name ~= "", `[Round] {name}: phase {i} needs a name`)
+		assert(indexOf[phase.name] == nil, `[Round] {name}: two phases are named "{phase.name}"`)
+		assert(
+			phase.length == nil or (type(phase.length) == "number" and phase.length >= 0),
+			`[Round] {name}/{phase.name}: length must be nil or a number >= 0`
+		)
+		indexOf[phase.name] = i
+	end
+	for _, phase in def.phases do
+		assert(
+			phase.nextPhase == nil or indexOf[phase.nextPhase] ~= nil,
+			`[Round] {name}/{phase.name}: nextPhase "{tostring(phase.nextPhase)}" is not a phase`
+		)
+	end
+	if byName[name] ~= nil then
+		error(`[Round] a round named "{name}" is still live; End it first or use another name`, 2)
+	end
+	local max = Config.Round.MaxRounds
+	if liveCount >= max then
+		error(`[Round] cannot create "{name}": {max} rounds are live (Config.Round.MaxRounds); End rounds you no longer need`, 2)
+	end
+
+	local round: Round = setmetatable({
+		name = name,
+		phase = "",
+		wave = 1,
+		endsAt = nil,
+		trove = Trove.new(),
+		roundTrove = Trove.new(),
+		PhaseChanged = Signal.new() :: Signal.Signal<string, number, string>,
+		Ended = Signal.new() :: Signal.Signal<any>,
+	}, RoundClass) :: any
+	private[round] = {
+		def = def,
+		indexOf = indexOf,
+		running = false,
+		index = 0,
+		token = 0,
+		open = false,
+		failed = false,
+		players = if def.players then table.clone(def.players) else {},
+	}
+	byName[name] = round
+	liveCount += 1
+	RoundService.Created:Fire(round)
+	return round
+end
+
+-- The live round with this name, or nil.
+function RoundService.Get(name: string): Round?
+	return byName[name]
+end
+
+-- Every live round (created and not ended).
+function RoundService.All(): { Round }
+	local out: { Round } = {}
+	for _, round in byName do
+		out[#out + 1] = round :: any -- (the old type solver sees two different Round types here)
+	end
+	return out
+end
+
+Lifecycle.Define(RoundService, {
+	Name = "Round",
+	Needs = {},
+})
+
+return RoundService

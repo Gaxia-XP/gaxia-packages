@@ -113,6 +113,8 @@ export type GaxiaServerPackage = {
 	Leaderboard: typeof(require(script.Lib.LeaderboardService)),
 	Messages: typeof(require(script.Lib.CrossServerMessaging)),
 
+	Round : typeof(require(script.Lib.RoundService)),
+
 	-- ── AntiCheat orchestrator (the init ModuleScript, not the folder) ──
 	AntiCheat: typeof(require(script.AntiCheat)),
 
@@ -215,6 +217,7 @@ local LIB_KEY_MAP : { [string]: string } = {
 	GuildLock = "GuildLock",
 	InviteQueue = "InviteQueue",
 	Pet = "PetService",
+	Round       = "RoundService",
 }
 
 -- Keys resolved from the package root instead of Lib/.

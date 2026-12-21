@@ -8,6 +8,15 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — Round
+
+- New package `Round` (`GaxiaServer.Round`): `Round.new{ name, phases }` creates a round of ordered phases with
+  a length, an early end (`endWhen`) and loops that count waves (`nextPhase`, `nextWave`). A server runs any
+  number of rounds at once, each on its own clock. `onExit` and `PhaseChanged` say why a phase ended
+  (`"time"`, `"done"`, `"skipped"`, `"error"`, `"end"`); an error in a phase moves the round on. `round.trove`
+  is cleaned when the phase ends, `round.roundTrove` when the round ends, and the `phase` handle `onEnter` gets
+  does nothing once its phase is over, so late callbacks cannot move a later phase on.
+
 ### Fixed — client modules
 
 - The client boot no longer warns `Failed to require 'UI.PetController': thread is not yieldable` and
