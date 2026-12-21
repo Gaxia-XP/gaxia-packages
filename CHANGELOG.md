@@ -8,6 +8,12 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Fixed — `check-architecture` on Windows
+
+- On Windows the checker skipped every Lib/AntiCheat rule (R6, R7, the `--complete` R9 check) and its
+  allow-lists, because it matched `/Lib/` against `\`-separated paths. It now normalizes repo paths to `/`, so a
+  local run gives the same result as CI (a `--complete` run no longer reports ~55 false R9 violations).
+
 ### Changed — Net sends buffers (smaller and faster)
 
 - Net messages travel as buffers (new `Shared/NetCodec`, a Core module) instead of obfuscated tables.
