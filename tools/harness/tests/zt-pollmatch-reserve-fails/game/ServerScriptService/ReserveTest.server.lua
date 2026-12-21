@@ -52,7 +52,7 @@ local function queueAt(mode: string, id: string, placeId: number, order: number)
 		order
 	)
 end
-queueAt("w", "A", 1, 1)
+queueAt("w", "A", 999, 1)
 queueAt("w", "B", 999, 2)
 queueAt("w", "C", 1, 3)
 queueAt("w", "D", 1, 4)

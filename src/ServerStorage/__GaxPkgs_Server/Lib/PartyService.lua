@@ -401,8 +401,8 @@ local function isHeld(entry: any): boolean
 	return (tonumber(entry.retryAfter) or 0) > os.time()
 end
 
--- Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can
--- make it; a party that would overfill it waits. The parties are claimed first, so two
+-- Pick queued parties for one place that fill the match exactly (`neededPlayers`), the oldest
+-- that can make it; a party that would overfill it waits. The parties are claimed first, so two
 -- servers polling at once never share one: when any claim fails, nothing is taken this time.
 -- Then reserve a server (on a live server a failure gives the parties back and returns nil;
 -- in Studio the match forms without an access code), remove the parties and return it.
@@ -415,12 +415,36 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 			table.insert(pool, row)
 		end
 	end
-	local sizes: { number } = {}
+	-- Parties go to the place they queued for: a match is made from one place's parties only.
+	-- Of the places that can fill a match, the one whose match starts with the oldest party wins.
+	local byPlace: { [any]: { number } } = {}
+	local places: { any } = {}
 	for i, row in ipairs(pool) do
-		local size = row.value.size
-		sizes[i] = if typeof(size) == "number" and size >= 1 and size % 1 == 0 then size else math.huge
+		local place = row.value.placeId
+		local key = if place == nil then "none" else place
+		if not byPlace[key] then
+			byPlace[key] = {}
+			table.insert(places, key)
+		end
+		table.insert(byPlace[key], i)
 	end
-	local picked = exactFill(sizes, neededPlayers)
+	local picked: { number }? = nil
+	for _, place in ipairs(places) do
+		local indexes = byPlace[place]
+		local sizes: { number } = {}
+		for j, i in ipairs(indexes) do
+			local size = pool[i].value.size
+			sizes[j] = if typeof(size) == "number" and size >= 1 and size % 1 == 0 then size else math.huge
+		end
+		local fill = exactFill(sizes, neededPlayers)
+		if fill and (picked == nil or indexes[fill[1]] < (picked :: { number })[1]) then
+			local mapped: { number } = {}
+			for _, j in ipairs(fill) do
+				table.insert(mapped, indexes[j])
+			end
+			picked = mapped
+		end
+	end
 	if not picked then
 		return nil
 	end

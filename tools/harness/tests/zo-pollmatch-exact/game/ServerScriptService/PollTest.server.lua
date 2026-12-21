@@ -104,6 +104,34 @@ check(
 )
 check(os.clock() - started < 0.5, "an impossible match size takes too long")
 
+-- Parties queued for different places are never matched together.
+local function queueFor(mode: string, id: string, size: number, placeId: number, order: number)
+	Memory.MapSet(
+		`mm2_{mode}`,
+		`s:{id}`,
+		{ partyId = id, jobId = "s", memberIds = { order }, size = size, placeId = placeId },
+		120,
+		order
+	)
+end
+queueFor("p", "p1", 1, 111, 1)
+queueFor("p", "p2", 1, 222, 2)
+queueFor("p", "p3", 1, 222, 3)
+queueFor("p", "p4", 1, 111, 4)
+local first = Party.PollMatch("p", 2)
+check(
+	picked(first) == "p1,p4" and first.placeId == 111,
+	`mixed places: the first match took {picked(first)}`
+)
+local second = Party.PollMatch("p", 2)
+check(
+	picked(second) == "p2,p3" and second.placeId == 222,
+	`mixed places: the second match took {picked(second)}`
+)
+queueFor("q", "q1", 1, 111, 1)
+queueFor("q", "q2", 1, 222, 2)
+check(Party.PollMatch("q", 2) == nil, "two parties for different places were matched")
+
 print(
 	if #failed == 0 then "[PollMatch] ok" else "[PollMatch] FAIL: " .. table.concat(failed, " | ")
 )

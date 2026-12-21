@@ -1,0 +1,8 @@
+{
+  "description": "(zu) the summary hides only the framework's boot prints: other prints made by Gaxia modules (Gaxia.Logger, debug prints in the framework) are listed",
+  "loud": true,
+  "exit": 0,
+  "errorCount": 0,
+  "summary": ["hello from Gaxia.Logger", "printed by game code"],
+  "summaryNot": ["[Gaxia_ServerBootstrap] complete", "[__GaxPkgs] loaded"]
+}

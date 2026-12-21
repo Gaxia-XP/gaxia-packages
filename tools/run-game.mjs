@@ -530,6 +530,8 @@ export function fileOf(report, loc) {
 // located in one is usually caused by the game code that called it: point at that.
 export const FRAMEWORK = /^(ReplicatedStorage\.__GaxPkgs|ServerStorage\.__GaxPkgs_Server|ServerScriptService\.Gaxia_ServerBootstrap|Players\.[^.]+\.PlayerScripts\.Gaxia_ClientBootstrap)\b/
 function isFramework(loc) { return FRAMEWORK.test(loc) }
+// The lines the framework prints while it boots (hidden from the summary when the game prints).
+const BOOT_PRINT = /^\[(__GaxPkgs|__GaxPkgs_Server|Gaxia_ServerBootstrap|Gaxia_ClientBootstrap|profilestore)\]/
 function gameFrame(trace) {
   for (const line of (trace || '').split('\n')) {
     const loc = traceLoc(line)
@@ -623,8 +625,9 @@ export function summarize(report, { quiet = false } = {}) {
     if (report.notes.length > 30) out.push(`  … ${report.notes.length - 30} more (see --json)`)
   }
   if (!quiet && report.prints.length) {
-    // When the game prints anything, the framework's own boot prints are noise: hide them.
-    const fromGame = report.prints.filter((p) => !isFramework(p.source ?? ''))
+    // When the game prints anything, the framework's own boot lines are noise: hide them. Any
+    // other print made inside the framework (Gaxia.Logger, a debug print) is listed.
+    const fromGame = report.prints.filter((p) => !(isFramework(p.source ?? '') && BOOT_PRINT.test(p.text ?? '')))
     const shown = fromGame.length ? fromGame : report.prints
     const hidden = report.prints.length - shown.length
     out.push('')
@@ -663,7 +666,7 @@ async function selfTest() {
     for (const want of expect.warnings ?? []) if (!has(report.warnings, 'text', want)) problems.push(`no warning containing "${want.contains}"`)
     for (const want of expect.prints ?? []) if (!has(report.prints, 'text', want)) problems.push(`no print containing "${want.contains}"`)
     for (const want of expect.kickMessages ?? []) if (!report.kicks.some((k) => k.message.includes(want))) problems.push(`no kick with message "${want}"`)
-    const text = summarize(report, { quiet: true })
+    const text = summarize(report, { quiet: expect.loud !== true }) // "loud": the summary's PRINTS section too
     for (const want of expect.summary ?? []) if (!text.includes(want)) problems.push(`summary has no "${want}"`)
     for (const bad of expect.summaryNot ?? []) if (text.includes(bad)) problems.push(`summary has "${bad}" (it should not)`)
     for (const bad of expect.notPrints ?? []) if (report.prints.some((x) => String(x.text ?? '').includes(bad))) problems.push(`a print contains "${bad}" (it should not)`)
