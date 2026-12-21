@@ -150,6 +150,15 @@ if pointerModule then
 	check(Camera.GetZoom() == 50, "pointer: StopRig disconnected Zoom")
 end
 
+-- Zoom.Min > Zoom.Max errors before the camera is touched.
+do
+	local typeBefore, fovBefore = cam.CameraType, cam.FieldOfView
+	local ok, err = pcall(Camera.StartRig, { Pitch = 50, Yaw = 0, Zoom = { Min = 140, Max = 40, Start = 90 } })
+	check(not ok and string.find(tostring(err), "Zoom.Min", 1, true) ~= nil, `bad zoom: StartRig gave {ok}, {err}`)
+	check(not Camera.IsRigRunning(), "bad zoom: rig is running")
+	check(cam.CameraType == typeBefore and cam.FieldOfView == fovBefore, "bad zoom: StartRig changed the camera")
+end
+
 if #failures == 0 then
 	print("[Rig] ok")
 else

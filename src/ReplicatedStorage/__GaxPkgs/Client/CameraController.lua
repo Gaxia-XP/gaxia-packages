@@ -285,8 +285,11 @@ end
 -- Starts the fixed-angle camera rig: saves the camera's CameraType and FieldOfView, sets Scriptable
 -- and drives the camera every frame. Zoom is in studs, or factors of the ViewWidth distance when
 -- ViewWidth is set. With the Pointer package (UsePointer, default on) drags with no owner pan and
--- pinch/wheel zooms. A rig already running is stopped first.
+-- pinch/wheel zooms. A rig already running is stopped first. Errors (camera unchanged) when Zoom.Min > Zoom.Max.
 function CameraController.StartRig(config: RigConfig): ()
+	if config.Zoom.Min > config.Zoom.Max then
+		error(`[CameraController] StartRig: Zoom.Min ({config.Zoom.Min}) is more than Zoom.Max ({config.Zoom.Max})`, 2)
+	end
 	if rig ~= nil then
 		CameraController.StopRig()
 	end
@@ -343,13 +346,16 @@ function CameraController.IsRigRunning(): boolean
 end
 
 -- Moves the focus by a screen drag in pixels, along the yawed ground axes, so the ground follows
--- the finger; then clamps it to Bounds. Does nothing while the rig is stopped.
+-- the finger; then clamps it to Bounds. Does nothing while the rig is stopped or the viewport has no height.
 function CameraController.Pan(screenDelta: Vector2): ()
 	local config = rig
 	if config == nil then
 		return
 	end
 	local cam = getCamera()
+	if cam.ViewportSize.Y <= 0 then
+		return
+	end
 	local distance = rigDistance(config, rigZoom)
 	local studs = CameraRigMath.PanStuds(screenDelta, distance, config.Fov or RIG_FOV, cam.ViewportSize.Y, config.Pitch)
 	local yaw = CFrame.Angles(0, math.rad(config.Yaw), 0)
