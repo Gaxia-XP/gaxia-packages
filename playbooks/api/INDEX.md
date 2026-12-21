@@ -391,6 +391,15 @@ Gaxia.PlacementRules.Footprint(def: ObjectDef?, rot: number): (number, number)  
 Gaxia.PlacementRules.Check(state: RulesState, objectId: string, area: string, gx: number, gz: number, rot: number, ignoreId: string?): (boolean, string)   → Placement.md
 Gaxia.PlacementRules.CellToWorld(area: Area, gx: number, gz: number, fw: number, fd: number, rot: number): CFrame   → Placement.md
 Gaxia.PlacementRules.WorldToCell(area: Area, worldPos: Vector3): (number, number)   → Placement.md
+Gaxia.Placement.GetAreas(): { [string]: Area }   → Placement.md
+Gaxia.Placement.GetPlacements(): { Placement }   → Placement.md
+Gaxia.Placement.CanPlace(objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)   → Placement.md
+Ghost.new(opts: GhostOptions): Ghost   → Placement.md
+Ghost:Rotate(): ()   → Placement.md
+Ghost:SetCell(area: string, gx: number, gz: number): ()   → Placement.md
+Ghost:Get(): (string, number, number, number, boolean, string)   → Placement.md
+Ghost:Destroy(): ()   → Placement.md
+Gaxia.Placement.Changed : Signal<()>   → Placement.md
 GaxiaServer.Visit.Start(visitor: Player, hostUserId: number): boolean   → Visit.md
 GaxiaServer.Visit.End(visitor: Player): ()   → Visit.md
 GaxiaServer.Visit.IsVisiting(visitor: Player): boolean   → Visit.md
