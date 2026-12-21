@@ -36,7 +36,7 @@ local Round = GaxiaServer.Round
 - `RoundClass.IsRunning(self: Round): boolean`
   True between Start and End.
 - `RoundClass.AddPlayer(self: Round, player: Player): ()`
-  Adds a player to the round (once).
+  Adds a player to the round (once). A player who already left the server is skipped.
 - `RoundClass.RemovePlayer(self: Round, player: Player): ()`
   Removes a player from the round: onPlayerRemoved(round, player) runs, then the round ends with "empty" when it has no players left (unless endWhenEmpty = false).
 - `RoundClass.GetPlayers(self: Round): { Player }`
@@ -52,7 +52,7 @@ local Round = GaxiaServer.Round
 - `Debug.GoTo(name: string, phase: string, wave: number?): boolean`
   Starts `phase` now, at `wave` (default: the current wave). False for an unknown phase.
 - `Debug.Freeze(name: string, on: boolean): boolean`
-  Freeze stops the phase clock (Frozen = true, EndsAt = 0); unfreeze gives the phase the time it had left.
+  Freeze stops the phase clock (Frozen = true, EndsAt = the seconds left, -1 when the phase has no limit; round.endsAt is nil while frozen); unfreeze gives the phase the time it had left.
 - `Debug.SetLengths(name: string, lengths: { [string]: number }): boolean`
   Changes the length (seconds) of phases that start later in this round; the running phase keeps its time.
 
@@ -74,7 +74,8 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 ```lua
 export type TroveObject = typeof(Trove.new())
 export type PhaseHandle = {
-    -- cleaned when this phase ends (the same Trove as round.trove during the phase)
+    -- cleaned when this phase ends (the same Trove as round.trove during the phase);
+    -- anything added after that is cleaned at once
     trove: TroveObject,
     IsCurrent: (self: PhaseHandle) -> boolean,
     Next: (self: PhaseHandle) -> (),
@@ -92,7 +93,7 @@ export type PhaseDef = {
 export type RoundDef = {
     name: string,
     phases: { PhaseDef },
-    players: { Player }?,
+    players: { Player }?, -- a player who already left the server is skipped
     endWhenEmpty: boolean?,
     onPlayerRemoved: ((Round, Player) -> ())?,
     onEnd: ((Round, any) -> ())?,
@@ -101,9 +102,9 @@ export type Round = {
     name: string,
     phase: string, -- "" until Start
     wave: number,
-    endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
-    trove: TroveObject, -- cleaned when the phase ends
-    roundTrove: TroveObject, -- cleaned when the round ends
+    endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit or frozen
+    trove: TroveObject, -- cleaned when the phase ends; an ended phase's trove cleans late adds at once
+    roundTrove: TroveObject, -- cleaned when the round ends; after that it cleans late adds at once
     -- (phase, wave, reason the previous phase ended; "" for the first phase)
     PhaseChanged: Signal.Signal<string, number, string>,
     -- (result) once, when the round ends
@@ -155,13 +156,15 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 export type RoundState = {
     phase: string,
     wave: number,
-    endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
+    endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit or frozen
     frozen: boolean,
     players: { number }, -- UserIds, in join order
 }
 export type View = {
     name: string,
     Get: (self: View) -> RoundState,
+    -- seconds left in the phase (from EndsAt and the server clock); while frozen, the frozen
+    -- time left (the same as the server's round:TimeLeft()); math.huge when there is no limit
     TimeLeft: (self: View) -> number,
     -- (state) once per boundary: phase, wave, time limit, players or freeze changed
     Changed: Signal.Signal<RoundState>,
