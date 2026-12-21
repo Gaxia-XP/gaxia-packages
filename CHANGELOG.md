@@ -16,6 +16,18 @@ this framework uses a single rolling version until a public release cut.
   (`"time"`, `"done"`, `"skipped"`, `"error"`, `"end"`); an error in a phase moves the round on. `round.trove`
   is cleaned when the phase ends, `round.roundTrove` when the round ends, and the `phase` handle `onEnter` gets
   does nothing once its phase is over, so late callbacks cannot move a later phase on.
+- Rounds have players (`players`, `AddPlayer`, `RemovePlayer`); a player who leaves the server is removed from
+  every round, and a round with no players left ends `"empty"` unless `endWhenEmpty = false`.
+- Clients read rounds with `Gaxia.Round`: `Watch(name)` and `Mine()` return views with `Get()`, `TimeLeft()`,
+  `Changed` and `Ended`. Each round is the state container `Round_<name>`, written only when a phase, wave,
+  player list or freeze changes, never every second.
+- Studio tools: `Round.Debug.Skip`, `GoTo`, `Freeze` and `SetLengths`, and `/round skip|goto|freeze|unfreeze`
+  when `Admin` is installed. They do nothing in a live server.
+- Playbook `game/rounds-and-teams` now runs its loop on the `Round` package: one server-wide round
+  (`Waiting → Intermission → Round → Results`). Players see the same phases, countdown, teams, score and reward;
+  the HUD counts down from `Gaxia.Round.Watch("Match")`, and `RoundInfo` keeps only `Status` (no `Phase` or
+  `TimeLeft` keys any more). New playbook `game/waves-per-plot`: one round per player's plot,
+  `Build → Wave → Rest`, a HUD from `Gaxia.Round.Mine()`. MANUAL §8.54.
 
 ### Fixed — client modules
 

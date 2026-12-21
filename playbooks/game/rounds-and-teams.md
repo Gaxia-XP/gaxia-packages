@@ -3,13 +3,14 @@
 > Players wait in the lobby, a countdown shows on every screen, then a random map loads. Players are split into Red and Blue, sent to the map, and the round runs on a timer. The team with the most players still alive wins Coins. Everyone goes back to the lobby, and it starts again.
 
 **Use this when** the user asks for: "rounds", "round system", "game loop", "intermission", "countdown before the match", "teams", "split players into teams", "red vs blue", "random map", "round timer", "winner gets coins", "minimum players to start" (ไทย: "ระบบรอบ", "พักก่อนเริ่มรอบ", "นับถอยหลัง", "แบ่งทีม", "ทีมแดงทีมน้ำเงิน", "สุ่มแมพ", "เวลารอบ", "ทีมที่ชนะได้เหรียญ", "ต้องมีผู้เล่นครบก่อนเริ่ม").
-**Packages:** `Player` and `Economy` (it also installs `Data`). `State` and `Trove` are Core: always installed. The Script stops with a clear message if one is missing.
+**Packages:** `Round`, `Player` and `Economy` (it also installs `Data`). `State` and `Trove` are Core: always installed. The Script stops with a clear message if one is missing.
 **You will create:** a ModuleScript `ServerStorage/GameModules/RoundMaps`, a Script `ServerScriptService/RoundManager` and a LocalScript `StarterPlayer/StarterPlayerScripts/RoundHud`.
 
 How it works (it runs in an empty Baseplate: the module builds two maps by itself):
 
-- **RoundManager** (server) runs one loop: wait for players → intermission countdown → pick a map → make teams → teleport → round timer → winner and reward → back to the lobby.
-- It writes `Phase`, `TimeLeft` and `Status` into a state container named `RoundInfo` (`Gaxia.State`). The container copies itself to **every** client. **RoundHud** only reads it.
+- **RoundManager** (server) makes one server-wide round named `Match` with `GaxiaServer.Round`. Its phases run in a loop: `Waiting` (minimum players) → `Intermission` (countdown) → `Round` (map, teams, timer) → `Results` (winner) → `Waiting` again.
+- The round sends its phase and time limit to every client by itself. **RoundHud** reads them with `Gaxia.Round.Watch("Match")` and counts down on its own timer.
+- The status line (the live score, the winner) is game data: RoundManager writes it into its own state container `RoundInfo` (`Gaxia.State`).
 - Players are moved with `GaxiaServer.Player.Teleport`, so the anti-cheat does not flag the jump to the map.
 - A player who dies or leaves is "out". A player who joins during a round waits in the lobby for the next one.
 
@@ -83,22 +84,23 @@ local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local RoundMaps = require(ServerStorage.GameModules.RoundMaps)
 
-for _, package in { "Player", "Economy" } do
+for _, package in { "Round", "Player", "Economy" } do
 	assert(GaxiaServer.IsInstalled(package), `RoundManager needs the {package} package: install it (playbooks/start/01-install-packages.md)`)
 end
+local Round = GaxiaServer.Round
 local PlayerService = GaxiaServer.Player
 local Data = GaxiaServer.Data
 local Economy = GaxiaServer.Economy
 
 local INTERMISSION_SECONDS = 15
 local ROUND_SECONDS = 60
-local END_SECONDS = 5 -- how long the winner message shows
+local RESULTS_SECONDS = 5 -- how long the winner message shows
 local MIN_PLAYERS = 2
 local STUDIO_MIN_PLAYERS = 1 -- Studio Play has 1 player, so 1 is enough there. No effect in a live game.
 local WIN_COINS = 25
 
--- Every client sees these three values (RoundHud shows them).
-local roundState = Gaxia.State.Create("RoundInfo", { Phase = "Waiting", TimeLeft = 0, Status = "Waiting for players" })
+-- The status line every client shows: the live score and the winner (RoundHud shows it).
+local roundInfo = Gaxia.State.Create("RoundInfo", { Status = "Waiting for players" })
 
 local function makeTeam(name: string, color: BrickColor): Team
 	local existing = Teams:FindFirstChild(name)
@@ -115,16 +117,10 @@ end
 local TEAMS = { makeTeam("Red", BrickColor.new("Bright red")), makeTeam("Blue", BrickColor.new("Bright blue")) }
 
 local alive: { [Player]: Team } = {} -- players in the round who are still alive
-local roundTrove = Gaxia.Trove.new() -- the round's connections, cleaned when the round ends
+local startTeams = 0 -- teams with players when the round started
 
 local function minPlayers(): number
 	return if RunService:IsStudio() then STUDIO_MIN_PLAYERS else MIN_PLAYERS
-end
-
-local function setState(phase: string, timeLeft: number, status: string)
-	roundState:Set("Phase", phase)
-	roundState:Set("TimeLeft", timeLeft)
-	roundState:Set("Status", status)
 end
 
 local function countAlive(team: Team): number
@@ -143,11 +139,20 @@ local function teamsWithPlayers(): number
 	return count
 end
 
--- Takes a player out of the round. The round loop checks the counts every second.
+local function showScore()
+	local parts = {}
+	for _, team in TEAMS do
+		table.insert(parts, `{team.Name} {countAlive(team)}`)
+	end
+	roundInfo:Set("Status", table.concat(parts, " vs "))
+end
+
+-- Takes a player out of the round. The round checks the counts every 0.25 s (endWhen below).
 local function knockOut(player: Player, why: string)
 	if alive[player] then
 		alive[player] = nil
 		print(`[RoundManager] {player.Name} is out ({why})`)
+		showScore()
 	end
 end
 
@@ -176,7 +181,9 @@ local function spawnCFrame(map: Model, team: Team, index: number): CFrame
 	return map:GetPivot() + Vector3.new(0, 6, 0)
 end
 
-local function startRound(map: Model)
+-- Puts every player who has a character on a team and on the map.
+-- `trove` is the phase's trove: the Died connections end with the phase.
+local function startRound(map: Model, trove: typeof(Gaxia.Trove.new()))
 	local players = Players:GetPlayers()
 	for i = #players, 2, -1 do -- shuffle, so the teams are different every round
 		local j = math.random(1, i)
@@ -190,7 +197,7 @@ local function startRound(map: Model)
 			player.Neutral = false
 			player.Team = team
 			alive[player] = team
-			roundTrove:Connect(humanoid.Died, function()
+			trove:Connect(humanoid.Died, function()
 				knockOut(player, "died")
 			end)
 			local target = spawnCFrame(map, team, index)
@@ -208,22 +215,10 @@ local function startRound(map: Model)
 	end
 end
 
--- Runs the round timer. Returns the winning team, or nil for a draw.
-local function runRound(): Team?
-	local startTeams = teamsWithPlayers()
-	for timeLeft = ROUND_SECONDS, 1, -1 do
-		local parts = {}
-		for _, team in TEAMS do
-			table.insert(parts, `{team.Name} {countAlive(team)}`)
-		end
-		setState("Round", timeLeft, table.concat(parts, " vs "))
-		if next(alive) == nil then
-			return nil -- everyone is out
-		end
-		if startTeams >= 2 and teamsWithPlayers() == 1 then
-			break -- only one team is left: it wins now
-		end
-		task.wait(1)
+-- The team with the most players alive, or nil for a draw.
+local function pickWinner(): Team?
+	if startTeams < math.min(2, minPlayers()) then
+		return nil -- only one team had players (someone had no character): no free win
 	end
 	local best: Team? = nil
 	local bestCount, tie = 0, false
@@ -238,10 +233,10 @@ local function runRound(): Team?
 	return if tie then nil else best
 end
 
-local function endRound(map: Model, winner: Team?)
-	roundTrove:Clean() -- disconnects the Died connections
-	local message = if winner then `{winner.Name} team wins!` else "Draw! Nobody wins"
-	setState("Ended", END_SECONDS, message)
+-- Rewards the winners and sends everyone back to the lobby.
+local function finishRound()
+	local winner = pickWinner()
+	roundInfo:Set("Status", if winner then `{winner.Name} team wins!` else "Draw! Nobody wins")
 	if winner then
 		print(`[RoundManager] winner: {winner.Name}`)
 		for _, player in winner:GetPlayers() do
@@ -259,15 +254,76 @@ local function endRound(map: Model, winner: Team?)
 		player.Neutral = true -- no team: Roblox also clears player.Team
 	end
 	table.clear(alive)
-	map:Destroy()
-	for timeLeft = END_SECONDS, 1, -1 do -- the winner message counts down
-		setState("Ended", timeLeft, message)
-		task.wait(1)
-	end
 end
 
+local match = Round.new({
+	name = "Match",
+	endWhenEmpty = false, -- a server-wide round keeps running when nobody is on the server
+	phases = {
+		{
+			name = "Waiting",
+			endWhen = function()
+				return #Players:GetPlayers() >= minPlayers()
+			end,
+			onEnter = function(_round, phase)
+				while phase:IsCurrent() do -- stops by itself when the phase ends
+					roundInfo:Set("Status", `Waiting for players ({#Players:GetPlayers()}/{minPlayers()})`)
+					task.wait(1)
+				end
+			end,
+		},
+		{
+			name = "Intermission",
+			length = INTERMISSION_SECONDS,
+			onEnter = function()
+				roundInfo:Set("Status", "Intermission")
+			end,
+			endWhen = function()
+				return #Players:GetPlayers() < minPlayers() -- someone left during the countdown
+			end,
+			onExit = function(round, reason)
+				if reason == "done" then
+					round:GoTo("Waiting") -- not enough players: wait again instead of starting
+				end
+			end,
+		},
+		{
+			name = "Round",
+			length = ROUND_SECONDS,
+			onEnter = function(_round, phase)
+				local map = pickMap()
+				if map == nil then
+					startTeams = 0
+					phase:Next() -- no map: a draw, then the loop tries again
+					return
+				end
+				phase.trove:Add(map) -- the map is destroyed when the phase ends
+				print("[RoundManager] round started")
+				startRound(map, phase.trove)
+				startTeams = teamsWithPlayers()
+				showScore()
+				if startTeams < math.min(2, minPlayers()) then
+					print("[RoundManager] not enough players on teams")
+					phase:Next()
+				end
+			end,
+			endWhen = function()
+				-- everyone is out, or only one team is left
+				return next(alive) == nil or (startTeams >= 2 and teamsWithPlayers() == 1)
+			end,
+			onExit = function()
+				finishRound()
+			end,
+		},
+		{ name = "Results", length = RESULTS_SECONDS, nextPhase = "Waiting" },
+	},
+})
+
+match.PhaseChanged:Connect(function(phase: string)
+	print(`[RoundManager] phase: {phase}`)
+end)
 Players.PlayerAdded:Connect(function(player: Player)
-	if roundState:Get("Phase") == "Round" then
+	if match.phase == "Round" then
 		print(`[RoundManager] {player.Name} joined during a round: waits in the lobby`)
 	end
 end)
@@ -275,41 +331,11 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	knockOut(player, "left")
 end)
 
+match:Start()
 print("[RoundManager] ready")
-while true do
-	local playerCount = #Players:GetPlayers()
-	if playerCount < minPlayers() then
-		setState("Waiting", 0, `Waiting for players ({playerCount}/{minPlayers()})`)
-		task.wait(1)
-		continue
-	end
-	local enough = true
-	for timeLeft = INTERMISSION_SECONDS, 1, -1 do
-		if #Players:GetPlayers() < minPlayers() then
-			enough = false -- someone left during the countdown
-			break
-		end
-		setState("Intermission", timeLeft, "Intermission")
-		task.wait(1)
-	end
-	local map = if enough then pickMap() else nil
-	if map then
-		print("[RoundManager] round started")
-		startRound(map)
-		if teamsWithPlayers() < math.min(2, minPlayers()) then
-			-- Only one team has players (someone had no character): no free win.
-			print("[RoundManager] not enough players on teams")
-			endRound(map, nil)
-		else
-			endRound(map, runRound())
-		end
-	elseif enough then
-		task.wait(5) -- no map: try again in 5 seconds
-	end
-end
 ```
 
-What it does: the `while true do` loop at the end is the whole game. `alive` holds who is still in the round. `Humanoid.Died` and leaving the game both call `knockOut`.
+What it does: the `phases` list is the whole game. The round ends each phase on time or when its `endWhen` returns true, then starts the next one. `Results` names `nextPhase = "Waiting"`, so it loops forever. `alive` holds who is still in the round.
 
 ## Step 3 — Show the countdown on every screen
 
@@ -338,60 +364,76 @@ label.TextScaled = true
 label.Text = "..."
 label.Parent = screenGui
 
--- State.Get waits for the server to create the container, then returns it (or nil).
-local roundState = Gaxia.State.Get("RoundInfo")
-assert(roundState, "RoundHud: state 'RoundInfo' not found. Is the Script ServerScriptService/RoundManager running?")
+-- State.Get and Round.Watch wait for the server to create them, then return them (or nil).
+local roundInfo = Gaxia.State.Get("RoundInfo")
+assert(roundInfo, "RoundHud: state 'RoundInfo' not found. Is the Script ServerScriptService/RoundManager running?")
+local match = Gaxia.Round.Watch("Match")
+assert(match, "RoundHud: round 'Match' not found. Is the Script ServerScriptService/RoundManager running?")
 
 local function refresh()
-	local status = tostring(roundState:Get("Status") or "...")
-	local timeLeft = tonumber(roundState:Get("TimeLeft")) or 0
-	label.Text = if timeLeft > 0 then `{status} - {timeLeft} s` else status
+	local status = tostring(roundInfo:Get("Status") or "...")
+	local timeLeft = match:TimeLeft() -- math.huge when the phase has no time limit
+	label.Text = if timeLeft > 0 and timeLeft < math.huge then `{status} - {math.ceil(timeLeft)} s` else status
 end
-roundState:OnChanged("Status", refresh)
-roundState:OnChanged("TimeLeft", refresh)
-roundState:OnChanged("Phase", function(phase: any)
-	print(`[RoundHud] phase: {tostring(phase)}`)
+
+local lastPhase = match:Get().phase
+print(`[RoundHud] phase: {lastPhase}`) -- the phase right now
+match.Changed:Connect(function(state)
+	if state.phase ~= lastPhase then -- Changed also fires for other changes (players, freeze)
+		lastPhase = state.phase
+		print(`[RoundHud] phase: {state.phase}`)
+	end
 end)
-print(`[RoundHud] phase: {tostring(roundState:Get("Phase"))}`) -- the phase right now
-refresh()
+roundInfo:OnChanged("Status", refresh)
 print("[RoundHud] ready")
+
+while true do -- the server sends only when the phase ends; the client counts down itself
+	refresh()
+	task.wait(0.2)
+end
 ```
 
-What it does: the label changes every time the server sets `Status` or `TimeLeft`. No loop is needed on the client.
+What it does: the round sends the phase and the time it ends once per phase. `match:TimeLeft()` turns that into seconds on the client, so the server sends nothing every second.
 
 ## Check that it works
 
 1. Press **Play** in Studio. Output shows `[RoundManager] ready` and `[RoundHud] ready`, and no red errors.
-2. The top label shows `Intermission - 15 s` (or a smaller number), counting down. Output shows `[RoundHud] phase: Intermission` (or `Waiting` first, then `Intermission`).
-3. After 15 seconds Output shows `[RoundManager] map: Grassland` (or `Desert`), `[RoundManager] round started` and `[RoundManager] <YourName> is on team Red` (or Blue). You stand on a floating island. Your name in the player list is in the team color.
-4. The label shows `Red 1 vs Blue 0 - 60 s`, counting down. When it ends, Output shows `[RoundManager] winner: Red` and `[RoundManager] <YourName> got 25 Coins`. The label shows `Red team wins! - 5 s`, counting down to 1. You are back above the Baseplate.
-5. Walk off the island during a round. Output shows `[RoundManager] <YourName> is out (died)`, then `[RoundManager] draw` (nobody is left). If `AntiCheat` is installed, a yellow `[AntiCheat] observe mode ... Combat` warning may also show: that death did not go through `RegisterDamage` ([anticheat-and-bans](anticheat-and-bans.md)).
-6. Two players: in the **Test** tab, set **Clients and Servers** to 2 players and click **Start**. When the round starts, Output shows one player on team Red and one on team Blue.
-7. Minimum players (optional): Studio needs only `STUDIO_MIN_PLAYERS` (1) players, so first set `STUDIO_MIN_PLAYERS = 2` in RoundManager. Start 2 players again. Close one player window during the countdown: the label shows `Waiting for players (1/2)`. Set `STUDIO_MIN_PLAYERS` back to `1` when you are done.
+2. The top label shows `Intermission - 15 s` (or a smaller number), counting down. Output shows `[RoundManager] phase: Intermission` and `[RoundHud] phase: Intermission` (or `Waiting` first, then `Intermission`).
+3. After 15 seconds Output shows `[RoundManager] phase: Round`, `[RoundManager] map: Grassland` (or `Desert`), `[RoundManager] round started` and `[RoundManager] <YourName> is on team Red` (or Blue). You stand on a floating island. Your name in the player list is in the team color.
+4. The label shows `Red 1 vs Blue 0 - 60 s`, counting down. When it ends, Output shows `[RoundManager] winner: Red`, `[RoundManager] <YourName> got 25 Coins` and `[RoundManager] phase: Results`. The label shows `Red team wins! - 5 s`, counting down to 1. You are back above the Baseplate and the island is gone.
+5. After the 5 seconds Output shows `[RoundManager] phase: Waiting`, then `[RoundManager] phase: Intermission`: the loop starts again.
+6. Walk off the island during a round. Output shows `[RoundManager] <YourName> is out (died)`, then `[RoundManager] draw` (nobody is left) and `[RoundManager] phase: Results`. If `AntiCheat` is installed, a yellow `[AntiCheat] observe mode ... Combat` warning may also show: that death did not go through `RegisterDamage` ([anticheat-and-bans](anticheat-and-bans.md)).
+7. Two players: in the **Test** tab, set **Clients and Servers** to 2 players and click **Start**. When the round starts, Output shows one player on team Red and one on team Blue.
+8. Minimum players (optional): Studio needs only `STUDIO_MIN_PLAYERS` (1) players, so first set `STUDIO_MIN_PLAYERS = 2` in RoundManager. Start 2 players again. Close one player window during the countdown: Output shows `[RoundManager] phase: Waiting` and the label shows `Waiting for players (1/2)`. Set `STUDIO_MIN_PLAYERS` back to `1` when you are done.
 
 ## Common mistakes
 
 | Wrong | Right | Why |
 |---|---|---|
 | `character.HumanoidRootPart.CFrame = spawn.CFrame` | `PlayerService.Teleport(player, cframe)` | A big jump without it is a `Teleport` cheat flag. Teleport tells AntiCheat it is allowed. |
-| The countdown in a LocalScript with its own `task.wait` loop | The server sets `TimeLeft` in `RoundInfo`; the client only shows it | Each client would count on its own and drift. Players who join late would see a different number. |
-| `roundState:Set(...)` in RoundHud | Only RoundManager sets the state | A client `Set` changes only that client's copy. The server never sees it. |
-| `humanoid.Died:Connect(...)` every round, never disconnected | `roundTrove:Connect(humanoid.Died, ...)` and `roundTrove:Clean()` at the end | Old connections pile up. A death in a later round runs old code. |
+| The server writes the seconds left into a state every second | The client calls `match:TimeLeft()` on its own timer | The round already sends when the phase ends. A write every second costs network for nothing. |
+| A countdown in RoundHud with its own `task.wait(1)` and a number it lowers | `match:TimeLeft()` | Each client would count on its own and drift. Players who join late would see a different number. |
+| `roundInfo:Set(...)` in RoundHud | Only RoundManager sets the state | A client `Set` changes only that client's copy. The server never sees it. |
+| `humanoid.Died:Connect(...)` every round, never disconnected | `trove:Connect(humanoid.Died, ...)` with the phase's trove | Old connections pile up. A death in a later round runs old code. The phase's trove is cleaned when the phase ends. |
+| `while true do` in the `Waiting` phase's `onEnter` | `while phase:IsCurrent() do` | The loop would keep writing "Waiting for players" during the next phases. |
+| `Round.new` with no `endWhenEmpty = false` | `endWhenEmpty = false` | A round ends by itself when its last player is removed. This round has no players in its list and must run forever. |
 | `MIN_PLAYERS = 1` for the live game | `MIN_PLAYERS = 2`, `STUDIO_MIN_PLAYERS = 1` | One player alone always wins. Studio Play only lifts the limit while you test. |
 | `State.Create("Round", ...)` | `State.Create("RoundInfo", ...)` | [show-values-on-screen](show-values-on-screen.md) already uses `Round` with other keys. Two scripts in one container overwrite each other. |
 | `PlayerService.Teleport(...)` right after the map is cloned, with no `RequestStreamAroundAsync` | `pcall(function() player:RequestStreamAroundAsync(target.Position) end)` first, then Teleport | With `Workspace.StreamingEnabled` on (new places have it on), the far map may not be loaded on the client yet. The player falls through it, dies and is out. |
-| A round that starts with players on one team only | `teamsWithPlayers() < math.min(2, minPlayers())` → end as a draw with no Coins | The lone team would win `WIN_COINS` for free. An alt account that resets at the right moment could farm Coins. |
+| A round that starts with players on one team only | `pickWinner` returns nil when `startTeams < math.min(2, minPlayers())` | The lone team would win `WIN_COINS` for free. An alt account that resets at the right moment could farm Coins. |
 | Map parts with `Anchored = false` | Anchor every map part | Unanchored floors fall into the void before players arrive. |
 
 ## Change it
 
 - Use your own maps: in **ServerStorage**, make a **Folder** named **Maps**. Put one **Model** per map in it. Each Model needs a part named `RedSpawn` and a part named `BlueSpawn`. Place them far from the lobby. RoundMaps then builds nothing.
-- Times and reward: change `INTERMISSION_SECONDS`, `ROUND_SECONDS`, `MIN_PLAYERS` and `WIN_COINS` at the top of RoundManager.
+- Times and reward: change `INTERMISSION_SECONDS`, `ROUND_SECONDS`, `RESULTS_SECONDS`, `MIN_PLAYERS` and `WIN_COINS` at the top of RoundManager.
 - A third team: add `makeTeam("Green", BrickColor.new("Bright green"))` to `TEAMS`, and a part named `GreenSpawn` to every map.
 - Your lobby somewhere else: change `RoundMaps.LOBBY_CFRAME` to a point above your lobby floor.
+- Skip a phase while you test in Studio: with the `Admin` package installed, type `/round skip Match` in chat ([admin-and-chat-commands](admin-and-chat-commands.md)).
+- One round per player or per plot, with waves: [waves-per-plot](waves-per-plot.md).
 - Coins on the leaderboard and in a label: [currency-and-leaderstats](currency-and-leaderstats.md), [show-values-on-screen](show-values-on-screen.md). A message when a team wins: send it with `Gaxia.Net.FireAllClients` and show a toast ([ui](ui.md)).
 
 ## See also
 
-- [API: Player](../api/Player.md) · [API: State](../api/Core.ReplicatedState.md) · [API: Trove](../api/Core.Trove.md) · [API: Economy](../api/Economy.md)
-- [Show values on screen](show-values-on-screen.md) · [Zones and interactions](zones-and-interactions.md) · [Signals, cleanup and timing](signals-cleanup-and-timing.md) · [Troubleshooting](../troubleshooting.md)
+- [API: Round](../api/Round.md) · [API: Player](../api/Player.md) · [API: State](../api/Core.ReplicatedState.md) · [API: Trove](../api/Core.Trove.md) · [API: Economy](../api/Economy.md)
+- [Waves on each player's plot](waves-per-plot.md) · [Show values on screen](show-values-on-screen.md) · [Zones and interactions](zones-and-interactions.md) · [Signals, cleanup and timing](signals-cleanup-and-timing.md) · [Troubleshooting](../troubleshooting.md)

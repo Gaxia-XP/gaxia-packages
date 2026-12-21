@@ -13,11 +13,12 @@
 5. [Shared Modules](#5-shared-modules)
 6. [Util Modules](#6-util-modules)
 7. [Client UI](#7-client-ui)
-8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.53 จัดกลุ่ม:
+8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.54 จัดกลุ่ม:
    - **Core (8.1–8.15):** DataManager · PlayerService · ItemService · EconomyService · ToolService · ZoneService · ChatCommandSystem · AdminCommands · QuestSystem · AchievementSystem · LevelSystem · DataMigration · LeaderboardService · CrossServerMessaging · WebhookService
    - **Moderation (8.16–8.21):** Ban · Analytics · Journal · AntiCheatAdmin · Protection · Lifecycle
    - **Economy (8.22–8.28):** Vault · Shop · Monetization · Trade · Inventory · Loot · ItemDef
    - **Live-ops (8.29–8.35):** Idle · DailyReward · Mail · Raid · Party · Event · Visit
+   - **Rounds (8.54):** Round
    - **Social (8.50–8.52):** Friend · Guild · Party invites (extension of 8.33)
    - **Engines (8.36–8.42):** Codex · Refine · Placement · Teleport · Cooldown · Interaction · Settings
    - **Utility + Juice (8.43–8.49):** Memory · AI · VFX · SFX · Anim · Motion3D · Ragdoll
@@ -2908,6 +2909,85 @@ Pet.OnPetRemoved:Connect(function(p, petId, uid) end)
 - uid ยาวเกิน 64 ตัวอักษรถูก reject ก่อน lookup (กัน attacker payload)
 - `EggCost` / slots floor ที่ 1 (cost 0 จะทำให้ไข่ซื้อไม่ได้แบบเงียบ — ดูเหมือน "เงินไม่พอ")
 - ฟักพัง (Loot ว่าง / bad drop) → refund Coins, warn ดังถ้า refund เองก็พัง (เงินไม่หายเงียบ)
+
+---
+
+### 8.54 Round — รอบ/เวฟ: phase ตามลำดับ + เวลา, หลายรอบต่อ server, sync ไป client
+
+**Config** (`Config.Round` — server-private):
+```lua
+Round = {
+    CheckInterval = 0.25, -- วินาที: ตรวจ endWhen + เวลาหมดของ phase บ่อยแค่ไหน
+    MaxRounds     = 64,   -- จำนวนรอบที่ live พร้อมกันได้ (กันเกมสร้างรอบใน loop); เกินแล้ว new error
+}
+```
+
+```lua
+local Round = GaxiaServer.Round
+
+-- สร้างรอบ (ยังไม่เริ่ม) — name ห้ามซ้ำกับรอบที่ live อยู่; เป็นชื่อ state "Round_<name>" ด้วย
+local round = Round.new({
+    name = "Plot_3",
+    players = { player },          -- ว่างได้ แล้วค่อย :AddPlayer
+    endWhenEmpty = true,           -- (default) ผู้เล่นคนสุดท้ายออก → End("empty")
+    phases = {
+        { name = "Build", length = 20 },
+        { name = "Wave",  length = 90,
+            onEnter = function(r, phase)            -- thread ของตัวเอง yield ได้
+                phase.trove:Add(spawnEnemy())       -- ล้างเองตอน phase จบ
+            end,
+            endWhen = function(r) return enemiesLeft() == 0 end, -- ห้าม yield
+            onExit = function(r, reason)            -- "time" | "done" | "skipped" | "error" | "end"
+                if reason == "time" then r:End("lost") end
+            end },
+        { name = "Rest", length = 10, nextPhase = "Wave", nextWave = true }, -- วนกลับ, wave + 1
+    },
+    onPlayerRemoved = function(r, player) end,
+    onEnd = function(r, result) end,
+})
+round:Start()
+
+round:NextPhase()                  -- จบ phase ปัจจุบัน ("skipped") แล้วไปต่อ
+round:GoTo("Wave", 3)              -- ข้ามไป phase ที่ชื่อนี้ (wave ไม่ใส่ = wave เดิม)
+round:End("won")                   -- onExit("end") → onEnd(result) → ล้าง trove ทั้งสอง
+round:AddPlayer(p); round:RemovePlayer(p); round:GetPlayers()
+round.phase, round.wave, round.endsAt, round:TimeLeft(), round:IsRunning()
+round.trove                        -- ล้างตอน phase จบ · round.roundTrove ล้างตอนรอบจบ
+
+round.PhaseChanged:Connect(function(phase, wave, reason) end) -- reason = เหตุที่ phase ก่อนหน้าจบ
+round.Ended:Connect(function(result) end)
+Round.Created:Connect(function(round) end)
+Round.Get("Plot_3"); Round.All()
+
+-- Studio เท่านั้น (live server ไม่ทำอะไร, คืน false) — หรือ /round skip|goto|freeze|unfreeze <name> ถ้ามี Admin
+Round.Debug.Skip("Plot_3")
+Round.Debug.GoTo("Plot_3", "Wave", 5)
+Round.Debug.Freeze("Plot_3", true)            -- หยุดนาฬิกา; unfreeze ได้เวลาที่เหลือคืน
+Round.Debug.SetLengths("Plot_3", { Wave = 5 }) -- มีผลกับ phase ที่เริ่มทีหลัง
+```
+
+**Client** (`Gaxia.Round` — อ่านอย่างเดียว):
+```lua
+local view = Gaxia.Round.Watch("Plot_3")      -- รอได้ถึง 10 วินาที; nil ถ้าไม่มี
+view:Get()                                     -- { phase, wave, endsAt, frozen, players }
+view:TimeLeft()                                -- คิดจาก EndsAt + นาฬิกา server; math.huge = ไม่จำกัดเวลา
+view.Changed:Connect(function(state) end)      -- phase / wave / เวลา / ผู้เล่น / freeze เปลี่ยน
+view.Ended:Connect(function(result) end)       -- "won" / "lost" / "empty" / "ended" แล้ว view ตาย
+Gaxia.Round.Mine()                             -- view ของรอบที่มีผู้เล่นคนนี้
+Gaxia.Round.Added:Connect(function(name) end)  -- รวมตอนชื่อเดิมเริ่มรอบใหม่
+```
+
+**กลไก:**
+- แต่ละรอบเดินด้วยนาฬิกาของตัวเอง — server เดียวรันกี่รอบก็ได้ (เช่น 6 พล็อต = 6 รอบ)
+- **Replication:** state container `Round_<name>` (`Gaxia.State`) มี `Phase`, `Wave`, `EndsAt` (server time, 0 = ไม่จำกัด), `Frozen`, `Players` (UserId คั่นด้วย comma), `Result` — เขียนเฉพาะตอน phase เปลี่ยน / wave / ผู้เล่น / freeze / จบ ไม่เขียนทุกวินาที; client นับถอยหลังเองจาก `EndsAt`
+- `End` เขียน `Result` ทันที ("ended" ถ้าไม่ส่ง result) แล้วลบ container ราว 2 วินาทีให้หลัง — ชื่อว่างอีกครั้งตอนนั้น (`new` ชื่อเดิมก่อนครบ 2 วินาที error); ช่อง `MaxRounds` ว่างทันที
+- `onEnter` / `onExit` รันใน thread ของตัวเองแบบ protected — yield ได้, รอบไม่รอ; นาฬิกาของ phase เริ่มตอน phase เริ่ม; `endWhen` ห้าม yield (yield หรือ error = phase จบด้วย `"error"`)
+- error ใน phase พิมพ์แดงพร้อมชื่อรอบ/phase แล้วรอบเดินต่อเหมือน phase นั้นจบ — รอบไม่ค้าง; error ใน `onEnd` พิมพ์อย่างเดียว
+- **Late callbacks:** handle `phase` ที่ `onEnter` ได้รับ (`IsCurrent`, `Next`, `End`, `trove`) ตายเมื่อ phase จบ — เรียกแล้วไม่ทำอะไร (warn ครั้งเดียวใน Studio); ของค้างจาก wave 3 จึงจบ wave 4 ไม่ได้. เรียกบน `round` เองทำงานเสมอ
+- ผู้เล่นออกจาก server → ถูกเอาออกจากทุกรอบอัตโนมัติ; รอบ server-wide ตั้ง `endWhenEmpty = false`
+- ไม่มีกติกาชนะ/เวฟสุดท้ายในตัว — เกมเรียก `End` เอง (เช่นหลังเคลียร์ wave 10)
+
+**Playbooks:** [rounds-and-teams](playbooks/game/rounds-and-teams.md) (รอบเดียวทั้ง server + ทีม) · [waves-per-plot](playbooks/game/waves-per-plot.md) (หนึ่งรอบต่อพล็อต, Build → Wave → Rest)
 
 ---
 
