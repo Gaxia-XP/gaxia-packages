@@ -61,7 +61,7 @@ assert(GaxiaServer.IsInstalled("Player"), "TopDownBuilding needs the Player pack
 
 local BuildCatalog = require(ReplicatedStorage:WaitForChild("GameShared"):WaitForChild("BuildCatalog"))
 local Net = Gaxia.Net
-local PlacementRules = Gaxia.PlacementRules
+local PlacementRules = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.PlacementRules) -- the same module as Gaxia.PlacementRules, with its types
 local Data = GaxiaServer.Data
 local Economy = GaxiaServer.Economy
 local Placement = GaxiaServer.Placement
@@ -74,7 +74,7 @@ local STARTER_COINS = 50
 local CELL_SIZE = 4
 local CELLS = Vector2.new(16, 12)
 local BEACH_ROWS = 3
-local ZONES: { [string]: { { X: number, Z: number, W: number, D: number } } } = {
+local ZONES: { [string]: { PlacementRules.Rect } } = {
 	Beach = { { X = 0, Z = 0, W = CELLS.X, D = BEACH_ROWS } },
 	Land = { { X = 0, Z = BEACH_ROWS, W = CELLS.X, D = CELLS.Y - BEACH_ROWS } },
 }
@@ -91,7 +91,7 @@ for _, item in BuildCatalog.LIST do
 end
 
 -- Plot `index` as a Placement area: its corner cell (0,0), size and zones.
-local function plotArea(index: number)
+local function plotArea(index: number): PlacementRules.Area
 	local corner = Vector3.new(-170 + (index - 1) * 90, 0.5, 40)
 	return { CFrame = CFrame.new(corner), Cells = CELLS, CellSize = CELL_SIZE, Zones = ZONES }
 end
@@ -142,7 +142,7 @@ Placement.OnPlace:Connect(function(player: Player, placement: PlacementRecord)
 	local folder = folders[player]
 	local item = BuildCatalog.BY_ID[placement.objectId]
 	local cf = buildingCFrame(player, placement)
-	if folder == nil or item == nil or cf == nil then
+	if not folder or item == nil or cf == nil then
 		return
 	end
 	local part = Instance.new("Part")
@@ -229,7 +229,7 @@ local function onPlayerAdded(player: Player)
 	end
 	local index: number? = nil
 	for i = 1, PLOT_COUNT do
-		if owners[i] == nil then
+		if not owners[i] then
 			index = i
 			break
 		end
