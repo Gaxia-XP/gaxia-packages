@@ -20,6 +20,7 @@
 -- ─────────────────────────────────────────────────────────────
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 -- ── Dependencies ──
 local Signal          = require(ReplicatedStorage.__GaxPkgs.Shared.Signal)
@@ -38,6 +39,12 @@ local POOL_TTL: number = 120
 -- party. A claim left by a server that died runs out after this. A taken mark lasts until the
 -- entry's queue time ends (expireAt), so a party is not matched again if its removal failed.
 local CLAIM_SECONDS: number = 30
+-- Parties whose server could not be reserved wait this long, so the other parties in the pool
+-- can be matched meanwhile (a wrong place id must not block the whole pool).
+local RESERVE_RETRY_SECONDS: number = 10
+-- One "ReserveServer failed" warning per match type per this many seconds.
+local RESERVE_WARN_SECONDS: number = 60
+local lastReserveWarn: { [string]: number } = {}
 
 -- ── Types ──
 -- Party members / leaders are stored as `any`: tests pass MockPlayers (StartMatch
@@ -49,6 +56,7 @@ type Party = { id: string, leader: any, members: { any } }
 -- its own parties, so `partyId` names a party only together with its server's `jobId`.
 -- `claim` / `claimUntil` / `taken`: set while a PollMatch is taking the party (see
 -- claimEntry, takeEntry). `expireAt`: when the entry leaves the pool (os.time()).
+-- `retryAfter`: no poll takes it before then (its server could not be reserved).
 export type PoolEntry = {
 	partyId: string,
 	jobId: string,
@@ -59,6 +67,7 @@ export type PoolEntry = {
 	claimUntil: number?,
 	taken: boolean?,
 	expireAt: number?,
+	retryAfter: number?,
 }
 -- PollMatch result: the parties that formed the match and the reserved server.
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
@@ -373,8 +382,9 @@ local function takeEntry(pool: string, key: string, token: string, picked: any, 
 	return nil
 end
 
--- Gives back a claim (or a taken mark) that `token` holds: the match did not form.
-local function releaseEntry(pool: string, key: string, token: string, ttl: number): ()
+-- Gives back a claim (or a taken mark) that `token` holds: the match did not form. With
+-- `holdSeconds`, no poll takes the entry again before then.
+local function releaseEntry(pool: string, key: string, token: string, ttl: number, holdSeconds: number?): ()
 	MemoryStore.MapUpdate(pool, key, function(current: any, sortKey: number?): (any, number?)
 		if typeof(current) ~= "table" or current.claim ~= token then
 			return nil
@@ -382,20 +392,26 @@ local function releaseEntry(pool: string, key: string, token: string, ttl: numbe
 		current.claim = nil
 		current.claimUntil = nil
 		current.taken = nil
+		current.retryAfter = if holdSeconds then os.time() + holdSeconds else current.retryAfter
 		return current, sortKey
 	end, ttl)
+end
+
+local function isHeld(entry: any): boolean
+	return (tonumber(entry.retryAfter) or 0) > os.time()
 end
 
 -- Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can
 -- make it; a party that would overfill it waits. The parties are claimed first, so two
 -- servers polling at once never share one: when any claim fails, nothing is taken this time.
--- When a match forms, remove those parties from the pool, reserve a server, and return it.
+-- Then reserve a server (on a live server a failure gives the parties back and returns nil;
+-- in Studio the match forms without an access code), remove the parties and return it.
 function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
 	local name = poolName(matchType)
 	local ttl = partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL)
 	local pool: { MemoryStore.MapRangeEntry } = {}
 	for _, row in ipairs(MemoryStore.MapRange(name, partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true)) do -- oldest first
-		if typeof(row.value) == "table" and not isClaimed(row.value) and not isExpired(row.value) then
+		if typeof(row.value) == "table" and not isClaimed(row.value) and not isExpired(row.value) and not isHeld(row.value) then
 			table.insert(pool, row)
 		end
 	end
@@ -419,9 +435,9 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 	end
 	local token = `{game.JobId}:{HttpService:GenerateGUID(false)}`
 	local held = 0
-	local function giveBack(): ()
+	local function giveBack(holdSeconds: number?): ()
 		for k = 1, held do
-			releaseEntry(name, chosenKeys[k], token, ttl)
+			releaseEntry(name, chosenKeys[k], token, ttl, holdSeconds)
 		end
 	end
 	for k, key in ipairs(chosenKeys) do
@@ -440,10 +456,30 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 		written.claim, written.claimUntil, written.taken = nil, nil, nil
 		chosen[k] = written -- what is in the pool now
 	end
+	-- Reserve the server while the parties are still in the pool (taken): if that fails, they
+	-- go back to the queue. Studio cannot reserve servers: there the match forms without a code.
+	local accessCode, _, reserveErr = TeleportService.ReserveServer(placeId or 0)
+	if not accessCode and not RunService:IsStudio() then
+		local now = os.clock()
+		if now - (lastReserveWarn[matchType] or -math.huge) >= RESERVE_WARN_SECONDS then
+			lastReserveWarn[matchType] = now
+			warn(`[Party] PollMatch('{matchType}'): ReserveServer({placeId}) failed ({tostring(reserveErr)}); those parties stay queued and wait {RESERVE_RETRY_SECONDS} s`)
+		end
+		giveBack(RESERVE_RETRY_SECONDS)
+		return nil
+	end
+	-- Reserving takes time: a party may have changed meanwhile (a player joined and it was
+	-- queued again). Then the match is not formed and the reserved server goes unused.
+	for k, key in ipairs(chosenKeys) do
+		local now = MemoryStore.MapGet(name, key)
+		if typeof(now) ~= "table" or now.claim ~= token or now.taken ~= true or not samePlayers(now, chosen[k]) then
+			giveBack()
+			return nil
+		end
+	end
 	for _, key in ipairs(chosenKeys) do
 		MemoryStore.MapRemove(name, key)
 	end
-	local accessCode = TeleportService.ReserveServer(placeId or 0)
 	PartyService.OnMatchFound:Fire(matchType, chosen, accessCode)
 	return { parties = chosen, accessCode = accessCode, placeId = placeId }
 end

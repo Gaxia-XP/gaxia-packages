@@ -61,6 +61,12 @@ this framework uses a single rolling version until a public release cut.
   `false, "MemoryStore failed"` when it cannot write the entry safely. A party that changed while a
   poll was taking it is not matched with its old players. A party's time in the pool no longer grows
   when a poll claims and releases it.
+- `Party.PollMatch` reserves the server before it removes the parties. When `ReserveServer` fails on a
+  live server it warns (once a minute per match type), keeps the parties queued, lets them wait 10 s so
+  other parties can match, and returns nil (it used to return a match with no access code, and the
+  parties were gone from the pool). A party that changed while the server was being reserved is put
+  back instead of matched. In Studio, where reserving always fails, the
+  match still forms without an access code, as before.
 - `Memory.MapUpdate(mapName, key, transform, ttl)`: changes one sorted-map entry atomically. When the
   real store fails it returns false and writes no local copy, also during the 60 s after another call
   failed. An entry this server kept during an outage is changed in place.

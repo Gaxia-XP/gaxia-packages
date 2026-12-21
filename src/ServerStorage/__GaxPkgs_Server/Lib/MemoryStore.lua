@@ -94,6 +94,18 @@ local function fbMap(name: string): { [string]: MapEntry }
 	return m
 end
 
+-- A copy of a stored value (tables copied all the way down).
+local function deepCopy(value: any): any
+	if typeof(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in pairs(value) do
+		out[k] = deepCopy(v)
+	end
+	return out
+end
+
 -- Live (not expired) local entry for key, or nil. Drops an expired one.
 local function liveLocal(mapName: string, key: string): MapEntry?
 	local m = localMaps[mapName]
@@ -229,12 +241,13 @@ function Memory.MapUpdate(
 			return false, nil
 		end
 	end
+	-- Copies in and out, as the real store does: the caller may change what it gets.
 	local e = liveLocal(mapName, key)
-	local value, sortKey = transform(if e then e.value else nil, if e then e.sortKey else nil)
+	local value, sortKey = transform(if e then deepCopy(e.value) else nil, if e then e.sortKey else nil)
 	if value == nil then
 		return true, nil
 	end
-	fbMap(mapName)[key] = { value = value, sortKey = sortKey or 0, expireAt = now() + ttl }
+	fbMap(mapName)[key] = { value = deepCopy(value), sortKey = sortKey or 0, expireAt = now() + ttl }
 	return true, value
 end
 
