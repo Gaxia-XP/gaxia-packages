@@ -10,7 +10,8 @@ How it works:
 
 - The client never changes the game. It only **asks**: `Gaxia.Net.InvokeServer` (ask and wait for an answer) or `Gaxia.Net.FireServer` (ask, no answer).
 - The server registers each handler once, at the top level of a Script: `Gaxia.Net.OnInvoke` (answers) or `Gaxia.Net.OnServer` (no answer). A remote only the server fires is created with `Gaxia.Net.DeclareEvent`. The client's `InvokeServer` / `FireServer` wait up to 10 seconds for a remote the server has not created yet, then error; `OnClient` keeps waiting and warns after 5 seconds.
-- The server talks to clients with `Gaxia.Net.FireClient` (one player) or `Gaxia.Net.FireAllClients` (everyone). The client listens with `Gaxia.Net.OnClient`.
+- The server talks to clients with `Gaxia.Net.FireClient` (one player) or `Gaxia.Net.FireAllClients` (everyone). The client listens with `Gaxia.Net.OnClient`. Net sends a player's messages of one frame together, in order, at the end of the frame.
+- For effects that are fine to lose (sparks, hit flashes), declare the event with `Gaxia.Net.DeclareEvent("Name", { unreliable = true })`: it is faster on a bad connection but may be dropped or arrive out of order. Never use it for anything the game needs (coins, results, state).
 - `Gaxia.Net` works on both sides, so a server Script requires `__GaxPkgs` too (Step 1 has both require lines). Net creates the remotes for you in `ReplicatedStorage.Events.Net`. Never create a RemoteEvent yourself.
 - Net limits each player to 10 requests per second per remote (burst 20) by default. Extra requests are dropped.
 

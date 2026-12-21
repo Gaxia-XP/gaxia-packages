@@ -8,6 +8,27 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Changed — Net sends buffers (smaller and faster)
+
+- Net messages travel as buffers (new `Shared/NetCodec`, a Core module) instead of obfuscated tables.
+  Measured in Lune, for example: an effect broadcast 333 → 52 bytes (estimated for the old format),
+  encode 19.6 → 1.7 µs.
+- Client → server messages stay masked with the per-player key and keep their nonce; every gateway check
+  is unchanged. Server → client messages are not masked (the client holds the key anyway), are encoded
+  once per `FireAllClients` / `FireOtherClients` call, and a player's messages of one frame go out in one
+  remote call, in order, at Heartbeat. A game's own remotes fired in the same frame can arrive before them.
+  A message that carries a Roblox value (Instance, CFrame, …) goes out at once with what is queued before
+  it, so an Instance destroyed later in the frame still arrives. Before an invoke answers, the messages its
+  handler fired to that player are sent, so the client's handlers still run before `Invoke` returns.
+- `Net.DeclareEvent(name, { unreliable = true })` sends that event through an UnreliableRemoteEvent
+  (may be dropped or reordered; a message over 900 bytes goes reliably).
+- `Net.OnClient` no longer waits for the session handshake, and messages that arrive before it is called
+  are delivered to it (the latest 64 per remote).
+- `Net.Client.Fire` / `Invoke` make short request ids (a random prefix per Luau VM plus a counter) instead
+  of GUIDs.
+- **Server and clients must run the same Gaxia version**: the old and new formats do not read each other.
+- `Gaxia.RemoteObfuscator` is no longer used by Net. It stays for now and will be removed later.
+
 ### Fixed — client modules
 
 - The client boot no longer warns `Failed to require 'UI.PetController': thread is not yieldable` and

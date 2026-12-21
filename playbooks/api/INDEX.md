@@ -113,6 +113,12 @@ Gaxia.NetProtocol.NewRequestCache(capacity: number?, ttlSeconds: number?): Reque
 Gaxia.NetProtocol.GetCached(cache: RequestCache, requestId: string, now: number?): any   → Core.NetProtocol.md
 Gaxia.NetProtocol.PutCached(cache: RequestCache, requestId: string, value: any, now: number?): ()   → Core.NetProtocol.md
 Gaxia.NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)   → Core.NetProtocol.md
+Gaxia.NetCodec.Encode(args: { [any]: any }, options: EncodeOptions?): (buffer, { any }?)   → Core.NetCodec.md
+Gaxia.NetCodec.MaxBytes(limits: DecodeLimits): number   → Core.NetCodec.md
+Gaxia.NetCodec.WireRefs(list: { any }?): { [string]: any }?   → Core.NetCodec.md
+Gaxia.NetCodec.Decode(message: any, messageRefs: any, key: number?, limits: DecodeLimits?): ({ [any]: any }, number?)   → Core.NetCodec.md
+Gaxia.NetCodec.PackBatch(records: { BatchRecord }): (buffer, { [string]: any }?)   → Core.NetCodec.md
+Gaxia.NetCodec.UnpackBatch(packed: any, packedRefs: any): { BatchRecord }   → Core.NetCodec.md
 Gaxia.RemoteObfuscator.Encode(key: number, value: any, nonce: number?): { any }   → Core.RemoteObfuscator.md
 Gaxia.RemoteObfuscator.Decode(key: number, envelope: any, limits: DecodeLimits?): any   → Core.RemoteObfuscator.md
 GaxiaServer.Data.Get(player: Player, key: string?): any   → Data.md

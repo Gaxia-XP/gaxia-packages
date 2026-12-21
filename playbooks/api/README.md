@@ -28,6 +28,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Signal — events](Core.Signal.md) | Gaxia.Signal |
 | [Trove — cleanup](Core.Trove.md) | Gaxia.Trove |
 | [Shared/NetProtocol](Core.NetProtocol.md) | Gaxia.NetProtocol |
+| [Shared/NetCodec](Core.NetCodec.md) | Gaxia.NetCodec |
 | [Shared/RemoteObfuscator](Core.RemoteObfuscator.md) | Gaxia.RemoteObfuscator |
 
 ## Packages

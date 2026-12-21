@@ -7,8 +7,12 @@
 	          connections. Before a gameplay handler runs, the server applies a
 	          global + per-RPC rate gate, a bounded decode, replay blocking,
 	          structural validation, argument validators and a per-RPC
-	          concurrency limit. Transport obfuscation is only a deterrent, never
-	          authentication: the server must still validate every request.
+	          concurrency limit. Messages travel as buffers (Shared/NetCodec):
+	          client → server ones are masked with a per-player key, which is
+	          only a deterrent, never authentication: the server must still
+	          validate every request. Server → client messages are not masked,
+	          are encoded once per call, and go out in one batch per player per
+	          frame (one remote call), or unreliably for an event declared so.
 
 	Server:
 		Net.OnServer("AwardCoin", function(player, amount) ... end, { rate=5 })
@@ -30,7 +34,6 @@
 		local result = Net.Client.Invoke("PetGetState", {}) -- { ok = true, data = ... } | { ok = false, code = "..." }
 ]]
 
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -46,7 +49,7 @@ local IS_SERVER: boolean = RunService:IsServer()
 -- Sibling modules (typed static requires; Constants keys autocomplete).
 local Constants = require(script.Parent.Constants)
 local NetProtocol = require(script.Parent.NetProtocol)
-local RemoteObfuscator = require(script.Parent.RemoteObfuscator)
+local NetCodec = require(script.Parent.NetCodec)
 
 local DEFAULT_RATE: number = Constants.REMOTE_RATE_LIMIT_DEFAULT or 10
 local DEFAULT_BURST: number = Constants.REMOTE_RATE_BURST or 20
@@ -79,6 +82,10 @@ export type RemoteOpts = {
 	reject: ((code: string) -> ...any)?,
 	-- Internal (definition API): exact positional argument count.
 	argumentCount: number?,
+	-- Net.DeclareEvent only: send this event through an UnreliableRemoteEvent
+	-- (no resend, no order, may be dropped). For effects that are fine to lose.
+	-- A message over 900 bytes goes reliably instead.
+	unreliable: boolean?,
 }
 
 -- Who produced the evidence. Every NetService violation comes from what a
@@ -361,48 +368,89 @@ local function deriveTransportKey(sessionKey: number, name: string): number
 	return if derived == 0 then 0xA341316C else derived
 end
 
-local function decodeArguments(key: number, name: string, envelope: any, budgetName: string?): (boolean, { any }?)
-	-- Server-side inbound requests are decoded against the endpoint's eventual
-	-- payload budget before strings or tables are rebuilt. Client-side decoding
-	-- accepts trusted server responses under RemoteObfuscator's global bounds so
-	-- a valid read response is not accidentally constrained by the C2S budget.
-	local limits = if IS_SERVER then NetProtocol.GetBudget(budgetName) else nil
-	local ok, decoded = pcall(RemoteObfuscator.Decode, deriveTransportKey(key, name), envelope, limits)
-	if not ok or typeof(decoded) ~= "table" then
-		return false, nil
-	end
+-- Checks the decoded argument list: a whole-number count up to MAX_ARGUMENTS
+-- and no keys besides 1..count and n.
+local function validArgumentList(decoded: any): boolean
 	local count = decoded.n
 	if typeof(count) ~= "number" or count % 1 ~= 0 or count < 0 or count > MAX_ARGUMENTS then
-		return false, nil
+		return false
 	end
 	for argumentKey in pairs(decoded) do
 		if argumentKey ~= "n" then
 			if typeof(argumentKey) ~= "number" or argumentKey % 1 ~= 0 or argumentKey < 1 or argumentKey > count then
-				return false, nil
+				return false
 			end
 		end
+	end
+	return true
+end
+
+-- Server: decodes a client message (masked with the player's transport key,
+-- with a nonce, no refs) against the endpoint's payload budget, refusing an
+-- oversized buffer before reading it. Returns (ok, args, nonce).
+local function decodeInbound(key: number, name: string, data: any, refs: any, budgetName: string?): (boolean, { any }?, number?)
+	local budget = NetProtocol.GetBudget(budgetName)
+	local limits: NetCodec.DecodeLimits = {
+		maxDepth = budget.maxDepth,
+		maxNodes = budget.maxNodes,
+		maxEntries = budget.maxEntries,
+		maxStringBytes = budget.maxStringBytes,
+		maxTotalStringBytes = budget.maxTotalStringBytes,
+		maxBufferBytes = budget.maxBufferBytes,
+		allowRefs = false,
+	}
+	if typeof(data) ~= "buffer" or buffer.len(data) > NetCodec.MaxBytes(limits) then
+		return false, nil, nil
+	end
+	local ok, decoded, nonce = pcall(NetCodec.Decode, data, refs, deriveTransportKey(key, name), limits)
+	if not ok or typeof(decoded) ~= "table" or not validArgumentList(decoded) then
+		return false, nil, nil
+	end
+	return true, decoded, nonce
+end
+
+-- Client: decodes a server message (not masked).
+local function decodeOutbound(data: any, refs: any): (boolean, { any }?)
+	local ok, decoded = pcall(function(): { [any]: any }
+		return (NetCodec.Decode(data, refs, nil))
+	end)
+	if not ok or typeof(decoded) ~= "table" or not validArgumentList(decoded) then
+		return false, nil
 	end
 	return true, decoded
 end
 
-local function encodeArguments(key: number, name: string, args: { any }): { any }
-	return RemoteObfuscator.Encode(deriveTransportKey(key, name), args)
+-- Client: a message for the server, masked with the transport key and a fresh
+-- nonce (the server rejects a nonce it has seen). Returns (buffer, refs).
+local function encodeInbound(key: number, name: string, args: { any }): (buffer, { [string]: any }?)
+	local message, refs = NetCodec.Encode(args, {
+		key = deriveTransportKey(key, name),
+		nonce = sessionRng:NextInteger(1, 0x7FFFFFFF),
+	})
+	return message, NetCodec.WireRefs(refs)
 end
 
-local function encodeReject(key: number, name: string, opts: RemoteOpts?, code: string): { any }
+-- Server: a message for clients (not masked, so one encoding serves everyone).
+local function encodeOutbound(args: { any }): (buffer, { any }?)
+	return NetCodec.Encode(args)
+end
+
+-- Server: the encoded answer to an invoke the gateway rejected (`code`).
+local function encodeReject(name: string, opts: RemoteOpts?, code: string): (buffer, { [string]: any }?)
 	local reject = opts and opts.reject
 	if reject then
 		local result = table.pack(pcall(reject, code))
 		if result[1] then
-			return encodeArguments(key, name, table.pack(table.unpack(result, 2, result.n)))
+			local message, refs = encodeOutbound(table.pack(table.unpack(result, 2, result.n)))
+			return message, NetCodec.WireRefs(refs)
 		end
 		warn(`[NetService] rejection formatter for '{name}' errored: {tostring(result[2])}`)
 	end
-	return encodeArguments(key, name, table.pack(nil))
+	local message = encodeOutbound(table.pack(nil))
+	return message, nil
 end
 
-local function acceptNonce(player: Player, scope: RegistrationScope, envelope: any): boolean
-	local nonce = typeof(envelope) == "table" and envelope[2] or nil
+local function acceptNonce(player: Player, scope: RegistrationScope, nonce: number?): boolean
 	if not NetProtocol.IsValidNonce(nonce) then
 		return false
 	end
@@ -416,7 +464,7 @@ local function acceptNonce(player: Player, scope: RegistrationScope, envelope: a
 		window = NetProtocol.NewReplayWindow()
 		perPlayer[scope] = window
 	end
-	return NetProtocol.RememberNonce(window, nonce)
+	return NetProtocol.RememberNonce(window, nonce :: number)
 end
 
 local function tryAcquire(player: Player, scope: RegistrationScope, name: string, opts: RemoteOpts?): boolean
@@ -492,14 +540,14 @@ end
 -- The gates every inbound request passes, in this order: rate (global, then
 -- per-RPC), bounded decode, structural budget, argument count, validators,
 -- replay. Returns the decoded args, or nil and the NetProtocol rejection code.
-local function validateInbound(player: Player, name: string, scope: RegistrationScope, envelope: any, opts: RemoteOpts?): ({ any }?, string?)
+local function validateInbound(player: Player, name: string, scope: RegistrationScope, data: any, refs: any, opts: RemoteOpts?): ({ any }?, string?)
 	local consumed, rateCategory = consume(player, scope, opts)
 	if not consumed then
 		local category = rateCategory or "Rate"
 		rejectInbound(player, name, category, if category == "GlobalRate" then "GLOBAL_RATE" else "RPC_RATE")
 		return nil, NetProtocol.Code.RATE_LIMITED
 	end
-	local decoded, args = decodeArguments(getServerSessionKey(player), name, envelope, opts and opts.budget)
+	local decoded, args, nonce = decodeInbound(getServerSessionKey(player), name, data, refs, opts and opts.budget)
 	if not decoded or not args then
 		rejectInbound(player, name, "Malformed", NetProtocol.Code.MALFORMED)
 		return nil, NetProtocol.Code.MALFORMED
@@ -525,13 +573,22 @@ local function validateInbound(player: Player, name: string, scope: Registration
 		return nil, NetProtocol.Code.SCHEMA
 	end
 	-- Only a fully decoded, structurally valid and schema-valid request may
-	-- consume replay state. Otherwise forged malformed envelopes could evict a
+	-- consume replay state. Otherwise forged malformed messages could evict a
 	-- player's valid nonce window without ever being eligible for a handler.
-	if not acceptNonce(player, scope, envelope) then
+	if not acceptNonce(player, scope, nonce) then
 		rejectInbound(player, name, "Replay", NetProtocol.Code.REPLAY)
 		return nil, NetProtocol.Code.REPLAY
 	end
 	return args, nil
+end
+
+-- The 32-bit hash of a logical RPC name: its remote's name and its id in batches.
+local function nameHash(name: string): number
+	local hash = 5381
+	for index = 1, #name do
+		hash = bit32.band(hash * 33 + string.byte(name, index), 0xFFFFFFFF)
+	end
+	return hash
 end
 
 -- Remote instances are named by a hash of the logical name ("r%08x"), so the
@@ -541,11 +598,7 @@ local function wireName(name: string): string
 	if name == HANDSHAKE_NAME then
 		return name
 	end
-	local hash = 5381
-	for index = 1, #name do
-		hash = bit32.band(hash * 33 + string.byte(name, index), 0xFFFFFFFF)
-	end
-	local encoded = string.format("r%08x", hash)
+	local encoded = string.format("r%08x", nameHash(name))
 	if IS_SERVER then
 		local owner = wireNameOwners[encoded]
 		assert(not owner or owner == name, `[NetService] remote name hash collision: '{owner}' and '{name}'`)
@@ -621,6 +674,12 @@ end
 -- ── Module ──
 
 local Net = {}
+
+-- Defined further down (server → client delivery).
+local sendToClient: (player: Player, id: number, name: string, message: buffer, refs: { any }?) -> ()
+local flushPlayer: (player: Player) -> ()
+local deliver: (name: string, handler: (...any) -> (), message: buffer, refs: { any }?) -> ()
+local listenForBatches: () -> ()
 
 Net.Server = {}
 Net.Client = {}
@@ -884,6 +943,148 @@ local function getClientSessionKey(): number
 	return key
 end
 
+-- ── Server → client delivery (batches and unreliable events) ──
+-- Every Net message to a client is queued and sent in one remote call per
+-- player per frame (Heartbeat), through one shared RemoteEvent. An event
+-- declared with { unreliable = true } goes at once through an
+-- UnreliableRemoteEvent instead. Messages keep their order within a batch;
+-- a game's own remotes fired in the same frame can arrive before them.
+local BATCH_NAME: string = "_gxb"
+local UNRELIABLE_NAME: string = "_gxu"
+local UNRELIABLE_MAX_BYTES: number = 900 -- Roblox drops an unreliable payload over 1,000 bytes
+local PENDING_PER_REMOTE: number = 64
+
+-- Names declared unreliable (Net.DeclareEvent opts.unreliable).
+local unreliableNames: { [string]: boolean } = {}
+local outbox: { [Player]: { NetCodec.BatchRecord } } = {}
+local flushConnection: RBXScriptConnection? = nil
+local batchRemote: RemoteEvent? = nil
+local unreliableRemote: UnreliableRemoteEvent? = nil
+
+-- Sends `player`'s queued messages now, in one remote call.
+function flushPlayer(player: Player): ()
+	local records = outbox[player]
+	if not records then
+		return
+	end
+	outbox[player] = nil
+	if player.Parent == Players then
+		local packed, refs = NetCodec.PackBatch(records);
+		(batchRemote :: RemoteEvent):FireClient(player, packed, refs)
+	end
+end
+
+local function flushOutbox(): ()
+	for player in outbox do
+		flushPlayer(player)
+	end
+end
+
+-- Queues (or, for an unreliable event, sends) one encoded message to `player`.
+-- A message that carries Roblox values (an Instance, CFrame, ...) goes out at
+-- once with what is queued before it: an Instance destroyed later in the frame
+-- would otherwise arrive as nil.
+function sendToClient(player: Player, id: number, name: string, message: buffer, refs: { any }?): ()
+	if unreliableNames[name] and buffer.len(message) <= UNRELIABLE_MAX_BYTES then
+		local packed, packedRefs = NetCodec.PackBatch({ { id = id, message = message, refs = refs } });
+		(unreliableRemote :: UnreliableRemoteEvent):FireClient(player, packed, packedRefs)
+		return
+	end
+	local records = outbox[player]
+	if not records then
+		records = {}
+		outbox[player] = records
+	end
+	table.insert(records, { id = id, message = message, refs = refs })
+	if refs then
+		flushPlayer(player)
+	elseif flushConnection == nil then
+		flushConnection = RunService.Heartbeat:Connect(flushOutbox)
+	end
+end
+
+-- Client side: handlers by RPC id, and messages that arrived before a handler.
+type ClientHandler = { name: string, handler: (...any) -> () }
+type PendingMessage = { message: buffer, refs: { any }? }
+local clientHandlers: { [number]: { ClientHandler } } = {}
+local pendingMessages: { [number]: { PendingMessage } } = {}
+local listening: boolean = false
+
+function deliver(name: string, handler: (...any) -> (), message: buffer, refs: { any }?): ()
+	local decoded, args = decodeOutbound(message, refs)
+	if decoded and args then
+		task.spawn(handler, table.unpack(args, 1, (args :: any).n))
+	else
+		warn(`[NetService] Dropped malformed server payload for '{name}'`)
+	end
+end
+
+local function onBatch(packed: any, refs: any): ()
+	local ok, records = pcall(NetCodec.UnpackBatch, packed, refs)
+	if not ok then
+		warn(`[NetService] Dropped a malformed server batch: {tostring(records)}`)
+		return
+	end
+	for _, record in ipairs(records) do
+		local list = clientHandlers[record.id]
+		if list then
+			for _, entry in ipairs(list) do
+				deliver(entry.name, entry.handler, record.message, record.refs)
+			end
+		else
+			-- No handler yet (Net.OnClient not called): keep the latest few per remote.
+			local queued = pendingMessages[record.id]
+			if not queued then
+				queued = {}
+				pendingMessages[record.id] = queued
+			end
+			if #queued >= PENDING_PER_REMOTE then
+				table.remove(queued, 1)
+			end
+			table.insert(queued, { message = record.message, refs = record.refs })
+		end
+	end
+end
+
+-- Client: connects the shared batch and unreliable remotes once.
+function listenForBatches(): ()
+	if listening then
+		return
+	end
+	listening = true
+	local folder = getNetFolder()
+	local batch = folder:WaitForChild(BATCH_NAME) :: RemoteEvent
+	batch.OnClientEvent:Connect(onBatch)
+	local unreliable = folder:WaitForChild(UNRELIABLE_NAME) :: UnreliableRemoteEvent
+	unreliable.OnClientEvent:Connect(onBatch)
+end
+
+if IS_SERVER then
+	local folder = getNetFolder()
+	local function sharedRemote(className: string, remoteName: string): Instance
+		local existing = folder:FindFirstChild(remoteName)
+		assert(not existing or existing.ClassName == className, `[NetService] '{remoteName}' name collision`)
+		local remote = existing or Instance.new(className)
+		remote.Name = remoteName
+		remote.Parent = folder
+		return remote
+	end
+	batchRemote = sharedRemote("RemoteEvent", BATCH_NAME) :: RemoteEvent
+	unreliableRemote = sharedRemote("UnreliableRemoteEvent", UNRELIABLE_NAME) :: UnreliableRemoteEvent
+	-- Clients never fire these: drop it (rate-limited) and report it as client evidence.
+	local wrongWay = newScope()
+	local function onWrongDirection(player: Player): ()
+		if consume(player, wrongWay, nil) then
+			reportViolation(player, `RemoteWrongDirection:{BATCH_NAME}`, "soft")
+		end
+	end
+	(batchRemote :: RemoteEvent).OnServerEvent:Connect(onWrongDirection);
+	(unreliableRemote :: UnreliableRemoteEvent).OnServerEvent:Connect(onWrongDirection)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		outbox[player] = nil
+	end)
+end
+
 -- Server: route remote violations to `handler` as (player, reason, severity,
 -- "client"). Rate limits, malformed / oversized / replayed requests, busy
 -- endpoints and failed context checks are "soft"; argument validators use
@@ -904,12 +1105,12 @@ local function bindServerEvent(
 	label: string
 ): RemoteEvent
 	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
-	state.connection = re.OnServerEvent:Connect(function(player: Player, envelope: any)
+	state.connection = re.OnServerEvent:Connect(function(player: Player, data: any, refs: any)
 		if not state.active then
 			return
 		end
 		recordReceived(name)
-		local args = validateInbound(player, name, state.scope, envelope, opts)
+		local args = validateInbound(player, name, state.scope, data, refs, opts)
 		if not args then
 			return
 		end
@@ -941,19 +1142,18 @@ local function bindServerInvoke(
 	local rf = getOrCreate("RemoteFunction", name) :: RemoteFunction
 	state.remoteFunction = rf
 	local clientGot = if opts and opts.reject then "an INTERNAL error" else "nil"
-	rf.OnServerInvoke = function(player: Player, envelope: any)
-		local key = getServerSessionKey(player)
+	local function answer(player: Player, data: any, refs: any): (buffer, { [string]: any }?)
 		if not state.active then
-			return encodeReject(key, name, opts, NetProtocol.Code.FORBIDDEN)
+			return encodeReject(name, opts, NetProtocol.Code.FORBIDDEN)
 		end
 		recordReceived(name)
-		local args, rejection = validateInbound(player, name, state.scope, envelope, opts)
+		local args, rejection = validateInbound(player, name, state.scope, data, refs, opts)
 		if not args then
-			return encodeReject(key, name, opts, rejection or NetProtocol.Code.MALFORMED)
+			return encodeReject(name, opts, rejection or NetProtocol.Code.MALFORMED)
 		end
 		if not tryAcquire(player, state.scope, name, opts) then
 			rejectInbound(player, name, "Busy", NetProtocol.Code.BUSY)
-			return encodeReject(key, name, opts, NetProtocol.Code.BUSY)
+			return encodeReject(name, opts, NetProtocol.Code.BUSY)
 		end
 		recordAccepted(name)
 		local startedAt = os.clock()
@@ -966,16 +1166,23 @@ local function bindServerInvoke(
 			-- Red in Output (this request still answers), instead of an error
 			-- re-raised inside the client's InvokeServer.
 			reportHandlerError(results[2], `error in the {label}('{name}') handler; the client got {clientGot}`)
-			return encodeReject(key, name, opts, NetProtocol.Code.INTERNAL)
+			return encodeReject(name, opts, NetProtocol.Code.INTERNAL)
 		end
-		local encodedOk, encoded = xpcall(function()
-			return encodeArguments(key, name, table.pack(table.unpack(results, 2, results.n)))
+		local encodedOk, message, messageRefs = xpcall(function()
+			return encodeOutbound(table.pack(table.unpack(results, 2, results.n)))
 		end, debug.traceback)
 		if not encodedOk then
-			warn(`[NetService] response for '{name}' could not be encoded: {tostring(encoded)}`)
-			return encodeReject(key, name, opts, NetProtocol.Code.INTERNAL)
+			warn(`[NetService] response for '{name}' could not be encoded: {tostring(message)}`)
+			return encodeReject(name, opts, NetProtocol.Code.INTERNAL)
 		end
-		return encoded
+		return message, NetCodec.WireRefs(messageRefs)
+	end
+	rf.OnServerInvoke = function(player: Player, data: any, refs: any)
+		local message, messageRefs = answer(player, data, refs)
+		-- Messages the handler fired to this player go first, as they did when
+		-- FireClient sent at once: the client's handlers run before Invoke returns.
+		flushPlayer(player)
+		return message, messageRefs
 	end
 	return rf
 end
@@ -1004,6 +1211,11 @@ end
 function Net.DeclareEvent(name: string, opts: RemoteOpts?): RemoteEvent
 	assert(IS_SERVER, "Net.DeclareEvent is server-only")
 	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
+	if opts and opts.unreliable == true then
+		unreliableNames[name] = true
+	else
+		unreliableNames[name] = nil
+	end
 	if registrations[name] == nil and not drains[name] then
 		local scope = newScope()
 		drains[name] = {
@@ -1022,28 +1234,31 @@ end
 -- Server: fire `name` to one client.
 function Net.FireClient(player: Player, name: string, ...: any): ()
 	assert(IS_SERVER, "Net.FireClient is server-only")
-	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
-	re:FireClient(player, encodeArguments(getServerSessionKey(player), name, table.pack(...)))
+	getOrCreate("RemoteEvent", name)
+	local message, refs = encodeOutbound(table.pack(...))
+	sendToClient(player, nameHash(name), name, message, refs)
 end
 
--- Server: fire `name` to every client (each gets its own session-keyed envelope).
+-- Server: fire `name` to every client (encoded once).
 function Net.FireAllClients(name: string, ...: any): ()
 	assert(IS_SERVER, "Net.FireAllClients is server-only")
-	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
-	local args = table.pack(...)
+	getOrCreate("RemoteEvent", name)
+	local message, refs = encodeOutbound(table.pack(...))
+	local id = nameHash(name)
 	for _, player in ipairs(Players:GetPlayers()) do
-		re:FireClient(player, encodeArguments(getServerSessionKey(player), name, args))
+		sendToClient(player, id, name, message, refs)
 	end
 end
 
--- Server: fire `name` to every client except `exceptPlayer`.
+-- Server: fire `name` to every client except `exceptPlayer` (encoded once).
 function Net.FireOtherClients(exceptPlayer: Player, name: string, ...: any): ()
 	assert(IS_SERVER, "Net.FireOtherClients is server-only")
-	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
-	local args = table.pack(...)
+	getOrCreate("RemoteEvent", name)
+	local message, refs = encodeOutbound(table.pack(...))
+	local id = nameHash(name)
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= exceptPlayer then
-			re:FireClient(p, encodeArguments(getServerSessionKey(p), name, args))
+			sendToClient(p, id, name, message, refs)
 		end
 	end
 end
@@ -1079,19 +1294,25 @@ end
 
 -- ── Client API ──
 
--- Client: run `handler` for each server FireClient / FireAllClients of `name`. Waits (yields) until the server has created the remote; after 5 s it warns once, naming the remote.
+-- Client: run `handler` for each server FireClient / FireAllClients of `name`. Waits (yields) until the server has created the remote; after 5 s it warns once, naming the remote. Messages sent before the handler was connected are delivered to it (the latest 64 per remote).
 function Net.OnClient(name: string, handler: (...any) -> ()): RemoteEvent
 	assert(not IS_SERVER, "Net.OnClient is client-only")
 	local re = waitForClientRemote("RemoteEvent", name, "Net.OnClient") :: RemoteEvent
-	local key = getClientSessionKey()
-	re.OnClientEvent:Connect(function(envelope: any)
-		local decoded, args = decodeArguments(key, name, envelope)
-		if decoded and args then
-			handler(table.unpack(args, 1, (args :: any).n))
-		else
-			warn(`[NetService] Dropped malformed server payload for '{name}'`)
+	listenForBatches()
+	local id = nameHash(name)
+	local list = clientHandlers[id]
+	if not list then
+		list = {}
+		clientHandlers[id] = list
+	end
+	table.insert(list, { name = name, handler = handler })
+	local queued = pendingMessages[id]
+	if queued then
+		pendingMessages[id] = nil
+		for _, entry in ipairs(queued) do
+			deliver(name, handler, entry.message, entry.refs)
 		end
-	end)
+	end
 	return re
 end
 
@@ -1099,7 +1320,7 @@ end
 function Net.FireServer(name: string, ...: any): ()
 	assert(not IS_SERVER, "Net.FireServer is client-only")
 	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
-	re:FireServer(encodeArguments(getClientSessionKey(), name, table.pack(...)))
+	re:FireServer(encodeInbound(getClientSessionKey(), name, table.pack(...)))
 end
 
 -- Returns whatever the server's OnInvoke handler returned (all values); nil when the server rejected the request or its handler errored.
@@ -1107,8 +1328,8 @@ function Net.InvokeServer(name: string, ...: any): ...any
 	assert(not IS_SERVER, "Net.InvokeServer is client-only")
 	local rf = getOrCreate("RemoteFunction", name) :: RemoteFunction
 	local key = getClientSessionKey()
-	local envelope = rf:InvokeServer(encodeArguments(key, name, table.pack(...)))
-	local decoded, args = decodeArguments(key, name, envelope)
+	local data, refs = rf:InvokeServer(encodeInbound(key, name, table.pack(...)))
+	local decoded, args = decodeOutbound(data, refs)
 	if not decoded or not args then
 		error(`[NetService] Server returned a malformed payload for '{name}'`)
 	end
@@ -1198,11 +1419,22 @@ function Net.Server.RegisterFunction(name: string, definition: RpcDefinition): R
 	return registrationHandle(name, state)
 end
 
+-- Client: a request id unique for this client session ("g3f9a1c_1", "g3f9a1c_2",
+-- ...): a random prefix per Luau VM (each Actor has its own copy of this module)
+-- plus a counter. The server keeps ids per player, so this is enough and costs
+-- a few bytes instead of a 36-character GUID.
+local requestPrefix: string = string.format("g%06x_", sessionRng:NextInteger(0, 0xFFFFFF))
+local requestCounter: number = 0
+local function nextRequestId(): string
+	requestCounter += 1
+	return requestPrefix .. requestCounter
+end
+
 -- Client: fire definition-API event `name` with one payload table. Pass the
 -- same `requestId` to retry a mutation without running it twice.
 function Net.Client.Fire(name: string, payload: any, requestId: string?): ()
 	assert(not IS_SERVER, "Net.Client.Fire is client-only")
-	local id = requestId or HttpService:GenerateGUID(false)
+	local id = requestId or nextRequestId()
 	assert(NetProtocol.IsValidRequestId(id), "Net.Client.Fire received an invalid request id")
 	Net.FireServer(name, { requestId = id, payload = payload })
 end
@@ -1211,7 +1443,7 @@ end
 -- or `{ ok = false, code = ... }` (never errors on a server rejection).
 function Net.Client.Invoke(name: string, payload: any, requestId: string?): RpcResult
 	assert(not IS_SERVER, "Net.Client.Invoke is client-only")
-	local id = requestId or HttpService:GenerateGUID(false)
+	local id = requestId or nextRequestId()
 	assert(NetProtocol.IsValidRequestId(id), "Net.Client.Invoke received an invalid request id")
 	local result = Net.InvokeServer(name, { requestId = id, payload = payload })
 	if typeof(result) ~= "table" or typeof(result.ok) ~= "boolean" then

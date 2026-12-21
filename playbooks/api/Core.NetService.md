@@ -30,13 +30,13 @@ local Net = Gaxia.Net
 - `Net.FireClient(player: Player, name: string, ...: any): ()`
   Server: fire `name` to one client.
 - `Net.FireAllClients(name: string, ...: any): ()`
-  Server: fire `name` to every client (each gets its own session-keyed envelope).
+  Server: fire `name` to every client (encoded once).
 - `Net.FireOtherClients(exceptPlayer: Player, name: string, ...: any): ()`
-  Server: fire `name` to every client except `exceptPlayer`.
+  Server: fire `name` to every client except `exceptPlayer` (encoded once).
 - `Net.Server.GetMetrics(name: string?): { [string]: any }`
   Server: per-RPC counters (received, accepted, rejected by code, in-flight, handler errors, idempotent hits, handler time). No request payloads are kept. With `name`, that RPC's counters ({} if none); without, a map of every RPC.
 - `Net.OnClient(name: string, handler: (...any) -> ()): RemoteEvent`
-  Client: run `handler` for each server FireClient / FireAllClients of `name`. Waits (yields) until the server has created the remote; after 5 s it warns once, naming the remote.
+  Client: run `handler` for each server FireClient / FireAllClients of `name`. Waits (yields) until the server has created the remote; after 5 s it warns once, naming the remote. Messages sent before the handler was connected are delivered to it (the latest 64 per remote).
 - `Net.FireServer(name: string, ...: any): ()`
   Client: fire `name` to the server's Net.OnServer handler.
 - `Net.InvokeServer(name: string, ...: any): ...any`
@@ -81,6 +81,10 @@ export type RemoteOpts = {
     reject: ((code: string) -> ...any)?,
     -- Internal (definition API): exact positional argument count.
     argumentCount: number?,
+    -- Net.DeclareEvent only: send this event through an UnreliableRemoteEvent
+    -- (no resend, no order, may be dropped). For effects that are fine to lose.
+    -- A message over 900 bytes goes reliably instead.
+    unreliable: boolean?,
 }
 export type ViolationSource = "client"
 export type ViolationHandler = (player: Player, reason: string, severity: "soft" | "hard", source: ViolationSource) -> ()
