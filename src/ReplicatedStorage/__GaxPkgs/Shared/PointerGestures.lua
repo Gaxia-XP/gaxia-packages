@@ -8,7 +8,9 @@
 --
 -- Tap    : released within TapSeconds without moving more than DragPixels.
 -- Drag   : once the press moves more than DragPixels (at any time) it is a drag:
---          DragStart, then Drag(delta = pos - last pos) on every move, DragEnd on release.
+--          DragStart (at the crossing position), then Drag(delta = pos - last pos) on every
+--          move, DragEnd on release. The first delta counts from the press position, so the
+--          deltas sum to pos - press pos and nothing below DragPixels is lost.
 -- Hold   : released after TapSeconds without moving: no events.
 -- Owner  : given at Begin, carried by every event of that press until Claim changes it.
 -- Pinch  : CancelForPinch ends the press and blocks Begin until SetFingers(0).
@@ -94,16 +96,23 @@ function Tracker.Begin(self: Tracker, pos: Vector2, t: number, owner: string?): 
 	return events
 end
 
--- Moves the press to pos. Past DragPixels it fires DragStart then Drag; later moves fire Drag.
+-- Moves the press to pos. Past DragPixels it fires DragStart (at pos, where the threshold was crossed)
+-- then Drag; later moves fire Drag. The first Drag's delta counts from the press position, so a press's
+-- Drag deltas sum to pos - press pos (after a Claim, the new owner's deltas count from the Claim).
 function Tracker.Move(self: Tracker, pos: Vector2, t: number): { GestureEvent }
 	if not self.pressing then
 		return {}
 	end
 	local events: { GestureEvent } = {}
 	if not self.dragging then
-		if self.restart or (pos - self.startPos).Magnitude > self.dragPixels then
+		if self.restart then
 			self.dragging = true
 			self.restart = false
+			table.insert(events, event("DragStart", pos, self.owner))
+		elseif (pos - self.startPos).Magnitude > self.dragPixels then
+			self.dragging = true
+			-- The first Drag counts from the press position, so the deltas of a press sum to pos - press pos.
+			self.lastPos = self.startPos
 			table.insert(events, event("DragStart", pos, self.owner))
 		end
 	end

@@ -27,9 +27,9 @@ export type PointerOptions = { DragPixels: number?, TapSeconds: number?, WheelSt
 export type PointerType = {
 	-- (pos, owner) — a short press that barely moved
 	Tap        : Signal.Signal<Vector2, string?>,
-	-- (pos, owner) — the press moved more than DragPixels
+	-- (pos, owner) — the press moved more than DragPixels; pos is where it crossed that distance
 	DragStart  : Signal.Signal<Vector2, string?>,
-	-- (pos, delta, owner) — delta = pos - last pos, in pixels
+	-- (pos, delta, owner) — delta = pos - last pos, in pixels; the first counts from the press position
 	Drag       : Signal.Signal<Vector2, Vector2, string?>,
 	-- (pos, owner) — the drag ended (release, Claim, pinch or SetEnabled(false))
 	DragEnd    : Signal.Signal<Vector2, string?>,

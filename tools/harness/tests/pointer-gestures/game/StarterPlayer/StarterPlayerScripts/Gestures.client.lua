@@ -36,13 +36,29 @@ do
 	local p1 = P0 + Vector2.new(11, 0)
 	local ev = t:Move(p1, 0.1)
 	check(kinds(ev) == "DragStart,Drag", "drag: Move past 10 px gives DragStart,Drag, got " .. kinds(ev))
-	check(ev[2] ~= nil and ev[2].delta == Vector2.new(6, 0), "drag: delta = pos - last pos")
+	check(ev[2] ~= nil and ev[2].delta == Vector2.new(11, 0), "drag: first delta counts from the press position")
 	local p2 = p1 + Vector2.new(0, 3)
 	ev = t:Move(p2, 0.2)
 	check(kinds(ev) == "Drag" and ev[1].delta == Vector2.new(0, 3), "drag: next Move gives Drag with delta")
 	ev = t:End(p2, 0.3)
 	check(kinds(ev) == "DragEnd" and ev[1].pos == p2, "drag: End gives DragEnd, got " .. kinds(ev))
 	check(kinds(t:Move(p2 + Vector2.new(50, 0), 0.4)) == "", "drag: Move after End fires nothing")
+end
+
+-- The Drag deltas of a press sum to (release pos - press pos): nothing is lost below DragPixels.
+do
+	local t = PointerGestures.new(10, 0.3)
+	t:Begin(Vector2.new(0, 0), 0)
+	local sum = Vector2.zero
+	for i = 1, 10 do
+		for _, e in t:Move(Vector2.new(5 * i, 0), 0.01 * i) do
+			if e.kind == "Drag" then
+				sum += e.delta or Vector2.zero
+			end
+		end
+	end
+	t:End(Vector2.new(50, 0), 0.2)
+	check(sum == Vector2.new(50, 0), "drag: deltas sum to (50, 0), got " .. tostring(sum))
 end
 
 -- A drag that starts after TapSeconds is still a drag.

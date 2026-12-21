@@ -56,9 +56,9 @@ export type PointerOptions = { DragPixels: number?, TapSeconds: number?, WheelSt
 export type PointerType = {
     -- (pos, owner) — a short press that barely moved
     Tap        : Signal.Signal<Vector2, string?>,
-    -- (pos, owner) — the press moved more than DragPixels
+    -- (pos, owner) — the press moved more than DragPixels; pos is where it crossed that distance
     DragStart  : Signal.Signal<Vector2, string?>,
-    -- (pos, delta, owner) — delta = pos - last pos, in pixels
+    -- (pos, delta, owner) — delta = pos - last pos, in pixels; the first counts from the press position
     Drag       : Signal.Signal<Vector2, Vector2, string?>,
     -- (pos, owner) — the drag ended (release, Claim, pinch or SetEnabled(false))
     DragEnd    : Signal.Signal<Vector2, string?>,
@@ -98,7 +98,7 @@ local PointerGestures = Gaxia.PointerGestures
 - `Tracker.Begin(self: Tracker, pos: Vector2, t: number, owner: string?): { GestureEvent }`
   Starts a press at pos (time t in seconds) owned by owner. Returns {} while a pinch blocks presses. A press already in progress ends first (DragEnd if it was dragging).
 - `Tracker.Move(self: Tracker, pos: Vector2, t: number): { GestureEvent }`
-  Moves the press to pos. Past DragPixels it fires DragStart then Drag; later moves fire Drag.
+  Moves the press to pos. Past DragPixels it fires DragStart (at pos, where the threshold was crossed) then Drag; later moves fire Drag. The first Drag's delta counts from the press position, so a press's Drag deltas sum to pos - press pos (after a Claim, the new owner's deltas count from the Claim).
 - `Tracker.End(self: Tracker, pos: Vector2, t: number): { GestureEvent }`
   Releases the press at pos: DragEnd after a drag, Tap for a short still press, nothing for a hold.
 - `Tracker.Claim(self: Tracker, owner: string, pos: Vector2): { GestureEvent }`
