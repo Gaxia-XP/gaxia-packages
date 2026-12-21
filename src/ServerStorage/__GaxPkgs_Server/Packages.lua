@@ -401,6 +401,7 @@ local Packages: Types.PackageManifest = {
 			Name = "Round", Category = "Progression & live ops",
 			Description = "Rounds and waves: ordered phases with timers, several rounds per server, synced to clients.",
 			Server = { "Lib/RoundService" },
+			Replicated = { "Shared/Round" },
 			Requires = {},
 		},
 		-- ── Client systems ───────────────────────────────────

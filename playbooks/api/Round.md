@@ -7,7 +7,7 @@
 - Package: `Round` · Category: Progression & live ops
 - Starts at server boot: only when picked; otherwise the first time game code uses it
 - Installing it also installs: nothing else (only Core)
-- Check it is installed: `GaxiaServer.IsInstalled("Round")` on the server
+- Check it is installed: `GaxiaServer.IsInstalled("Round")` on the server; `Gaxia.IsInstalled("Round")` on the client
 
 ## `GaxiaServer.Round`
 
@@ -30,7 +30,7 @@ local Round = GaxiaServer.Round
 - `RoundClass.GoTo(self: Round, phase: string, wave: number?): ()`
   Ends the current phase ("skipped") and starts `phase`, at `wave` (default: the current wave).
 - `RoundClass.End(self: Round, result: any?): ()`
-  Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves are cleaned, the name is freed and Ended fires with `result`. Later calls do nothing.
+  Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves are cleaned, Result is sent to clients and Ended fires with `result`. Later calls do nothing. The MaxRounds slot is free at once; the name about 2 s later, when the round's state is removed.
 - `RoundClass.TimeLeft(self: Round): number`
   Seconds left in the current phase: math.huge when it has no limit, 0 when the round is not running.
 - `RoundClass.IsRunning(self: Round): boolean`
@@ -42,7 +42,7 @@ local Round = GaxiaServer.Round
 - `RoundClass.GetPlayers(self: Round): { Player }`
   The round's players (a copy).
 - `Round.new(def: RoundDef): Round`
-  Creates a round (not started: call round:Start()). Errors when the name is used by a live round, when Config.Round.MaxRounds rounds are live, or when the phases are wrong.
+  Creates a round (not started: call round:Start()). Errors when the name is used by a live round or by one that ended less than 2 s ago, when Config.Round.MaxRounds rounds are live, or when the phases are wrong.
 - `Round.Get(name: string): Round?`
   The live round with this name, or nil.
 - `Round.All(): { Round }`
@@ -105,5 +105,55 @@ export type Round = {
     AddPlayer: (self: Round, player: Player) -> (),
     RemovePlayer: (self: Round, player: Player) -> (),
     GetPlayers: (self: Round) -> { Player },
+}
+```
+
+## `Gaxia.Round`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/Round.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local Round = Gaxia.Round
+-- or, to get its types in your own ModuleScript: local Round = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.Round)
+```
+
+### Functions
+
+- `Round.Watch(name: string): View?`
+  The view of the round `name`. Waits up to 10 s for it to appear; nil when it does not (and always nil on the server). Watching the same round twice returns the same view.
+- `Round.Mine(): { View }`
+  Views of the live rounds whose players include the local player (empty on the server).
+
+### Signals
+
+Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
+
+- `Round.Added` — `Signal<string>`
+  (name) when a round appears on the server, also when a name is used again after its round ended
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type RoundState = {
+    phase: string,
+    wave: number,
+    endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
+    frozen: boolean,
+    players: { number }, -- UserIds, in join order
+}
+export type View = {
+    name: string,
+    Get: (self: View) -> RoundState,
+    TimeLeft: (self: View) -> number,
+    -- (state) once per boundary: phase, wave, time limit, players or freeze changed
+    Changed: Signal.Signal<RoundState>,
+    -- (result) once, when the round ends ("" when End was given no result)
+    Ended: Signal.Signal<string>,
 }
 ```

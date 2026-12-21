@@ -12,6 +12,11 @@
 -- Config.Round.CheckInterval seconds. A phase token (a number that grows at every
 -- boundary) makes late callbacks and dead phase handles do nothing.
 --
+-- Replication: from Start, each round mirrors itself into the Gaxia.State container
+-- "Round_<name>" (Phase, Wave, EndsAt, Frozen, Players, Result), written only at a
+-- boundary. End writes Result; the container is destroyed TEARDOWN_SECONDS later and only
+-- then is the name free again. Clients read it through Gaxia.Round (Shared/Round).
+--
 -- Lifecycle: the module body only defines things; it starts the first time it is used.
 -- ─────────────────────────────────────────────────────────────
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +31,13 @@ local Lifecycle = require(script.Parent.ServiceLifecycle)
 local Config    = require(script.Parent.Parent.Config)
 
 -- ── Types ──
+
+-- The part of a Gaxia.State object a round uses (ReplicatedState is required on first use, R7).
+type RoundState = {
+	Get: (self: any, key: string) -> any,
+	Set: (self: any, key: string, value: any) -> (),
+	Destroy: (self: any) -> (),
+}
 
 -- The value Trove.new() returns. (The exported Trove.Trove does not unify with it;
 -- see Client/TooltipSystem.)
@@ -95,12 +107,16 @@ type Private = {
 	pendingIndex: number?,
 	pendingWave: number?,
 	players: { Player },
+	state: RoundState?, -- the "Round_<name>" container, from Start
 }
 
 local RoundService = {}
 
 -- (round) whenever RoundService.new creates a round
 RoundService.Created = Signal.new() :: Signal.Signal<Round>
+
+-- ── Constants ──
+local TEARDOWN_SECONDS = 2 -- an ended round's container lives this long, so clients see Result
 
 -- ── State ──
 local private: { [Round]: Private } = {}
@@ -140,6 +156,28 @@ local function cleanTrove(round: Round, phase: string, trove: TroveObject): ()
 	end
 end
 
+-- Gaxia.State, required here and not at the top: R7 keeps it lazy in Lib modules.
+local function stateModule()
+	return require(Shared.ReplicatedState)
+end
+
+-- Writes one key of the round's container, only when its value changes.
+local function put(p: Private, key: string, value: any): ()
+	local state = p.state
+	if state ~= nil and state:Get(key) ~= value then
+		state:Set(key, value)
+	end
+end
+
+-- The players' UserIds, comma-separated, in join order ("" when none).
+local function playerIds(p: Private): string
+	local ids = table.create(#p.players)
+	for i, player in p.players do
+		ids[i] = tostring(player.UserId)
+	end
+	return table.concat(ids, ",")
+end
+
 -- The one place that adds or removes a player of a round; true when the set changed.
 local function changePlayers(p: Private, player: Player, add: boolean): boolean
 	local at = table.find(p.players, player)
@@ -148,21 +186,26 @@ local function changePlayers(p: Private, player: Player, add: boolean): boolean
 			return false
 		end
 		table.insert(p.players, player)
-		return true
+	else
+		if at == nil then
+			return false
+		end
+		table.remove(p.players, at)
 	end
-	if at == nil then
-		return false
-	end
-	table.remove(p.players, at)
+	put(p, "Players", playerIds(p))
 	return true
 end
 
--- The one place that frees a round's name and its MaxRounds slot (when its teardown is done).
+-- The one place that frees a round's name (when its teardown is done).
 local function release(round: Round): ()
 	if byName[round.name] == round then
 		byName[round.name] = nil
 	end
-	liveCount -= 1
+end
+
+-- The round, when it is live (created and not ended); nil otherwise.
+local function live(round: Round?): Round?
+	return if round ~= nil and private[round] ~= nil then round else nil
 end
 
 local function newHandle(round: Round, p: Private, token: number, trove: TroveObject): PhaseHandle
@@ -208,6 +251,9 @@ local function enterPhase(round: Round, p: Private, index: number, wave: number,
 	round.phase = def.name
 	round.wave = wave
 	round.endsAt = if def.length ~= nil then now() + def.length else nil
+	put(p, "Phase", round.phase)
+	put(p, "Wave", round.wave)
+	put(p, "EndsAt", round.endsAt or 0)
 
 	round.PhaseChanged:Fire(def.name, wave, reason)
 	if private[round] ~= p or p.token ~= token then
@@ -337,6 +383,14 @@ function RoundClass.Start(self: Round): ()
 		return
 	end
 	p.running = true
+	p.state = stateModule().Create(`Round_{self.name}`, {
+		Phase = self.phase,
+		Wave = self.wave,
+		EndsAt = 0,
+		Frozen = false,
+		Players = playerIds(p),
+		Result = "",
+	})
 	task.spawn(runLoop, self, p)
 	enterPhase(self, p, 1, 1, "")
 end
@@ -367,7 +421,8 @@ function RoundClass.GoTo(self: Round, phase: string, wave: number?): ()
 end
 
 -- Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves
--- are cleaned, the name is freed and Ended fires with `result`. Later calls do nothing.
+-- are cleaned, Result is sent to clients and Ended fires with `result`. Later calls do nothing.
+-- The MaxRounds slot is free at once; the name about 2 s later, when the round's state is removed.
 function RoundClass.End(self: Round, result: any?): ()
 	local p = private[self]
 	if p == nil then
@@ -388,7 +443,17 @@ function RoundClass.End(self: Round, result: any?): ()
 	end
 	cleanTrove(self, self.phase, self.trove)
 	cleanTrove(self, self.phase, self.roundTrove)
-	release(self)
+	liveCount -= 1
+	local state = p.state
+	if state ~= nil then
+		put(p, "Result", tostring(result or ""))
+		task.delay(TEARDOWN_SECONDS, function()
+			state:Destroy()
+			release(self)
+		end)
+	else
+		release(self)
+	end
 	self.Ended:Fire(result)
 end
 
@@ -444,7 +509,7 @@ end
 -- ── Public API ──
 
 -- Creates a round (not started: call round:Start()). Errors when the name is used by a
--- live round, when Config.Round.MaxRounds rounds are live, or when the phases are wrong.
+-- live round or by one that ended less than 2 s ago, when Config.Round.MaxRounds rounds are live, or when the phases are wrong.
 function RoundService.new(def: RoundDef): Round
 	assert(type(def) == "table", "[Round] new expects a table")
 	assert(type(def.name) == "string" and def.name ~= "", "[Round] new: name must be a non-empty string")
@@ -466,8 +531,12 @@ function RoundService.new(def: RoundDef): Round
 			`[Round] {name}/{phase.name}: nextPhase "{tostring(phase.nextPhase)}" is not a phase`
 		)
 	end
-	if byName[name] ~= nil then
-		error(`[Round] a round named "{name}" is still live; End it first or use another name`, 2)
+	local existing = byName[name]
+	if existing ~= nil then
+		if private[existing] ~= nil then
+			error(`[Round] a round named "{name}" is still live; End it first or use another name`, 2)
+		end
+		error(`[Round] a round named "{name}" ended less than {TEARDOWN_SECONDS} s ago; its name is free once its state is removed`, 2)
 	end
 	local max = Config.Round.MaxRounds
 	if liveCount >= max then
@@ -502,14 +571,16 @@ end
 
 -- The live round with this name, or nil.
 function RoundService.Get(name: string): Round?
-	return byName[name]
+	return live(byName[name])
 end
 
 -- Every live round (created and not ended).
 function RoundService.All(): { Round }
 	local out: { Round } = {}
 	for _, round in byName do
-		out[#out + 1] = round :: any -- (the old type solver sees two different Round types here)
+		if private[round :: any] ~= nil then
+			out[#out + 1] = round :: any -- (the old type solver sees two different Round types here)
+		end
 	end
 	return out
 end

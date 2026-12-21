@@ -613,6 +613,9 @@ GaxiaServer.Round.new(def: RoundDef): Round   → Round.md
 GaxiaServer.Round.Get(name: string): Round?   → Round.md
 GaxiaServer.Round.All(): { Round }   → Round.md
 GaxiaServer.Round.Created : Signal<Round>   → Round.md
+Gaxia.Round.Watch(name: string): View?   → Round.md
+Gaxia.Round.Mine(): { View }   → Round.md
+Gaxia.Round.Added : Signal<string>   → Round.md
 Gaxia.Input.Bind(name : string, keys : { InputKey }, callback : (name: string, state: ActionState) -> ()): ()   → Input.md
 Gaxia.Input.Unbind(name: string): ()   → Input.md
 Gaxia.Input.Rebind(name: string, newKeys: { InputKey }): boolean   → Input.md
