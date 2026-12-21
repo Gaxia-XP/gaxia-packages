@@ -372,6 +372,7 @@ local cancelButton = makeButton("CANCEL", bar)
 
 local highlight = Instance.new("Highlight") -- outlines the selected building
 highlight.FillTransparency = 1
+highlight.Enabled = false -- with no Adornee a Highlight outlines its Parent (here the whole Workspace)
 highlight.Parent = Workspace
 
 type Ghost = typeof(Placement.Ghost.new({}))
@@ -379,6 +380,9 @@ local ghost: Ghost? = nil
 local buildingId: string? = nil -- the object being built
 local movingId: string? = nil -- the placement being moved
 local selected: BasePart? = nil
+-- The cell the player chose (a tap, the end of a drag). The ghost also follows the mouse while it
+-- hovers, so on PC it moves on the way to PLACE: PLACE puts it back on this cell first.
+local chosenArea, chosenX, chosenZ = AREA, 0, 0
 local busy = false -- true while waiting for the server
 
 local function coins(): number
@@ -400,6 +404,7 @@ end
 local function selectBuilding(part: BasePart?)
 	selected = part
 	highlight.Adornee = part
+	highlight.Enabled = part ~= nil
 	if part then
 		status.Text = "Drag the building to move it"
 	end
@@ -410,6 +415,14 @@ local function showGhostState(valid: boolean, reason: string)
 		status.Text = if movingId then "Tap PLACE to move it here" else "Tap PLACE to build here"
 	else
 		status.Text = `Can't go here: {reason}`
+	end
+end
+
+local function rememberCell()
+	local current = ghost
+	if current then
+		local area, gx, gz = current:Get()
+		chosenArea, chosenX, chosenZ = area, gx, gz
 	end
 end
 
@@ -429,6 +442,7 @@ local function useGhost(newGhost: Ghost)
 	end)
 	local _area, _gx, _gz, _rot, valid, reason = newGhost:Get()
 	showGhostState(valid, reason)
+	rememberCell()
 	bar.Visible = true
 end
 
@@ -453,9 +467,19 @@ for _, item in BuildCatalog.LIST do
 end
 
 -- A tap with no ghost selects one of our buildings (or clears the selection).
+-- With a ghost, the tap chose a cell: remember it after the ghost moved there (task.defer).
 Pointer.Tap:Connect(function(pos: Vector2, _owner: string?)
 	if ghost == nil then
 		selectBuilding(buildingAt(pos))
+	else
+		task.defer(rememberCell)
+	end
+end)
+
+-- The end of a drag of the ghost also chooses its cell.
+Pointer.DragEnd:Connect(function(_pos: Vector2, owner: string?)
+	if owner == "PlacementGhost" and ghost ~= nil then
+		task.defer(rememberCell)
 	end
 end)
 
@@ -482,6 +506,7 @@ end)
 rotateButton.Activated:Connect(function()
 	local current = ghost
 	if current then
+		current:SetCell(chosenArea, chosenX, chosenZ) -- back from where the mouse took it
 		current:Rotate()
 	end
 end)
@@ -497,6 +522,7 @@ placeButton.Activated:Connect(function()
 	if current == nil or busy then
 		return
 	end
+	current:SetCell(chosenArea, chosenX, chosenZ) -- the chosen cell, not where the mouse passed last
 	local _area, gx, gz, rot, valid, reason = current:Get()
 	if not valid then
 		status.Text = `Can't go here: {reason}`
@@ -525,10 +551,10 @@ What it does: the rig pans on drags nobody owns and zooms on pinch and wheel. A 
 
 1. Press **Play** in Studio. Output shows `[TopDownBuilding] ready`, `[TopDownBuildingUI] ready`, and no red errors.
 2. Output shows `[TopDownBuilding] <YourName> got plot 1 (0 buildings rebuilt)`. The camera looks down at a plot: a sand strip (Beach) and grass (Land). The player list shows **Coins** 50.
-3. Click **House (10)**. A green box follows the mouse over the grass. Over the sand it turns red: the top says `Can't go here: outside zone`. Click **ROTATE**: the box turns.
-4. Put it on the grass and click **PLACE**. Output shows `[TopDownBuilding] <YourName> built House p_1 at <x>,<z> rot <r>`. An orange block appears and Coins go to 40.
+3. Click **House (10)**. A green box follows the mouse over the grass. Over the sand it turns red: the top says `Can't go here: outside zone`.
+4. Click the grass to drop the ghost there, click **ROTATE** (the box turns on that cell), then click **PLACE**. Output shows `[TopDownBuilding] <YourName> built House p_1 at <x>,<z> rot <r>`. An orange block appears and Coins go to 40.
 5. Click **Boat (5)** and place it on the sand. Try it on the grass first: red, `outside zone`. Try it over the House: red, `overlap`.
-6. Click the House: it gets an outline. Drag it: a ghost moves with the mouse and the camera stays still. Click **PLACE**: Output shows `[TopDownBuilding] <YourName> moved p_1 to <x>,<z> rot <r>`, with the same id `p_1`.
+6. Click the House: it gets an outline. Drag it and let go: a ghost moves with the mouse, the camera stays still, and the ghost stays where you let go. Click **PLACE**: Output shows `[TopDownBuilding] <YourName> moved p_1 to <x>,<z> rot <r>`, with the same id `p_1`.
 7. Drag empty ground: the camera pans and stops at the plot's edge. Turn the mouse wheel: it zooms. (Phone: **Test → Device** emulator, then pinch.)
 8. Build until you have under 10 Coins. The House ghost is red with `not enough Coins`.
 9. Stop, then press **Play** again. With **Enable Studio Access to API Services** on ([player-data](player-data.md)), Output shows `(N buildings rebuilt)` and the buildings stand where you left them.
@@ -553,7 +579,7 @@ What it does: the rig pans on drags nobody owns and zooms on pinch and wheel. A 
 - To let an object stand anywhere on the plot: leave out `Zones` in the `DefineObject` line for it.
 - To turn a plot: give `plotArea` a yawed corner, for example `CFrame.new(corner) * CFrame.Angles(0, math.pi, 0)`. Placement, the ghost and the floor follow the yaw. The camera `Bounds` above are for an unturned plot.
 - To change tap and drag limits: call `Gaxia.Pointer.Configure({ DragPixels = 14, TapSeconds = 0.25 })` before `StartRig`.
-- To confirm with a key on PC (the ghost follows the mouse, also on the way to **PLACE**): bind a key with `Gaxia.Input.Bind` that does what `placeButton.Activated` does.
+- On PC the ghost follows the mouse while it hovers; only a click or the end of a drag chooses the cell that **PLACE** uses. To confirm with a key instead: bind a key with `Gaxia.Input.Bind` that does what `placeButton.Activated` does.
 - To give a building back: call `Placement.Remove(player, id)` on the server, then refund. The `OnRemove` handler removes the part.
 
 ## See also
