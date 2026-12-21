@@ -1,0 +1,7 @@
+{
+  "description": "(zr) PollMatch claims: a party marked taken by a server that died is matched again later, a failed re-queue never clears a claim, a party that changed during a poll is not matched with its old size, and a retried re-queue keeps no stale claim",
+  "seconds": 330,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Stuck] ok" }]
+}

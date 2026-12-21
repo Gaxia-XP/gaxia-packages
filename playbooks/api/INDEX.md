@@ -113,6 +113,13 @@ Gaxia.NetProtocol.NewRequestCache(capacity: number?, ttlSeconds: number?): Reque
 Gaxia.NetProtocol.GetCached(cache: RequestCache, requestId: string, now: number?): any   → Core.NetProtocol.md
 Gaxia.NetProtocol.PutCached(cache: RequestCache, requestId: string, value: any, now: number?): ()   → Core.NetProtocol.md
 Gaxia.NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)   → Core.NetProtocol.md
+Gaxia.NetCodec.Encode(args: { [any]: any }, options: EncodeOptions?): (buffer, { any }?)   → Core.NetCodec.md
+Gaxia.NetCodec.MaxBytes(limits: DecodeLimits): number   → Core.NetCodec.md
+Gaxia.NetCodec.RefsBytes(list: { any }?): number   → Core.NetCodec.md
+Gaxia.NetCodec.WireRefs(list: { any }?): { [string]: any }?   → Core.NetCodec.md
+Gaxia.NetCodec.Decode(message: any, messageRefs: any, key: number?, limits: DecodeLimits?): ({ [any]: any }, number?)   → Core.NetCodec.md
+Gaxia.NetCodec.PackBatch(records: { BatchRecord }): (buffer, { [string]: any }?)   → Core.NetCodec.md
+Gaxia.NetCodec.UnpackBatch(packed: any, packedRefs: any): { BatchRecord }   → Core.NetCodec.md
 Gaxia.RemoteObfuscator.Encode(key: number, value: any, nonce: number?): { any }   → Core.RemoteObfuscator.md
 Gaxia.RemoteObfuscator.Decode(key: number, envelope: any, limits: DecodeLimits?): any   → Core.RemoteObfuscator.md
 GaxiaServer.Data.Get(player: Player, key: string?): any   → Data.md
@@ -151,6 +158,7 @@ GaxiaServer.Memory.IsUsingFallback(): boolean   → Memory.md
 GaxiaServer.Memory.MapSet(mapName: string, key: string, value: any, ttl: number, sortKey: number?): boolean   → Memory.md
 GaxiaServer.Memory.MapGet(mapName: string, key: string): any   → Memory.md
 GaxiaServer.Memory.MapRemove(mapName: string, key: string): boolean   → Memory.md
+GaxiaServer.Memory.MapUpdate(mapName: string, key: string, transform: (value: any, sortKey: number?) -> (any, number?), ttl: number): (boolean, any)   → Memory.md
 GaxiaServer.Memory.MapRange(mapName: string, count: number, ascending: boolean?): { MapRangeEntry }   → Memory.md
 GaxiaServer.Memory.QueueAdd(queueName: string, value: any, ttl: number, priority: number?): boolean   → Memory.md
 GaxiaServer.Memory.QueueRead(queueName: string, count: number): ({ any }, string?)   → Memory.md
@@ -521,7 +529,7 @@ GaxiaServer.Party.Join(player: any, partyId: string): (boolean, string)   → Pa
 GaxiaServer.Party.Leave(player: any): ()   → Party.md
 GaxiaServer.Party.Disband(leader: any): boolean   → Party.md
 GaxiaServer.Party.QueueForMatch(partyId: string, matchType: string, placeId: number): (boolean, string)   → Party.md
-GaxiaServer.Party.Unqueue(partyId: string, matchType: string): ()   → Party.md
+GaxiaServer.Party.Unqueue(partyId: string, matchType: string): (boolean, string?)   → Party.md
 GaxiaServer.Party.PollMatch(matchType: string, neededPlayers: number): MatchResult?   → Party.md
 GaxiaServer.Party.StartMatch(partyId: string, placeId: number): (boolean, any)   → Party.md
 GaxiaServer.Party.Invite(leader: any, targetUserId: number): (boolean, string?)   → Party.md

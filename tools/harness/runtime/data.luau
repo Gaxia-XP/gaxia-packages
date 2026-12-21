@@ -507,7 +507,19 @@ I.define("MemoryStoreSortedMap", {
 					table.insert(list, { key = k, value = deepCopy(e.value), sortKey = e.sortKey })
 				end
 			end
+			-- Roblox: number sort keys first, then string ones, then entries without one;
+			-- equal sort keys by key.
+			local function rank(e)
+				return if type(e.sortKey) == "number" then 1 elseif type(e.sortKey) == "string" then 2 else 3
+			end
 			table.sort(list, function(a, b)
+				local ra, rb = rank(a), rank(b)
+				if ra ~= rb then
+					return ra < rb
+				end
+				if ra < 3 and a.sortKey ~= b.sortKey then
+					return a.sortKey < b.sortKey
+				end
 				return a.key < b.key
 			end)
 			if direction == Enum.SortDirection.Descending then

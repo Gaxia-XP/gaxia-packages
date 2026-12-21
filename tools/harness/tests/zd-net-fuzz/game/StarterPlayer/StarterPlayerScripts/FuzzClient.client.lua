@@ -1,7 +1,7 @@
 -- An attacker's client: it has the codec, asks for its own session key, and fires
 -- the raw remote, so packets fail deep in the gateway and not only at the envelope.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Codec = require(ReplicatedStorage.__GaxPkgs.Shared.RemoteObfuscator)
+local Codec = require(ReplicatedStorage.__GaxPkgs.Shared.NetCodec)
 
 local NAME, SEED, TOTAL, VALID_EVERY = "FuzzTarget", 20261219, 10000, 50
 local rng = Random.new(SEED)
@@ -19,11 +19,18 @@ local function requestId(): string
 	sequence += 1
 	return "fuzz-" .. sequence
 end
+-- A packet is the remote call's arguments: { message, refs }.
 local function encode(...): any
-	return Codec.Encode(key, table.pack(...))
+	local message, refs =
+		Codec.Encode(table.pack(...), { key = key, nonce = rng:NextInteger(1, 0x7FFFFFFF) })
+	return { message, refs }
 end
+-- The handler counts these (id "valid"); mutants of them carry id "mutant".
 local function valid(): any
-	return encode({ requestId = requestId(), payload = { id = "sword", qty = 3 } })
+	return encode({ requestId = requestId(), payload = { id = "valid", qty = 3 } })
+end
+local function mutantBase(): any
+	return encode({ requestId = requestId(), payload = { id = "mutant", qty = 3 } })
 end
 local function pick(list: { any }): any
 	return list[rng:NextInteger(1, #list)]
@@ -57,47 +64,43 @@ local function junk(depth: number): any
 	return out
 end
 
--- Every encoded node of an envelope ({ tag, value }).
-local function nodesOf(node: any, out: { any }): { any }
-	table.insert(out, node)
-	if node[1] == 4 then
-		for _, entry in node[2] do
-			nodesOf(entry[1], out)
-			nodesOf(entry[2], out)
-		end
+-- Broken header: version, flags, nonce, length, or refs a client must not send.
+local function corruptHeader(): any
+	local packet = mutantBase()
+	local message = packet[1]
+	local roll = rng:NextInteger(1, 6)
+	if roll == 1 then
+		buffer.writeu8(message, 0, pick({ 0, 1, 3, 255 }))
+	elseif roll == 2 then
+		buffer.writeu8(message, 1, pick({ 0, 1, 2, 4, 255 }))
+	elseif roll == 3 then
+		buffer.writeu32(message, 2, pick({ 0, 0x80000000, 0xFFFFFFFF }))
+	elseif roll == 4 then
+		local cut = buffer.create(rng:NextInteger(0, buffer.len(message) - 1))
+		buffer.copy(cut, 0, message, 0, buffer.len(cut))
+		packet[1] = cut
+	elseif roll == 5 then
+		local longer = buffer.create(buffer.len(message) + rng:NextInteger(1, 8))
+		buffer.copy(longer, 0, message)
+		packet[1] = longer
+	else
+		packet[2] = { ["1"] = workspace }
 	end
-	return out
+	return packet
 end
 
-local function corruptEnvelope(): any
-	local envelope = valid()
-	local roll = rng:NextInteger(1, 4)
-	if roll == 1 then
-		envelope[1] = pick({ 0, 2, -1, "1", 0 / 0, true })
-	elseif roll == 2 then
-		envelope[2] = pick({ 0, -1, 1.5, 0 / 0, math.huge, 2 ^ 31, "7", true })
-	elseif roll == 3 then
-		envelope[4] = junk(3) or 1 -- (past slot 4 Roblox drops it: an array ends at its first nil)
-	else
-		envelope[3] = { junk(1) }
+-- Random bytes changed after the header (the masked body).
+local function corruptBody(): any
+	local packet = mutantBase()
+	local message = packet[1]
+	for _ = 1, rng:NextInteger(1, 3) do
+		buffer.writeu8(
+			message,
+			rng:NextInteger(6, buffer.len(message) - 1),
+			rng:NextInteger(0, 255)
+		)
 	end
-	return envelope
-end
-
-local function corruptNode(): any
-	local envelope = valid()
-	local node = pick(nodesOf(envelope[3], {}))
-	local roll = rng:NextInteger(1, 4)
-	if roll == 1 then
-		node[1] = (node[1] + rng:NextInteger(1, 9)) % 10
-	elseif roll == 2 then
-		node[2] = nil
-	elseif roll == 3 then
-		node[3] = 1
-	else
-		node[2] = if type(node[2]) == "table" then "x" else {}
-	end
-	return envelope
+	return packet
 end
 
 local function deep(levels: number): any
@@ -177,22 +180,26 @@ local badRequests: { () -> any } = {
 		return encode()
 	end,
 	function()
-		return encode({ payload = { id = "sword", qty = 3 } })
+		return encode({ payload = { id = "mutant", qty = 3 } })
 	end,
 	function()
-		return encode({ requestId = "", payload = { id = "sword", qty = 3 } })
+		return encode({ requestId = "", payload = { id = "mutant", qty = 3 } })
 	end,
 	function()
-		return encode({ requestId = "a b", payload = { id = "sword", qty = 3 } })
+		return encode({ requestId = "a b", payload = { id = "mutant", qty = 3 } })
 	end,
 	function()
-		return encode({ requestId = string.rep("a", 65), payload = { id = "sword", qty = 3 } })
+		return encode({ requestId = string.rep("a", 65), payload = { id = "mutant", qty = 3 } })
 	end,
 	function()
-		return encode({ requestId = requestId(), payload = { id = "sword", qty = 3 }, admin = true })
+		return encode({
+			requestId = requestId(),
+			payload = { id = "mutant", qty = 3 },
+			admin = true,
+		})
 	end,
 	function()
-		return encode({ requestId = requestId(), payload = { id = "sword", qty = 3 } }, "extra")
+		return encode({ requestId = requestId(), payload = { id = "mutant", qty = 3 } }, "extra")
 	end,
 }
 
@@ -205,11 +212,11 @@ for i = 1, TOTAL do
 	else
 		local roll = rng:NextInteger(1, 6)
 		if roll == 1 then
-			packet = junk(0)
+			packet = { junk(0), if rng:NextInteger(1, 4) == 1 then junk(1) else nil }
 		elseif roll == 2 then
-			packet = corruptEnvelope()
+			packet = corruptHeader()
 		elseif roll == 3 then
-			packet = corruptNode()
+			packet = corruptBody()
 		elseif roll == 4 then
 			packet = encode({ requestId = requestId(), payload = pick(badPayloads)() })
 		elseif roll == 5 then
@@ -218,7 +225,7 @@ for i = 1, TOTAL do
 			packet = lastValid -- replay
 		end
 	end
-	remote:FireServer(packet)
+	remote:FireServer(packet[1], packet[2])
 	if i % 5 == 0 then
 		task.wait(0.1) -- 50 a second: under the global rate limit, so every packet is decoded
 	end

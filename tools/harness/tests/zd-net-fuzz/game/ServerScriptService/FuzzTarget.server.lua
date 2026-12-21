@@ -2,7 +2,10 @@ local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local Guard = Gaxia.Guard
 
 local TOTAL, VALID = 10000, 200 -- same as FuzzClient
-local handled, wrong = 0, 0
+-- Controls carry id "valid". A random byte change can still form a valid request
+-- (id "mutant", or another string): the gateway may accept that, but it must pass
+-- the schema, and no control may be lost or run twice.
+local handled, controls, mutants = 0, 0, 0
 
 Gaxia.Net.Server.RegisterEvent("FuzzTarget", {
 	schema = Guard.strictInterface({ id = Guard.string, qty = Guard.integer }),
@@ -10,8 +13,10 @@ Gaxia.Net.Server.RegisterEvent("FuzzTarget", {
 	burst = 1000,
 	handler = function(_context, payload)
 		handled += 1
-		if payload.id ~= "sword" or payload.qty ~= 3 then
-			wrong += 1
+		if payload.id == "valid" and payload.qty == 3 then
+			controls += 1
+		else
+			mutants += 1
 		end
 	end,
 })
@@ -30,14 +35,13 @@ task.spawn(function()
 	end
 	table.sort(reasons)
 	local rateLimited = (metrics.reasons.GLOBAL_RATE or 0) + (metrics.reasons.RPC_RATE or 0)
-	local ok = handled == VALID
-		and wrong == 0
+	local ok = controls == VALID
 		and metrics.inFlight == 0
 		and rateLimited == 0
 		and metrics.received == TOTAL
-		and metrics.rejected == TOTAL - VALID
+		and metrics.rejected == TOTAL - handled
 	print(
-		`[Fuzz] {if ok then "ok" else "FAIL"}: received {metrics.received}, handled {handled} of {VALID} valid, wrong {wrong}, inFlight {metrics.inFlight}, {table.concat(
+		`[Fuzz] {if ok then "ok" else "FAIL"}: received {metrics.received}, handled {controls} of {VALID} valid (+{mutants} valid mutants), inFlight {metrics.inFlight}, {table.concat(
 			reasons,
 			" "
 		)}`

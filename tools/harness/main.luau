@@ -731,6 +731,11 @@ function harness.dataStore(mode)
 	assert(mode == "ok" or mode == "fail", 'harness.dataStore(mode): mode is "ok" or "fail"')
 	H.options.dataStore = mode
 end
+-- From now on every MemoryStore call works ("ok") or errors ("fail"), like --memorystore.
+function harness.memoryStore(mode)
+	assert(mode == "ok" or mode == "fail", 'harness.memoryStore(mode): mode is "ok" or "fail"')
+	H.options.memoryStore = mode
+end
 function harness.exists(path)
 	return findPath(path, nil) ~= nil
 end

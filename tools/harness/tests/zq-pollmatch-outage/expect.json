@@ -1,0 +1,6 @@
+{
+  "description": "(zq) a party queued while MemoryStore was down (kept on this server) is still matched once MemoryStore is back",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Outage] ok" }]
+}

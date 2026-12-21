@@ -37,7 +37,7 @@ local Packages: Types.PackageManifest = {
 		Replicated = {
 			"Features", "Shared/Constants", "Shared/Logger", "Shared/NetService", "Shared/Flags",
 			"Shared/ReplicatedState", "Shared/Serializer", "Shared/Signal", "Shared/Trove",
-			"Shared/NetProtocol", "Shared/RemoteObfuscator",
+			"Shared/NetProtocol", "Shared/NetCodec", "Shared/RemoteObfuscator",
 		},
 	},
 

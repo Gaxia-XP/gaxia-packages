@@ -1,0 +1,6 @@
+{
+  "description": "(zp) two PollMatch calls at once (two servers) never put the same party in two matches; a claim left by a server that died runs out",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Race] ok" }]
+}
