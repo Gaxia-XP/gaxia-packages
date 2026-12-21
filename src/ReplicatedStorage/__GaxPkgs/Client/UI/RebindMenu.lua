@@ -3,7 +3,7 @@
 -- RebindMenu.lua
 -- Location: ReplicatedStorage/__GaxPkgs/Client/UI/RebindMenu
 -- Purpose : The settings-menu side of input rebinding. InputManager already
---           does Bind/Rebind/IsHeld over ContextActionService, but there was no
+--           does Bind/Rebind/IsHeld over the Input Action System, but there was no
 --           way to (a) capture "press any key" from the player and (b) render
 --           the action↔key list with a live re-bind button. CaptureNext() grabs
 --           the next key/mouse/gamepad press (Esc cancels); Build() renders one
