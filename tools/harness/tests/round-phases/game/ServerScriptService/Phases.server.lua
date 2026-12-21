@@ -3,7 +3,8 @@
 local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Round = GaxiaServer.Round
 
-local TOLERANCE = 0.25 + 0.02 -- one check interval, plus a frame
+local CHECK = 0.25 -- Config.Round.CheckInterval
+local TOLERANCE = CHECK + 0.02 -- one check interval, plus a frame
 
 local failures: { string } = {}
 local running = 0
@@ -18,8 +19,9 @@ local function check(ok: boolean, what: string): ()
 	end
 end
 
-local function near(t: number?, want: number): boolean
-	return t ~= nil and math.abs(t - want) <= TOLERANCE
+-- `t` is `want`, or up to one check later per phase boundary before it.
+local function near(t: number?, want: number, boundaries: number?): boolean
+	return t ~= nil and t >= want - 0.02 and t <= want + (boundaries or 1) * CHECK + 0.02
 end
 
 local function case(name: string, fn: () -> ()): ()
@@ -54,7 +56,7 @@ case("order", function()
 	task.wait(6)
 	check(table.concat(seen, ",") == "A,B", `order: PhaseChanged A,B (got {table.concat(seen, ",")})`)
 	check(reasons[2] == "time", `order: B starts because A's time ran out (got {tostring(reasons[2])})`)
-	check(near(endedAt, 5), `order: Ended at about 5 s (got {tostring(endedAt)})`)
+	check(near(endedAt, 5, 2), `order: Ended at about 5 s (got {tostring(endedAt)})`)
 	check(endedWith == nil, `order: Ended with nil (got {tostring(endedWith)})`)
 	check(not r:IsRunning(), "order: IsRunning is false after the end")
 end)
@@ -115,17 +117,29 @@ case("loop", function()
 					exitPhase = rr.phase
 				end,
 			},
-			{ name = "Rest", length = 1, nextPhase = "Wave", nextWave = true },
+			{
+				name = "Rest",
+				length = 1,
+				nextPhase = "Wave",
+				nextWave = true,
+				onExit = function(rr, reason: string)
+					exitReason = reason
+					exitPhase = rr.phase
+				end,
+			},
 		},
 	})
 	r.Ended:Connect(function(result: any)
 		endedWith = result
 	end)
 	r:Start()
-	task.wait(6.5)
-	check(r.wave == 4 and r.phase == "Wave", `loop: wave 4 in Wave after 6.5 s (got {r.wave} {r.phase})`)
+	-- Wave 4 starts at 6 s, up to one check later per boundary (6): it holds at 7.6 s.
+	task.wait(7.6)
+	check(r.wave == 4, `loop: wave 4 after about 6 s (got {r.wave} {r.phase})`)
+	local current = r.phase
+	exitReason = nil
 	r:End("lost")
-	check(exitReason == "end" and exitPhase == "Wave", `loop: onExit of Wave gets "end" (got {tostring(exitReason)})`)
+	check(exitReason == "end" and exitPhase == current, `loop: onExit of {current} gets "end" (got {tostring(exitReason)} {tostring(exitPhase)})`)
 	check(endedWith == "lost", `loop: Ended gets "lost" (got {tostring(endedWith)})`)
 	check(not r:IsRunning(), "loop: not running after End")
 end)
@@ -214,8 +228,8 @@ case("handle", function()
 		},
 	})
 	r:Start()
-	task.wait(2.5)
-	check(r.wave == 2 and r.phase == "Wave", `handle: wave 2 at 2.5 s (got {r.wave} {r.phase})`)
+	task.wait(2.75)
+	check(r.wave == 2 and r.phase == "Wave", `handle: wave 2 at 2.75 s (got {r.wave} {r.phase})`)
 	local endsAt = r.endsAt
 	check(kept ~= nil and kept:IsCurrent() == false, "handle: the wave 1 handle is not current")
 	kept:Next()
@@ -317,9 +331,67 @@ case("troves", function()
 	task.wait(1.5)
 	check(phasePart ~= nil and phasePart.Parent == nil, "troves: the phase's Part is destroyed when the phase ends")
 	check(roundPart ~= nil and roundPart.Parent == workspace, "troves: the roundTrove Part survives the phase")
-	task.wait(1)
+	task.wait(1.25)
 	check(not r:IsRunning(), "troves: the round ended after T2")
 	check(roundPart ~= nil and roundPart.Parent == nil, "troves: the roundTrove Part is destroyed at End")
+end)
+
+-- 10. GoTo from onExit picks the next phase (and wave) instead of the default.
+case("gotoInExit", function()
+	local seen: { string } = {}
+	local r = Round.new({
+		name = "GotoInExit",
+		phases = {
+			{
+				name = "Play",
+				length = 1,
+				onExit = function(rr, reason: string)
+					if reason == "time" then
+						rr:GoTo("Lose", 3)
+					end
+				end,
+			},
+			{ name = "Win", length = 5 },
+			{ name = "Lose", length = 5 },
+		},
+	})
+	r.PhaseChanged:Connect(function(phase: string)
+		table.insert(seen, phase)
+	end)
+	r:Start()
+	task.wait(1.75)
+	check(table.concat(seen, ",") == "Play,Lose", `gotoInExit: Play then Lose (got {table.concat(seen, ",")})`)
+	check(r.phase == "Lose" and r.wave == 3, `gotoInExit: in Lose at wave 3 (got {r.phase} {r.wave})`)
+	r:End()
+end)
+
+-- 11. Every phase's clock starts when it starts: endsAt - start == length, and endsAt
+--     is never earlier than the moment the phase started (no catching up after a stall).
+case("clock", function()
+	local lengths = { A = 1, B = 0.5, C = 0 }
+	local bad: { string } = {}
+	local count = 0
+	local r = Round.new({
+		name = "Clock",
+		phases = {
+			{ name = "A", length = 1 },
+			{ name = "B", length = 0.5 },
+			{ name = "C", length = 0, nextPhase = "A", nextWave = true },
+		},
+	})
+	r.PhaseChanged:Connect(function(phase: string)
+		count += 1
+		local startedAt = now()
+		local endsAt = r.endsAt
+		if endsAt == nil or math.abs(endsAt - startedAt - lengths[phase]) > 1e-6 or endsAt < startedAt then
+			table.insert(bad, `{phase}: endsAt {tostring(endsAt)} started {startedAt}`)
+		end
+	end)
+	r:Start()
+	task.wait(5)
+	r:End()
+	check(count >= 6, `clock: phases advanced (got {count})`)
+	check(#bad == 0, `clock: endsAt = start + length ({table.concat(bad, "; ")})`)
 end)
 
 task.wait(1)

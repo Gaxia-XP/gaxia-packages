@@ -90,6 +90,9 @@ type Private = {
 	token: number, -- grows at every boundary
 	open: boolean, -- the current phase has not started to end
 	failed: boolean, -- the current phase's onEnter errored: hand over on the next check
+	-- a GoTo while the phase is ending (from onExit): the phase to start instead of the default
+	pendingIndex: number?,
+	pendingWave: number?,
 	players: { Player },
 }
 
@@ -168,7 +171,8 @@ local function newHandle(round: Round, p: Private, token: number, trove: TroveOb
 end
 
 -- The one place that changes phase, wave and endsAt.
-local function enterPhase(round: Round, p: Private, index: number, wave: number, startedAt: number, reason: string): ()
+-- The phase clock starts now, when the phase starts.
+local function enterPhase(round: Round, p: Private, index: number, wave: number, reason: string): ()
 	local def = p.def.phases[index]
 	p.token += 1
 	local token = p.token
@@ -177,7 +181,7 @@ local function enterPhase(round: Round, p: Private, index: number, wave: number,
 	p.failed = false
 	round.phase = def.name
 	round.wave = wave
-	round.endsAt = if def.length ~= nil then startedAt + def.length else nil
+	round.endsAt = if def.length ~= nil then now() + def.length else nil
 
 	round.PhaseChanged:Fire(def.name, wave, reason)
 	if private[round] ~= p or p.token ~= token then
@@ -198,13 +202,18 @@ end
 -- when given, otherwise the phase's nextPhase (or the next in order, or the end).
 local function advance(round: Round, p: Private, reason: string, index: number?, wave: number?): ()
 	if not p.open then
-		return -- already ending
+		-- The phase is already ending (a call from its onExit or a cleanup): a GoTo
+		-- replaces the phase that starts next; NextPhase keeps the default.
+		if index ~= nil then
+			p.pendingIndex = index
+			p.pendingWave = wave
+		end
+		return
 	end
 	local def = p.def.phases[p.index]
-	-- A phase that ran out of time hands over at its nominal end, so a chain of
-	-- timed phases does not drift by up to one check each.
-	local startedAt = if reason == "time" and round.endsAt ~= nil then round.endsAt else now()
 	p.open = false
+	p.pendingIndex = nil
+	p.pendingWave = nil
 	p.token += 1
 	local onExit = def.onExit
 	if onExit then
@@ -217,6 +226,11 @@ local function advance(round: Round, p: Private, reason: string, index: number?,
 		return -- onExit (or a cleanup) ended the round
 	end
 
+	if p.pendingIndex ~= nil then
+		index, wave = p.pendingIndex, p.pendingWave
+		p.pendingIndex = nil
+		p.pendingWave = nil
+	end
 	local nextIndex = index
 	local nextWave = wave or round.wave
 	if nextIndex == nil then
@@ -233,7 +247,7 @@ local function advance(round: Round, p: Private, reason: string, index: number?,
 		round:End(nil)
 		return
 	end
-	enterPhase(round, p, nextIndex, nextWave, startedAt, reason)
+	enterPhase(round, p, nextIndex, nextWave, reason)
 end
 
 -- endWhen runs protected and must not yield: a yield counts as an error.
@@ -298,7 +312,7 @@ function RoundClass.Start(self: Round): ()
 	end
 	p.running = true
 	task.spawn(runLoop, self, p)
-	enterPhase(self, p, 1, 1, now(), "")
+	enterPhase(self, p, 1, 1, "")
 end
 
 -- Ends the current phase ("skipped") and hands over as if it ended by itself.
