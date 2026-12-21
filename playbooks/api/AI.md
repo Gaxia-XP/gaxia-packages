@@ -32,13 +32,14 @@ local AI = GaxiaServer.AI
 - `AI.IsMoving(model: Model): boolean`
 - `AI.Roam(model: Model, center: Vector3, radius: number): () -> ()`
 - `AI.Follow(model: Model, target: Instance, opts: { Interval: number?, StopDistance: number? }?): () -> ()`
+  Every `Interval` seconds (default 0.5) the model gets a new path when the target moved, also while it is still walking the old one. Within `StopDistance` studs (default 6) it stops and OnReached fires; it walks again when the target moves away. Returns stop().
 
 ### Signals
 
 Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
 
 - `AI.OnReached` — `Signal<Model, Vector3>`
-  (model, target) after MoveTo walks the whole route (not when cancelled)
+  (model, target) after MoveTo walks the whole route (not when cancelled), or when Follow gets within StopDistance
 
 ### Types
 

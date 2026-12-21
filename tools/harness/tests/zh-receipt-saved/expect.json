@@ -1,0 +1,7 @@
+{
+  "description": "(zh) a developer product receipt is granted only once the purchase is saved: through a DataStore outage, a leave and a rejoin, and never twice",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Receipt] ok" }]
+}

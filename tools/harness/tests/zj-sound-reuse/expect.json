@@ -1,0 +1,6 @@
+{
+  "description": "(zj) a reused pooled Sound keeps nothing from its last use, and a Sound destroyed with its Parent is not reused",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Sound] ok" }]
+}

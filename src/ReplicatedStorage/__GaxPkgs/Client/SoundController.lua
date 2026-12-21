@@ -105,6 +105,15 @@ local currentMusic : Sound? = nil
 
 local SoundController = {}
 
+-- What a new Sound has for every property a caller may set (through props or on the Sound
+-- Play returns); acquire puts these back. SoundGroup and Parent are handled apart.
+local RESET_PROPERTIES : { string } = {
+	"Name", "Looped", "PlaybackSpeed", "TimePosition", "PlayOnRemove",
+	"RollOffMode", "RollOffMinDistance", "RollOffMaxDistance",
+	"PlaybackRegionsEnabled", "PlaybackRegion", "LoopRegion", "AcousticSimulationEnabled",
+}
+local defaultSound : any = Instance.new("Sound")
+
 -- ── Helpers ──
 
 -- Default category for Play() — we use sfx unless caller overrides via props.
@@ -134,9 +143,12 @@ local function acquire(category: Category): Sound
 	useCount[sound] = (useCount[sound] or 0) + 1
 	sound:SetAttribute(CATEGORY_ATTR, category)
 	-- Reset state so a recycled Sound doesn't leak prior config.
-	sound.Looped = false
-	sound.PlaybackSpeed = 1
-	sound.TimePosition = 0
+	if recycled then
+		for _, property in ipairs(RESET_PROPERTIES) do
+			(sound :: any)[property] = defaultSound[property]
+		end
+		sound.SoundGroup = nil
+	end
 	return sound
 end
 
@@ -164,10 +176,28 @@ local function release(sound: Sound): ()
 	end
 	-- Best-effort silence; future acquire() resets these too but pause now
 	-- ensures the sound doesn't keep ticking in the pool.
-	pcall(function()
+	-- Setting Parent fails for a Sound that was destroyed with the part it played on:
+	-- do not pool that one.
+	local alive = pcall(function()
 		sound:Stop()
+		sound:ClearAllChildren() -- sound effects the caller added
+		sound.Parent = poolFolder
 	end)
-	table.insert(pool.available, sound)
+	if alive then
+		table.insert(pool.available, sound)
+	end
+end
+
+-- Returns finish(), which stops and releases the Sound only while it is still in the use it
+-- has now. A fade-out may end after StopAll, when the pooled Sound plays something else.
+local function finisher(sound: Sound): (...any) -> ()
+	local use = useCount[sound]
+	return function(...: any)
+		if useCount[sound] == use then
+			pcall(function() sound:Stop() end)
+			release(sound)
+		end
+	end
 end
 
 -- Apply category mix to an intrinsic volume.
@@ -355,10 +385,7 @@ function SoundController.PlayMusic(soundId: string, fadeIn: number?): Sound
 		local fadeOutTween = TweenService:Create(prev, TweenInfo.new(fade, Enum.EasingStyle.Linear), {
 			Volume = 0,
 		})
-		fadeOutTween.Completed:Connect(function()
-			pcall(function() prev:Stop() end)
-			release(prev)
-		end)
+		fadeOutTween.Completed:Connect(finisher(prev))
 		fadeOutTween:Play()
 	end
 
@@ -379,10 +406,7 @@ function SoundController.StopMusic(fadeOut: number?): ()
 	local t = TweenService:Create(prev, TweenInfo.new(fade, Enum.EasingStyle.Linear), {
 		Volume = 0,
 	})
-	t.Completed:Connect(function()
-		pcall(function() prev:Stop() end)
-		release(prev)
-	end)
+	t.Completed:Connect(finisher(prev))
 	t:Play()
 end
 
