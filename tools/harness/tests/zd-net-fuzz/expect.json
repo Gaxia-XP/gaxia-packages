@@ -1,5 +1,5 @@
 {
-  "description": "(zd) 10,000 seeded malformed / replayed / schema-invalid requests from a client that knows the codec and its key: none reaches the handler, nothing errors, every valid control does",
+  "description": "(zd) 10,000 seeded malformed / replayed / schema-invalid buffer messages from a client that knows the codec and its key: only schema-valid requests reach the handler, nothing errors, every valid control does exactly once",
   "players": 1,
   "seconds": 240,
   "exit": 0,
