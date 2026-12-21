@@ -18,7 +18,7 @@ this framework uses a single rolling version until a public release cut.
 - Gaxia adds nothing on top: no enemy service and no replication of entities. Use jecs' own API
   (`Gaxia.Jecs.world()`, `world:component()`, `world:entity()`, `world:set`, `world:get`, `world:query`).
 - Framework checks: `luau-lsp analyze` of `src` now also passes `--ignore="**/Jecs.luau"` (the framework playbooks
-  show it) and selene skips the file, as for the vendored ProfileService: upstream code is not type-checked here.
+  show it) and selene and stylua skip the file, as for the vendored ProfileService: upstream code is not type-checked here.
 
 ### Changed — `Input` runs on the Input Action System
 
