@@ -18,6 +18,7 @@
 --   Gaxia.Party.QueueForMatch(pid, "Duel", placeId)
 --   local match = Gaxia.Party.PollMatch("Duel", 2)   -- {parties, accessCode, placeId}
 -- ─────────────────────────────────────────────────────────────
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- ── Dependencies ──
@@ -32,6 +33,11 @@ local InviteQueue     = require(script.Parent.InviteQueue)
 local FriendService   = require(script.Parent.FriendService)
 
 local POOL_TTL: number = 120
+-- PollMatch claims the parties of a match, then marks them taken, then removes them. Only the
+-- claim's holder can mark an entry taken, so two servers polling together cannot both take a
+-- party. A claim left by a server that died runs out after this. A taken mark lasts until the
+-- entry's queue time ends (expireAt), so a party is not matched again if its removal failed.
+local CLAIM_SECONDS: number = 30
 
 -- ── Types ──
 -- Party members / leaders are stored as `any`: tests pass MockPlayers (StartMatch
@@ -41,7 +47,19 @@ type Party = { id: string, leader: any, members: { any } }
 
 -- One queued party in the matchmaking pool (Memory sorted map value). Every server numbers
 -- its own parties, so `partyId` names a party only together with its server's `jobId`.
-export type PoolEntry = { partyId: string, jobId: string, memberIds: { number }, size: number, placeId: number }
+-- `claim` / `claimUntil` / `taken`: set while a PollMatch is taking the party (see
+-- claimEntry, takeEntry). `expireAt`: when the entry leaves the pool (os.time()).
+export type PoolEntry = {
+	partyId: string,
+	jobId: string,
+	memberIds: { number },
+	size: number,
+	placeId: number,
+	claim: string?,
+	claimUntil: number?,
+	taken: boolean?,
+	expireAt: number?,
+}
 -- PollMatch result: the parties that formed the match and the reserved server.
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 
@@ -215,6 +233,17 @@ local function poolKey(partyId: string): string
 	return `{game.JobId}:{partyId}`
 end
 
+-- A claim (or a taken mark) that has not run out.
+local function isClaimed(entry: any): boolean
+	return typeof(entry.claim) == "string" and (tonumber(entry.claimUntil) or 0) > os.time()
+end
+
+-- Its queue time is over (MemoryStore may keep it a little longer: a claim rewrites the TTL).
+local function isExpired(entry: any): boolean
+	local expireAt = tonumber(entry.expireAt)
+	return expireAt ~= nil and expireAt <= os.time()
+end
+
 function PartyService.QueueForMatch(
 	partyId: string,
 	matchType: string,
@@ -228,8 +257,28 @@ function PartyService.QueueForMatch(
 	for _, m in ipairs(p.members) do
 		table.insert(memberIds, m.UserId)
 	end
-	local entry: PoolEntry = { partyId = partyId, jobId = game.JobId, memberIds = memberIds, size = #p.members, placeId = placeId }
-	MemoryStore.MapSet(poolName(matchType), poolKey(partyId), entry, partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL), os.time())
+	local ttl = partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL)
+	local expireAt = os.time() + ttl
+	-- A PollMatch may be taking this party right now: keep its claim (not one that ran out),
+	-- so the party does not become free for a second match. MemoryStore may run this more
+	-- than once, so each call builds its own entry.
+	local ok = MemoryStore.MapUpdate(poolName(matchType), poolKey(partyId), function(current: any): (any, number?)
+		local entry: PoolEntry = {
+			partyId = partyId,
+			jobId = game.JobId,
+			memberIds = table.clone(memberIds),
+			size = #memberIds,
+			placeId = placeId,
+			expireAt = expireAt,
+		}
+		if typeof(current) == "table" and isClaimed(current) then
+			entry.claim, entry.claimUntil, entry.taken = current.claim, current.claimUntil, current.taken
+		end
+		return entry, os.time()
+	end, ttl)
+	if not ok then
+		return false, "MemoryStore failed" -- never overwrite blindly: that could clear another server's claim
+	end
 	return true, "ok"
 end
 
@@ -281,11 +330,75 @@ local function exactFill(sizes: { number }, needed: number): { number }?
 	return picked
 end
 
+
+
+-- Claims pool entry `key` for `token` (atomic, across servers). False when it is gone, or
+-- another poll holds a claim on it that has not run out.
+local function claimEntry(pool: string, key: string, token: string, ttl: number): boolean
+	local ok, written = MemoryStore.MapUpdate(pool, key, function(current: any, sortKey: number?): (any, number?)
+		if typeof(current) ~= "table" or isClaimed(current) or isExpired(current) then
+			return nil
+		end
+		current.claim = token
+		current.claimUntil = os.time() + CLAIM_SECONDS
+		current.taken = nil
+		return current, sortKey
+	end, ttl)
+	return ok and typeof(written) == "table" and written.claim == token
+end
+
+-- The same players as when the party was picked (a re-queue may have changed it since).
+local function samePlayers(a: any, b: any): boolean
+	if a.size ~= b.size or typeof(a.memberIds) ~= "table" or typeof(b.memberIds) ~= "table" then
+		return false
+	end
+	return table.concat(a.memberIds, ",") == table.concat(b.memberIds, ",")
+end
+
+-- Marks a claimed entry taken and renews the claim; returns the entry as written. Only the
+-- claim's holder can, and only while the party has the players it had when it was picked:
+-- nil when the claim ran out and another poll claimed it, the entry is gone, or it changed.
+local function takeEntry(pool: string, key: string, token: string, picked: any, ttl: number): any
+	local ok, written = MemoryStore.MapUpdate(pool, key, function(current: any, sortKey: number?): (any, number?)
+		if typeof(current) ~= "table" or current.claim ~= token or current.taken == true or not samePlayers(current, picked) then
+			return nil
+		end
+		current.taken = true
+		current.claimUntil = math.max(os.time() + CLAIM_SECONDS, tonumber(current.expireAt) or 0)
+		return current, sortKey
+	end, ttl)
+	if ok and typeof(written) == "table" and written.taken == true and written.claim == token then
+		return written
+	end
+	return nil
+end
+
+-- Gives back a claim (or a taken mark) that `token` holds: the match did not form.
+local function releaseEntry(pool: string, key: string, token: string, ttl: number): ()
+	MemoryStore.MapUpdate(pool, key, function(current: any, sortKey: number?): (any, number?)
+		if typeof(current) ~= "table" or current.claim ~= token then
+			return nil
+		end
+		current.claim = nil
+		current.claimUntil = nil
+		current.taken = nil
+		return current, sortKey
+	end, ttl)
+end
+
 -- Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can
--- make it; a party that would overfill it waits. When a match forms, remove those
--- parties from the pool, reserve a server, and return it.
+-- make it; a party that would overfill it waits. The parties are claimed first, so two
+-- servers polling at once never share one: when any claim fails, nothing is taken this time.
+-- When a match forms, remove those parties from the pool, reserve a server, and return it.
 function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
-	local pool = MemoryStore.MapRange(poolName(matchType), partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true) -- oldest first
+	local name = poolName(matchType)
+	local ttl = partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL)
+	local pool: { MemoryStore.MapRangeEntry } = {}
+	for _, row in ipairs(MemoryStore.MapRange(name, partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true)) do -- oldest first
+		if typeof(row.value) == "table" and not isClaimed(row.value) and not isExpired(row.value) then
+			table.insert(pool, row)
+		end
+	end
 	local sizes: { number } = {}
 	for i, row in ipairs(pool) do
 		local size = row.value.size
@@ -304,8 +417,31 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 		table.insert(chosenKeys, row.key)
 		placeId = row.value.placeId
 	end
+	local token = `{game.JobId}:{HttpService:GenerateGUID(false)}`
+	local held = 0
+	local function giveBack(): ()
+		for k = 1, held do
+			releaseEntry(name, chosenKeys[k], token, ttl)
+		end
+	end
+	for k, key in ipairs(chosenKeys) do
+		if not claimEntry(name, key, token, ttl) then
+			giveBack()
+			return nil -- another server is taking one of them: try again on the next poll
+		end
+		held = k
+	end
+	for k, key in ipairs(chosenKeys) do
+		local written = takeEntry(name, key, token, chosen[k], ttl)
+		if not written then
+			giveBack()
+			return nil
+		end
+		written.claim, written.claimUntil, written.taken = nil, nil, nil
+		chosen[k] = written -- what is in the pool now
+	end
 	for _, key in ipairs(chosenKeys) do
-		MemoryStore.MapRemove(poolName(matchType), key)
+		MemoryStore.MapRemove(name, key)
 	end
 	local accessCode = TeleportService.ReserveServer(placeId or 0)
 	PartyService.OnMatchFound:Fire(matchType, chosen, accessCode)

@@ -39,7 +39,7 @@ local Party = GaxiaServer.Party
 - `Party.QueueForMatch(partyId: string, matchType: string, placeId: number): (boolean, string)`
 - `Party.Unqueue(partyId: string, matchType: string): ()`
 - `Party.PollMatch(matchType: string, neededPlayers: number): MatchResult?`
-  Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can make it; a party that would overfill it waits. When a match forms, remove those parties from the pool, reserve a server, and return it.
+  Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can make it; a party that would overfill it waits. The parties are claimed first, so two servers polling at once never share one: when any claim fails, nothing is taken this time. When a match forms, remove those parties from the pool, reserve a server, and return it.
 - `Party.StartMatch(partyId: string, placeId: number): (boolean, any)`
 - `Party.Invite(leader: any, targetUserId: number): (boolean, string?)`
   The leader invites `targetUserId` (same server: OnInvite; else the InviteQueue). (false, why) on "invalid leader", "invalid target", "cannot invite self", ...
@@ -66,7 +66,17 @@ Connect with `:Connect(function(...) end)`; the parameters are the payload types
 Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
-export type PoolEntry = { partyId: string, jobId: string, memberIds: { number }, size: number, placeId: number }
+export type PoolEntry = {
+    partyId: string,
+    jobId: string,
+    memberIds: { number },
+    size: number,
+    placeId: number,
+    claim: string?,
+    claimUntil: number?,
+    taken: boolean?,
+    expireAt: number?,
+}
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 export type PendingInvite = {
     partyId: string,

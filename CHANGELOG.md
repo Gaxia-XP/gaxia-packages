@@ -53,6 +53,17 @@ this framework uses a single rolling version until a public release cut.
 - `Party.PollMatch` fills a match with exactly `neededPlayers`: it used to add parties until the total
   reached it, so 3 + 2 players could fill a 4-player match. It takes the oldest parties that can make an
   exact match; a party that would overfill it keeps waiting.
+- `Party.PollMatch` claims the parties of a match, then marks them taken (both atomic) before it removes
+  them, so two servers polling at once never put one party in two matches. When a claim fails it takes
+  nothing and returns nil; the next poll tries again. A claim left by a server that died runs out after
+  30 s. A party that was taken stays out of matches until its queue time ends, even when removing it
+  failed. `QueueForMatch` keeps such a claim when a party is queued again, and returns
+  `false, "MemoryStore failed"` when it cannot write the entry safely. A party that changed while a
+  poll was taking it is not matched with its old players. A party's time in the pool no longer grows
+  when a poll claims and releases it.
+- `Memory.MapUpdate(mapName, key, transform, ttl)`: changes one sorted-map entry atomically. When the
+  real store fails it returns false and writes no local copy, also during the 60 s after another call
+  failed. An entry this server kept during an outage is changed in place.
 - `Party` invites carry the server's `jobId` too. An invite queued on another server is still announced
   (`OnInvite`) but cannot be accepted here: before, the player could join this server's party with the
   same id (strangers), and it could replace a real invite from this server.

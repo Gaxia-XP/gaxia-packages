@@ -71,6 +71,29 @@ check(
 	picked(Party.PollMatch("g", 7)) == "g1,g2,g4",
 	"2, 3, 5, 2 for 7 players: an older party waits while a newer one is taken"
 )
+-- Queue order is the sort key, not the key: here the newest party has the smallest key.
+Memory.MapSet(
+	"mm2_k",
+	"z-old",
+	{ partyId = "old", jobId = "server", memberIds = { 1 }, size = 2, placeId = 1 },
+	120,
+	1
+)
+Memory.MapSet(
+	"mm2_k",
+	"m-mid",
+	{ partyId = "mid", jobId = "server", memberIds = { 2 }, size = 2, placeId = 1 },
+	120,
+	2
+)
+Memory.MapSet(
+	"mm2_k",
+	"a-new",
+	{ partyId = "new", jobId = "server", memberIds = { 3 }, size = 2, placeId = 1 },
+	120,
+	3
+)
+check(picked(Party.PollMatch("k", 4)) == "old,mid", "the parties queued first are not taken first")
 queue("h", { 2, 2 })
 local started = os.clock()
 check(

@@ -151,6 +151,7 @@ GaxiaServer.Memory.IsUsingFallback(): boolean   → Memory.md
 GaxiaServer.Memory.MapSet(mapName: string, key: string, value: any, ttl: number, sortKey: number?): boolean   → Memory.md
 GaxiaServer.Memory.MapGet(mapName: string, key: string): any   → Memory.md
 GaxiaServer.Memory.MapRemove(mapName: string, key: string): boolean   → Memory.md
+GaxiaServer.Memory.MapUpdate(mapName: string, key: string, transform: (value: any, sortKey: number?) -> (any, number?), ttl: number): (boolean, any)   → Memory.md
 GaxiaServer.Memory.MapRange(mapName: string, count: number, ascending: boolean?): { MapRangeEntry }   → Memory.md
 GaxiaServer.Memory.QueueAdd(queueName: string, value: any, ttl: number, priority: number?): boolean   → Memory.md
 GaxiaServer.Memory.QueueRead(queueName: string, count: number): ({ any }, string?)   → Memory.md

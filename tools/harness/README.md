@@ -85,6 +85,7 @@ local clicked, skipped = harness.clickAll(p, 0.5) -- click each button a player 
 harness.autoBuy(true)                     -- from now on, purchase prompts are "bought" 0.5 s later
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
+harness.memoryStore("fail")               -- the same for MemoryStore
 print(harness.runServer([[return game.Players.Player1:GetAttribute("Coins")]]))  -- Luau in the server world
 print(harness.runClient(p, [[return #game.Players.LocalPlayer.PlayerGui:GetChildren()]]))
 -- harness.chat(p, "/coins")                                    -- your command: type in chat
