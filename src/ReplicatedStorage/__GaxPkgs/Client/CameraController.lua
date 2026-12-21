@@ -335,6 +335,11 @@ function CameraController.StopRig(): ()
 		conn:Disconnect()
 	end
 	table.clear(rigConns)
+	-- A SetFOV tween started during the rig would overwrite the restored FOV.
+	if activeShakeFOVTween then
+		activeShakeFOVTween:Cancel()
+		activeShakeFOVTween = nil
+	end
 	local cam = getCamera()
 	cam.CameraType = rigSavedType
 	cam.FieldOfView = rigSavedFov

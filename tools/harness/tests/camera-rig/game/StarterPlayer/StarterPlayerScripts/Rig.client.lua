@@ -150,6 +150,17 @@ if pointerModule then
 	check(Camera.GetZoom() == 50, "pointer: StopRig disconnected Zoom")
 end
 
+-- A SetFOV tween started during the rig does not overwrite the FOV StopRig restored.
+do
+	local fovBefore = cam.FieldOfView
+	Camera.StartRig({ Pitch = 50, Yaw = 0, Focus = Vector3.zero, Zoom = { Min = 40, Max = 140, Start = 90 } })
+	Camera.SetFOV(fovBefore + 30, 0.3)
+	task.wait(0.05)
+	Camera.StopRig()
+	task.wait(0.5)
+	check(near(cam.FieldOfView, fovBefore), `fov tween: FOV is {cam.FieldOfView} after StopRig, want {fovBefore}`)
+end
+
 -- Zoom.Min > Zoom.Max errors before the camera is touched.
 do
 	local typeBefore, fovBefore = cam.CameraType, cam.FieldOfView
