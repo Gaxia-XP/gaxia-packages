@@ -662,6 +662,12 @@ local Packages: Types.PackageManifest = {
 			Requires = {},
 		},
 		{
+			Name = "Jecs", Category = "Shared utilities",
+			Description = "Fast entity component system (jecs v1.0.15).",
+			Replicated = { "Shared/Jecs" },
+			Requires = {},
+		},
+		{
 			Name = "Theme", Category = "Shared utilities",
 			Description = "UI design tokens (colour, font, spacing, radius).",
 			Replicated = { "Shared/Theme" },

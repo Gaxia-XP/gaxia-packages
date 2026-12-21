@@ -1,0 +1,7 @@
+{
+  "description": "(zw) Gaxia.Jecs loads on server and client; world, component, set/get and query work",
+  "exit": 0,
+  "seconds": 10,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Jecs] server ok" }, { "contains": "[Jecs] client ok" }]
+}

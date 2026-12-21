@@ -1,3 +1,6 @@
 # Vendored third-party module (loleris/MadStudio ProfileService, MIT) — keep it
 # byte-for-byte as shipped upstream; do not reformat.
 **/DataManager/ProfileService.lua
+
+# jecs (Ukendio, MIT) is vendored the same way: keep it byte-for-byte upstream.
+**/Shared/Jecs.luau
