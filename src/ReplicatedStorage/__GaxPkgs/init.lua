@@ -119,6 +119,7 @@ export type GaxiaPackage = {
 	Tooltip  : typeof(require(script.Client.TooltipSystem)),
 	Cutscene : typeof(require(script.Client.CutsceneSystem)),
 	Prompt   : typeof(require(script.Client.PromptManager)),
+	Pointer  : typeof(require(script.Client.Pointer)),
 
 	-- ── Convenience helpers ──
 	Tween : (instance: Instance, info: TweenInfo, props: { [string]: any }) -> Tween,
@@ -147,6 +148,7 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Tooltip      = "TooltipSystem",
 	Cutscene     = "CutsceneSystem",
 	Prompt       = "PromptManager",
+	Pointer      = "Pointer",
 }
 
 -- Maps short shared-side keys to their full ModuleScript names. Lets callers

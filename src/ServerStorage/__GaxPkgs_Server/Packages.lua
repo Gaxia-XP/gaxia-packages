@@ -419,6 +419,12 @@ local Packages: Types.PackageManifest = {
 			Requires = {},
 		},
 		{
+			Name = "Pointer", Category = "Client systems",
+			Description = "Tap, drag and pinch/wheel zoom for mouse and touch, with grabbers.",
+			Replicated = { "Client/Pointer", "Shared/PointerGestures" },
+			Requires = {},
+		},
+		{
 			Name = "Sound", Category = "Client systems",
 			Description = "Pooled sound playback with a 3-bus mixer.",
 			Replicated = { "Client/SoundController" },

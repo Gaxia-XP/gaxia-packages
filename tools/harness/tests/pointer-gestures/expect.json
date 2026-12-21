@@ -1,0 +1,9 @@
+{
+  "description": "(pointer-gestures) the Pointer tracker: tap vs drag, a hold that is neither, owner on every event, Claim mid-drag, and a pinch blocking presses until every finger lifts",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Gestures] ok", "world": "client:Player1" }],
+  "notPrints": ["[Gestures] FAIL"]
+}

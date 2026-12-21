@@ -131,6 +131,7 @@ If something is not on these pages, it does not exist — do not guess names.
 |---|---|---|
 | [Input](Input.md) |  | Keybinds for keyboard, mouse and gamepad, with rebinding. |
 | [Camera](Camera.md) |  | Camera shake and FOV tweens. |
+| [Pointer](Pointer.md) |  | Tap, drag and pinch/wheel zoom for mouse and touch, with grabbers. |
 | [Sound](Sound.md) |  | Pooled sound playback with a 3-bus mixer. |
 | [Effects](Effects.md) |  | Pooled particle / beam / trail bursts. |
 | [Dialog](Dialog.md) |  | Branching NPC dialog with typewriter text and choices. |

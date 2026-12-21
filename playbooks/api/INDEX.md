@@ -645,6 +645,21 @@ Gaxia.Camera.GetCamera(): Camera   → Camera.md
 Gaxia.Camera.Shake(intensity: number, duration: number): ()   → Camera.md
 Gaxia.Camera.SetFOV(fov: number, duration: number?): ()   → Camera.md
 Gaxia.Camera.ResetFOV(duration: number?): ()   → Camera.md
+Gaxia.Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()   → Pointer.md
+Gaxia.Pointer.Claim(name: string): ()   → Pointer.md
+Gaxia.Pointer.Configure(opts: PointerOptions): ()   → Pointer.md
+Gaxia.Pointer.SetEnabled(on: boolean): ()   → Pointer.md
+Gaxia.Pointer.IsEnabled(): boolean   → Pointer.md
+Gaxia.Pointer.ToWorldPlane(screenPos: Vector2, y: number): Vector3?   → Pointer.md
+Gaxia.Pointer.Raycast(screenPos: Vector2, params: RaycastParams?): RaycastResult?   → Pointer.md
+Gaxia.PointerGestures.new(dragPixels: number, tapSeconds: number): Tracker   → Pointer.md
+Tracker.SetLimits(self: Tracker, dragPixels: number, tapSeconds: number): ()   → Pointer.md
+Tracker.Begin(self: Tracker, pos: Vector2, t: number, owner: string?): { GestureEvent }   → Pointer.md
+Tracker.Move(self: Tracker, pos: Vector2, t: number): { GestureEvent }   → Pointer.md
+Tracker.End(self: Tracker, pos: Vector2, t: number): { GestureEvent }   → Pointer.md
+Tracker.Claim(self: Tracker, owner: string, pos: Vector2): { GestureEvent }   → Pointer.md
+Tracker.CancelForPinch(self: Tracker): { GestureEvent }   → Pointer.md
+Tracker.SetFingers(self: Tracker, n: number): ()   → Pointer.md
 Gaxia.Sound.Preload(soundIds: { string }): ()   → Sound.md
 Gaxia.Sound.Play(soundId: string, props: SoundProps?): Sound   → Sound.md
 Gaxia.Sound.PlayOnce(soundId: string, props: SoundProps?): ()   → Sound.md
