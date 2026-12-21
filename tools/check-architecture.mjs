@@ -72,13 +72,19 @@ const report = (file, loc, rule, msg) => {
   violations.push(`${file}:${line}: [${rule}] ${msg}`)
 }
 
+// Repo-relative paths always use `/`: the rules and allow-lists below match `/Lib/`, `/AntiCheat/`, …
+// (on Windows path.relative gives `\`, and every Lib/AntiCheat rule was silently skipped).
+function toPosix(p) {
+  return p.split(path.sep).join('/')
+}
+
 function listFiles(dir) {
   const out = []
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name)
       if (e.isDirectory()) walk(p)
-      else if (/\.luau?$/.test(e.name)) out.push(path.relative(ROOT, p))
+      else if (/\.luau?$/.test(e.name)) out.push(toPosix(path.relative(ROOT, p)))
     }
   }
   if (fs.existsSync(path.join(ROOT, dir))) walk(path.join(ROOT, dir))
@@ -300,7 +306,7 @@ function checkApiPages() {
 
 const args = process.argv.slice(2)
 const complete = args.includes('--complete')
-const explicit = args.filter((a) => !a.startsWith('--')).map((f) => path.relative(ROOT, path.resolve(f)))
+const explicit = args.filter((a) => !a.startsWith('--')).map((f) => toPosix(path.relative(ROOT, path.resolve(f))))
 const ctx = { complete, defineNames: new Map() }
 const files = explicit.length ? explicit : [
   ...listFiles(`${SERVER}/Lib`), ...listFiles(`${SERVER}/AntiCheat`),

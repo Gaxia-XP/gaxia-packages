@@ -144,7 +144,7 @@ No flags means the game is ready for Step 4. A flag during normal play is a fals
 | `Speed`, `Fly`, `NoClip`, `Teleport`, `Heartbeat`, `WorldBounds` | same as the reason | Yes |
 | `Heuristic:SustainedSpeed` / `HumanoidState:<kind>` | `Heuristic` / `HumanoidState` (off by default) | Yes |
 | `StatTamper` | `Stat` | Yes |
-| `Backpack`, `ToolDupe`, `Combat`, `Animation`, `RemoteRate` | same as the reason | Yes |
+| `Backpack`, `ToolDupe`, `Combat`, `Animation` | same as the reason | Yes |
 | `ClientReport:<kind>` | `ExploitSig` | Yes |
 | `RemoteRate:<remote>`, `RemoteValidation:<remote>` | your `Net` remotes ([04-client-server](../start/04-client-server-communication.md)) | No: always on |
 

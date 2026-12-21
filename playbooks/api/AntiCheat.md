@@ -93,7 +93,6 @@ export type DetectorAccess = {
     Heuristic: typeof(require(script.HeuristicDetector))?,
     HumanoidState: typeof(require(script.HumanoidStateGuard))?,
     NoClip: typeof(require(script.NoClipDetector))?,
-    RemoteRate: typeof(require(script.RemoteRateLimiter))?,
     RemoteTrap: typeof(require(script.RemoteTrap))?,
     Speed: typeof(require(script.SpeedDetector))?,
     Stat: typeof(require(script.StatGuard))?,
@@ -269,27 +268,6 @@ local NoClip = GaxiaServer.AntiCheat.NoClip   -- nil if this detector is not loa
 - `NoClip.Name = "NoClip"`
 
 _Game code does not call this detector: the AntiCheat orchestrator runs it. Tune it in `GaxiaServer.Config.AntiCheat` (its section has Enabled, Severity and thresholds) and turn it on or off with `GaxiaServer.AntiCheat.SetDetectorEnabled`._
-
-## `GaxiaServer.AntiCheat.RemoteRate`
-
-- Runs: **server only (Script / server ModuleScript); an AntiCheat detector**
-- Source: `src/ServerStorage/__GaxPkgs_Server/AntiCheat/RemoteRateLimiter.lua`
-
-Get it:
-
-```lua
-local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
-local RemoteRate = GaxiaServer.AntiCheat.RemoteRate   -- nil if this detector is not loaded
-```
-
-### Functions
-
-- `RemoteRate.Wrap(remote: RemoteEvent): RemoteEvent`
-  Wrap a single RemoteEvent: every server-side OnServerEvent handler is now gated by token availability. Returns the same RemoteEvent for chaining.
-
-### Fields
-
-- `RemoteRate.Name = "RemoteRate"`
 
 ## `GaxiaServer.AntiCheat.RemoteTrap`
 

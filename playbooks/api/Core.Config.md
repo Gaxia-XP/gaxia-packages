@@ -139,7 +139,6 @@ export type AntiCheatConfig = {
     Fly: { VelocityThreshold: number, Enabled: boolean?, Severity: Severity },
     NoClip: { RaycastInterval: number, Enabled: boolean?, Severity: Severity },
     Teleport: { MaxDelta: number, WhitelistGraceSeconds: number, Enabled: boolean?, Severity: Severity },
-    RemoteRate: { Enabled: boolean?, Severity: Severity },
     -- Optional: RemoteTrap (honeypot / wrong-direction remotes) always flags "hard".
     RemoteTrap: { Enabled: boolean? }?,
     Stat: { Enabled: boolean?, Severity: Severity },
@@ -208,7 +207,6 @@ export type AntiCheatConfig = {
 	Fly: { VelocityThreshold: number, Enabled: boolean?, Severity: Severity },
 	NoClip: { RaycastInterval: number, Enabled: boolean?, Severity: Severity },
 	Teleport: { MaxDelta: number, WhitelistGraceSeconds: number, Enabled: boolean?, Severity: Severity },
-	RemoteRate: { Enabled: boolean?, Severity: Severity },
 	-- Optional: RemoteTrap (honeypot / wrong-direction remotes) always flags "hard".
 	RemoteTrap: { Enabled: boolean? }?,
 	Stat: { Enabled: boolean?, Severity: Severity },
@@ -270,7 +268,6 @@ local AntiCheat: AntiCheatConfig = {
 	Fly           = { VelocityThreshold   = 30,                                    Severity = "soft" },
 	NoClip        = { RaycastInterval     = 1,                                     Severity = "soft" },
 	Teleport      = { MaxDelta            = 50, WhitelistGraceSeconds = 2,         Severity = "hard" },
-	RemoteRate    = {                                                               Severity = "soft" },
 	Stat          = {                                                               Severity = "hard" },
 	ToolDupe      = {                                                               Severity = "hard" },
 	Animation     = {                                                               Severity = "soft" },
