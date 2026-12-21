@@ -120,7 +120,7 @@ function startPlot(plot: Plot, player: Player)
 				return -- the player left; the plot is already free
 			end
 			task.delay(RESTART_SECONDS, function()
-				if plot.owner == player then -- still here: play again from wave 1
+				if plot.owner == player and player.Parent == Players then -- still in the game: play again from wave 1
 					startPlot(plot, player)
 				end
 			end)
@@ -256,6 +256,7 @@ What it does: `Mine()` returns only rounds that list this player, so each player
 | One round for the whole server with every plot in it | One `Round.new` per plot, named after the plot | Each player starts, wins and loses on their own clock. A player who joins late starts at once. |
 | `Round.new` again right after the round ended | `task.delay(RESTART_SECONDS, ...)` (more than 2 s) | The name stays taken about 2 s after `End`, so the clients see the result first. `Round.new` errors until then. |
 | `plot.owner = nil` at once when the player leaves, and `plot.owner = player` before `Round.new` | Free the plot after `FREE_SECONDS` (2.5 s); set `plot.owner` only once `startPlot` worked | A player who joins within 2 s would get the plot, `Round.new` would error on the taken name, and the plot would stay owned with no round. |
+| The restart checks only `plot.owner == player` | `plot.owner == player and player.Parent == Players` | The plot stays owned 2.5 s after its player left. A restart in that time would make a round for a player who is gone, and nothing would end it. |
 | `Gaxia.Round.Watch("Plot1")` in WaveHud | `Gaxia.Round.Mine()[1]` | The player does not know their plot's name. `Mine()` finds the rounds that list them. |
 | A countdown in WaveHud with its own `task.wait(1)` and a number it lowers | `view:TimeLeft()` | Each client would count on its own and drift from the server. |
 
