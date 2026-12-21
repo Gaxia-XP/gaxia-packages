@@ -1,0 +1,7 @@
+harness.advance(1)
+harness.join("Ann", 7001)
+harness.advance(2)
+harness.join("Bob", 7002)
+harness.advance(2)
+harness.join("Cara", 7003)
+harness.advance(4)

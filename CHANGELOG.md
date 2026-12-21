@@ -66,6 +66,31 @@ this framework uses a single rolling version until a public release cut.
   loads inside an `__index` metamethod now fails with `thread is not yieldable`. It also accepts
   `Enum.KeyCode.Unknown`, and its tracebacks hide its own files on Windows.
 
+### Fixed — bugs found while comparing with other libraries
+
+- `Party` matchmaking: the shared pool is keyed by server and party. Every server has a `party_1`, so a
+  party could replace or remove another server's in the queue. Pool entries have a new field `jobId`:
+  in `PollMatch` / `OnMatchFound`, `partyId` names a party only together with it. The pool has a new
+  name, so servers of the old and the new version do not match with each other during an update.
+- `Party.PollMatch` fills a match with exactly `neededPlayers`: it used to add parties until the total
+  reached it, so 3 + 2 players could fill a 4-player match. It takes the oldest parties that can make an
+  exact match; a party that would overfill it keeps waiting.
+- `Party` invites carry the server's `jobId` too. An invite queued on another server is still announced
+  (`OnInvite`) but cannot be accepted here: before, the player could join this server's party with the
+  same id (strangers), and it could replace a real invite from this server.
+- `Guard.array` rejects a table with any other key than 1..n. Such values used to pass unchecked.
+- `State.SetTable` / `Serializer` keep tables that JSON cannot hold: number keys such as a UserId, list
+  items mixed with named keys, and lists with gaps. An entry whose key cannot be stored (an Instance, an
+  EnumItem) is left out with a warning. Other tables are stored as before. If you save
+  `Serializer` output, a server on an older version reads such a table as `{ __t = "Map", ... }`.
+- `AI.MoveTo` returns false, and `OnReached` does not fire, when the model gets stuck (Roblox's 8 s
+  timeout, with no progress). It used to walk on and report that it arrived.
+- `UI.Motion`: an interrupted `FadeOut` no longer hides the GUI; `SlideIn` and `Shake` called again
+  mid-way end at the GUI's own position.
+- `Component`: the fixes of sleitnick/component 2.4.10, one of them a memory leak (an instance that
+  `ShouldConstruct` refused was never released).
+- `Promise.retry` / `retryWithDelay` also retry a callback that throws.
+
 ### Added — anti-cheat tests (`node tools/run-game.mjs --self-test`)
 
 - `zd-net-fuzz`: 10,000 seeded malformed, replayed or schema-invalid requests; none reaches a handler.

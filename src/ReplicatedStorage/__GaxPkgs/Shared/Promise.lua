@@ -1,5 +1,7 @@
 --[[
 	An implementation of Promises similar to Promise/A+.
+	Differs from upstream: Promise.retry and retryWithDelay also retry a callback that
+	throws (upstream pull request #100).
 ]]
 
 local ERROR_NON_PROMISE_IN_LIST = "Non-promise value passed into %s at index %s"
@@ -1851,7 +1853,7 @@ function Promise.retry(callback, times, ...)
 
 	local args, length = { ... }, select("#", ...)
 
-	return Promise.resolve(callback(...)):catch(function(...)
+	return Promise.try(callback, ...):catch(function(...)
 		if times > 0 then
 			return Promise.retry(callback, times - 1, unpack(args, 1, length))
 		else
@@ -1880,7 +1882,7 @@ function Promise.retryWithDelay(callback, times, seconds, ...)
 
 	local args, length = { ... }, select("#", ...)
 
-	return Promise.resolve(callback(...)):catch(function(...)
+	return Promise.try(callback, ...):catch(function(...)
 		if times > 0 then
 			Promise.delay(seconds):await()
 
