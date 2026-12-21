@@ -52,7 +52,7 @@ local Placement = GaxiaServer.Placement
 - `Placement.GetPlacements(player: Player): { Placement }`
   The player's saved placements in assigned areas (hidden ones are left out); each has its `area`.
 - `Placement.Rebuild(player: Player): number`
-  Replay every saved placement in assigned areas through OnPlace (call on join after data loads and the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base).
+  Replay every saved placement in assigned areas through OnPlace (call on join after data loads and the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base). It also writes the player's state container, which is empty if the areas were assigned before the data loaded.
 
 ### Signals
 

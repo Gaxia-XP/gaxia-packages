@@ -344,7 +344,9 @@ end
 
 -- Replay every saved placement in assigned areas through OnPlace (call on join after data loads and
 -- the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base).
+-- It also writes the player's state container, which is empty if the areas were assigned before the data loaded.
 function PlacementService.Rebuild(player: Player): number
+	replicate(player)
 	local list = PlacementService.GetPlacements(player)
 	for _, placement in ipairs(list) do
 		PlacementService.OnPlace:Fire(player, placement)
