@@ -3,16 +3,19 @@
 -- Module:   InputManager
 -- Location: ReplicatedStorage/__GaxPkgs/Client/InputManager
 -- Purpose:  Unified keybind manager for keyboard / mouse / gamepad.
---           Wraps ContextActionService so game code can declare
---           named actions ("Jump", "Sprint", "Interact") once and
---           freely rebind keys later (settings menu rebinds).
---           Exposes a Signal so other systems can react to ANY
---           bound action without each registering their own
---           ContextActionService callback.
+--           Built on Roblox's Input Action System: each named action
+--           ("Jump", "Sprint", "Interact") is a Bool InputAction with one
+--           InputBinding per key, inside one InputContext ("GaxiaInput")
+--           under the local player. Game code declares an action once
+--           and can rebind its keys later (settings menu rebinds).
+--           Exposes a Signal so other systems can react to ANY bound
+--           action without connecting to each InputAction.
 -- ─────────────────────────────────────────────────────────────
 
-local ContextActionService = game:GetService("ContextActionService")
-local RunService           = game:GetService("RunService")
+local Players          = game:GetService("Players")
+local RunService       = game:GetService("RunService")
+local TextChatService  = game:GetService("TextChatService")
+local UserInputService = game:GetService("UserInputService")
 
 -- ── Dependencies ──
 -- Shared/Signal directly (pure; no loader round-trip, and the Signal type flows
@@ -48,11 +51,27 @@ if not RunService:IsClient() then
 	return ({} :: any) :: InputManagerType
 end
 
+-- The Input Action System binds mouse buttons and touch by KeyCode. Keys given
+-- as these UserInputTypes are bound with the matching KeyCode.
+local USER_INPUT_KEYCODES: { [Enum.UserInputType]: Enum.KeyCode } = {
+	[Enum.UserInputType.MouseButton1] = Enum.KeyCode.MouseLeftButton,
+	[Enum.UserInputType.MouseButton2] = Enum.KeyCode.MouseRightButton,
+	[Enum.UserInputType.MouseButton3] = Enum.KeyCode.MouseMiddleButton,
+	[Enum.UserInputType.Touch]        = Enum.KeyCode.TouchPosition,
+}
+-- Every UserInputType, to tell a key's enum apart (any other is a KeyCode).
+local IS_USER_INPUT_TYPE: { [EnumItem]: boolean } = {}
+for _, item in Enum.UserInputType:GetEnumItems() do
+	IS_USER_INPUT_TYPE[item] = true
+end
+
 -- ── State ──
--- bindings[name] holds the *user-facing* record. We re-register with CAS on
--- Rebind by Unbind+Bind under the hood, so we only need one source of truth.
+-- bindings[name] holds the *user-facing* record (keys as the caller gave them).
+-- actions[name] holds the InputAction built for it and its two connections.
 local bindings : { [string]: InputBinding } = {}
+local actions  : { [string]: { action: InputAction, connections: { RBXScriptConnection } } } = {}
 local held     : { [string]: boolean } = {}
+local context  : InputContext? = nil
 
 -- (name, state)
 local OnAction = Signal.new() :: Signal.Signal<string, ActionState>
@@ -62,40 +81,56 @@ InputManager.OnAction = OnAction
 
 -- ── Helpers ──
 
--- Single bridge function we hand to ContextActionService. We translate the CAS
--- UserInputState enum into our simpler "Begin"/"End" string, update the held
--- table, fan out to user callback, and emit on OnAction.
--- WHY a closure factory: CAS calls the same function for every key in the
--- action; we capture `name` once so the bridge knows which logical action
--- fired.
-local function makeBridge(name: string): (string, Enum.UserInputState, InputObject) -> Enum.ContextActionResult
-	return function(_actionName: string, state: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
-		-- Cancel = key released while another action stole focus; treat as End
-		-- so games clear their "is held" state instead of getting stuck.
-		local logical: ActionState? = nil
-		if state == Enum.UserInputState.Begin then
-			logical = "Begin"
-			held[name] = true
-		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-			logical = "End"
-			held[name] = false
-		end
-		if logical == nil then
-			-- Change/None — ignore; we only surface Begin/End to consumers.
-			return Enum.ContextActionResult.Pass
-		end
+-- The one InputContext every action lives in, made on the first Bind.
+local function getContext(): InputContext
+	local existing = context
+	if existing then
+		return existing
+	end
+	local created = Instance.new("InputContext")
+	created.Name = "GaxiaInput"
+	created.Parent = Players.LocalPlayer
+	context = created
+	return created
+end
 
-		local binding = bindings[name]
-		if binding then
-			-- pcall isolates user-callback errors so one bad listener can't
-			-- corrupt the OnAction signal fanout below.
-			local ok, err = pcall(binding.callback, name, logical)
-			if not ok then
-				warn(`[InputManager] callback for '{name}' errored: {tostring(err)}`)
-			end
+-- ContextActionService did not run actions while the player typed in a TextBox
+-- or in the chat bar. Keep that: a press made while typing is ignored.
+local function isTyping(): boolean
+	if UserInputService:GetFocusedTextBox() ~= nil then
+		return true
+	end
+	local chatBar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	return chatBar ~= nil and chatBar.IsFocused
+end
+
+-- Runs the action's callback, then OnAction.
+local function emit(name: string, state: ActionState)
+	local binding = bindings[name]
+	if binding then
+		-- pcall isolates user-callback errors so one bad listener can't
+		-- corrupt the OnAction signal fanout below.
+		local ok, err = pcall(binding.callback, name, state)
+		if not ok then
+			warn(`[InputManager] callback for '{name}' errored: {tostring(err)}`)
 		end
-		OnAction:Fire(name, logical)
-		return Enum.ContextActionResult.Pass
+	end
+	OnAction:Fire(name, state)
+end
+
+-- Destroys the action built for `name`. A held action gets its "End" first
+-- (sent to the callback still bound), so games never keep a stuck "is held".
+local function removeAction(name: string)
+	local entry = actions[name]
+	if not entry then return end
+	actions[name] = nil
+	for _, connection in entry.connections do
+		connection:Disconnect()
+	end
+	entry.action:Destroy()
+	if held[name] then
+		held[name] = false
+		emit(name, "End")
 	end
 end
 
@@ -107,25 +142,55 @@ function InputManager.Bind(
 	keys     : { InputKey },
 	callback : (name: string, state: ActionState) -> ()
 ): ()
-	if bindings[name] then
-		-- Quietly replace — saves callers from juggling Unbind boilerplate.
-		ContextActionService:UnbindAction(name)
-	end
+	-- Quietly replace — saves callers from juggling Unbind boilerplate.
+	removeAction(name)
 	bindings[name] = {
 		name     = name,
 		keys     = keys,
 		callback = callback,
 	}
 	held[name] = false
-	-- Unpack the keys array because CAS:BindAction takes them as varargs.
-	ContextActionService:BindAction(name, makeBridge(name), false, table.unpack(keys))
+
+	local action = Instance.new("InputAction")
+	action.Name = name
+	action.Type = Enum.InputActionType.Bool
+	for _, key in keys do
+		local keyCode: Enum.KeyCode? = if IS_USER_INPUT_TYPE[key]
+			then USER_INPUT_KEYCODES[key :: Enum.UserInputType]
+			else key :: Enum.KeyCode
+		if keyCode == nil then
+			warn(`[InputManager] '{name}': {tostring(key)} cannot be bound; use a KeyCode, a mouse button or Touch`)
+			continue
+		end
+		local inputBinding = Instance.new("InputBinding")
+		inputBinding.KeyCode = keyCode
+		inputBinding.Parent = action
+	end
+
+	-- One Bool action per name: Pressed when the first of its keys goes down,
+	-- Released when the last one comes up.
+	local connections = {
+		action.Pressed:Connect(function()
+			if isTyping() then return end
+			held[name] = true
+			emit(name, "Begin")
+		end),
+		action.Released:Connect(function()
+			-- Only end a press that began (not one ignored while typing).
+			if not held[name] then return end
+			held[name] = false
+			emit(name, "End")
+		end),
+	}
+	actions[name] = { action = action, connections = connections }
+	action.Parent = getContext()
 end
 
 -- ── Unbind ──
 -- Removes the action entirely. Safe to call for unknown names.
 function InputManager.Unbind(name: string): ()
 	if not bindings[name] then return end
-	ContextActionService:UnbindAction(name)
+	removeAction(name)
 	bindings[name] = nil
 	held[name] = nil
 end
@@ -137,7 +202,7 @@ function InputManager.Rebind(name: string, newKeys: { InputKey }): boolean
 	local existing = bindings[name]
 	if not existing then return false end
 	local cb = existing.callback
-	-- Reuse the Bind path so the bridge / held tracking is identical.
+	-- Reuse the Bind path so the action / held tracking is identical.
 	InputManager.Bind(name, newKeys, cb)
 	return true
 end
