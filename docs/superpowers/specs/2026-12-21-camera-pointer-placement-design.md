@@ -242,7 +242,8 @@ The container is removed when the player leaves.
 
 ### Config
 
-- `Config.Pointer`: `DragPixels = 10`, `TapSeconds = 0.3`, `WheelStep = 0.1`.
+- Pointer settings are set with `Pointer.Configure`; there is no server Config for them, because clients cannot read
+  `ServerStorage`. The defaults are `DragPixels = 10`, `TapSeconds = 0.3`, `WheelStep = 0.1`.
 - No config for the rig. Its values come from `StartRig`.
 
 ### Tests (headless harness)
