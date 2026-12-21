@@ -2973,7 +2973,7 @@ view:Get()                                     -- { phase, wave, endsAt, frozen,
 view:TimeLeft()                                -- คิดจาก EndsAt + นาฬิกา server; math.huge = ไม่จำกัดเวลา
 view.Changed:Connect(function(state) end)      -- phase / wave / เวลา / ผู้เล่น / freeze เปลี่ยน
 view.Ended:Connect(function(result) end)       -- "won" / "lost" / "empty" / "ended" แล้ว view ตาย
-Gaxia.Round.Mine()                             -- view ของรอบที่มีผู้เล่นคนนี้
+Gaxia.Round.Mine()                             -- { View }: list ของ view ทุกรอบที่มีผู้เล่นคนนี้ (เช่น Mine()[1])
 Gaxia.Round.Added:Connect(function(name) end)  -- รวมตอนชื่อเดิมเริ่มรอบใหม่
 ```
 

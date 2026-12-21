@@ -32,6 +32,7 @@ local WAVE_SECONDS = 40 -- clear the wave before this runs out, or the round is 
 local REST_SECONDS = 8 -- pause between waves
 local LAST_WAVE = 5 -- clear this wave to win
 local RESTART_SECONDS = 5 -- after a win or a loss, the plot starts again at wave 1
+local FREE_SECONDS = 2.5 -- a plot is free this long after its player left (the round's name needs 2 s)
 
 type Plot = { name: string, floor: Part, enemies: Folder, owner: Player? }
 local plots: { Plot } = {}
@@ -134,10 +135,14 @@ end
 local function onPlayerAdded(player: Player)
 	for _, plot in plots do
 		if plot.owner == nil then
-			plot.owner = player
-			print(`[PlotWaves] {player.Name} got {plot.name}`)
-			startPlot(plot, player)
-			return
+			-- Round.new errors while the plot's old round still holds its name (about 2 s after it ended).
+			local ok, err = pcall(startPlot, plot, player)
+			if ok then
+				plot.owner = player -- only once its round runs
+				print(`[PlotWaves] {player.Name} got {plot.name}`)
+				return
+			end
+			warn(`[PlotWaves] {plot.name} could not start: {err}`)
 		end
 	end
 	print(`[PlotWaves] all {PLOT_COUNT} plots are taken: {player.Name} has no plot`)
@@ -150,7 +155,12 @@ end
 Players.PlayerRemoving:Connect(function(player: Player)
 	for _, plot in plots do
 		if plot.owner == player then
-			plot.owner = nil -- free for the next player; the round ends by itself
+			-- The round ends by itself ("empty"); its name is free about 2 s later. Free the plot after that.
+			task.delay(FREE_SECONDS, function()
+				if plot.owner == player then
+					plot.owner = nil
+				end
+			end)
 		end
 	end
 end)
@@ -232,7 +242,8 @@ What it does: `Mine()` returns only rounds that list this player, so each player
 5. Do not click in wave 2. After 40 seconds the blocks disappear and Output shows `[PlotWaves] Plot1 ended: lost` and `[WaveHud] Plot1 ended: lost`. The label shows `Wave lost!`.
 6. 5 seconds later Output shows `[PlotWaves] Plot1: Build (wave 1)` and `[WaveHud] watching Plot1`: the plot starts again.
 7. Two players: in the **Test** tab, set **Clients and Servers** to 2 players and click **Start**. Output shows one player on `Plot1` and one on `Plot2`. Each label counts its own plot. Clicking the other player's blocks does nothing.
-8. Win (optional): set `LAST_WAVE = 1` in PlotWaves and clear wave 1. Output shows `[PlotWaves] Plot1 ended: won` and the label shows `You won!`. Set it back to `5`.
+8. A player leaves: with 2 players, close the window of the player on `Plot1`. Output shows `[PlotWaves] Plot1 ended: empty` and no red errors. `Plot1` stays taken for 2.5 seconds (`FREE_SECONDS`), so a player who joins in that time gets the next free plot, never a plot whose old round still holds the name.
+9. Win (optional): set `LAST_WAVE = 1` in PlotWaves and clear wave 1. Output shows `[PlotWaves] Plot1 ended: won` and the label shows `You won!`. Set it back to `5`.
 
 ## Common mistakes
 
@@ -244,6 +255,7 @@ What it does: `Mine()` returns only rounds that list this player, so each player
 | `endWhen = function() task.wait(1) ... end` | `endWhen` only reads values and returns | `endWhen` must return at once. A yield counts as an error and ends the phase with `"error"`. |
 | One round for the whole server with every plot in it | One `Round.new` per plot, named after the plot | Each player starts, wins and loses on their own clock. A player who joins late starts at once. |
 | `Round.new` again right after the round ended | `task.delay(RESTART_SECONDS, ...)` (more than 2 s) | The name stays taken about 2 s after `End`, so the clients see the result first. `Round.new` errors until then. |
+| `plot.owner = nil` at once when the player leaves, and `plot.owner = player` before `Round.new` | Free the plot after `FREE_SECONDS` (2.5 s); set `plot.owner` only once `startPlot` worked | A player who joins within 2 s would get the plot, `Round.new` would error on the taken name, and the plot would stay owned with no round. |
 | `Gaxia.Round.Watch("Plot1")` in WaveHud | `Gaxia.Round.Mine()[1]` | The player does not know their plot's name. `Mine()` finds the rounds that list them. |
 | A countdown in WaveHud with its own `task.wait(1)` and a number it lowers | `view:TimeLeft()` | Each client would count on its own and drift from the server. |
 
