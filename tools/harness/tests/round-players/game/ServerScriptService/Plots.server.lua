@@ -18,6 +18,7 @@ local plots: { [number]: any } = {}
 local createdAt: { [number]: number } = {}
 local removed: { [string]: number } = {}
 local endedWith: { [string]: any } = {}
+local joined: { [string]: Player } = {}
 
 local function plotDef(i: number, players: { Player }): any
 	return {
@@ -44,6 +45,7 @@ Players.PlayerAdded:Connect(function(player: Player)
 	if i == nil then
 		return
 	end
+	joined[player.Name] = player
 	local round = Round.new(plotDef(i, { player }))
 	track(round)
 	plots[i] = round
@@ -103,6 +105,17 @@ task.spawn(function()
 		check(Round.Get(`Plot_{i}`) == plots[i] and plots[i]:IsRunning(), `Plot_{i} was affected by P3 leaving`)
 	end
 	check(endedWith["Plot_2"] == nil, "Plot_2 ended")
+
+	-- 3b. A player who already left is skipped by the players option and by AddPlayer.
+	local gone = joined["P3"]
+	local ghost = Round.new({ name = "Ghost", players = { gone }, phases = { { name = "A" } } })
+	ghost:Start()
+	check(#ghost:GetPlayers() == 0, `players option kept a player who left ({#ghost:GetPlayers()})`)
+	ghost:AddPlayer(gone)
+	check(#ghost:GetPlayers() == 0, `AddPlayer kept a player who left ({#ghost:GetPlayers()})`)
+	ghost:AddPlayer(joined["P2"])
+	check(#ghost:GetPlayers() == 1, `AddPlayer skipped a player in the game ({#ghost:GetPlayers()})`)
+	ghost:End()
 
 	-- 4. MaxRounds = 8: fill up, the next one errors, ending one frees a slot.
 	local fillers: { any } = {}

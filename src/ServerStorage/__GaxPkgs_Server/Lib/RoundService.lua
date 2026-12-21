@@ -66,7 +66,7 @@ export type PhaseDef = {
 export type RoundDef = {
 	name: string,
 	phases: { PhaseDef },
-	players: { Player }?,
+	players: { Player }?, -- a player who already left the server is skipped
 	endWhenEmpty: boolean?,
 	onPlayerRemoved: ((Round, Player) -> ())?,
 	onEnd: ((Round, any) -> ())?,
@@ -521,10 +521,10 @@ function RoundClass.IsRunning(self: Round): boolean
 	return p ~= nil and p.running
 end
 
--- Adds a player to the round (once).
+-- Adds a player to the round (once). A player who already left the server is skipped.
 function RoundClass.AddPlayer(self: Round, player: Player): ()
 	local p = private[self]
-	if p ~= nil then
+	if p ~= nil and player.Parent == Players then
 		changePlayers(p, player, true)
 	end
 end
@@ -606,10 +606,16 @@ function RoundService.new(def: RoundDef): Round
 		token = 0,
 		open = false,
 		failed = false,
-		players = if def.players then table.clone(def.players) else {},
+		players = {},
 		frozen = false,
 		lengths = {},
 	}
+	-- a player who already left is skipped (the round would never end "empty")
+	for _, player in def.players or {} do
+		if player.Parent == Players then
+			table.insert(private[round].players, player)
+		end
+	end
 	byName[name] = round
 	liveCount += 1
 	RoundService.Created:Fire(round)
