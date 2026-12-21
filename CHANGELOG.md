@@ -8,6 +8,19 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Changed — `Input` runs on the Input Action System
+
+- `Gaxia.Input` binds keys with Roblox's Input Action System instead of `ContextActionService`: each bound
+  name is a Bool `InputAction` with one `InputBinding` per key, in one `InputContext` named `GaxiaInput` under
+  the local player. The API (`Bind`, `Unbind`, `Rebind`, `IsHeld`, `GetBindings`, `OnAction`) is unchanged.
+- `Enum.UserInputType.MouseButton1/2/3` keys bind as `Enum.KeyCode.MouseLeftButton/RightButton/MiddleButton`
+  and `Enum.UserInputType.Touch` as `Enum.KeyCode.TouchPosition`; `GetBindings` still returns the keys as given.
+  Any other `UserInputType` (such as `Keyboard`) cannot be bound: `Bind` warns and skips that key.
+- An action with several keys sends one `"Begin"` when the first key goes down and one `"End"` when the last
+  one comes up. With `ContextActionService` each key sent its own `Begin` / `End`.
+- Unchanged: a press made while typing in a TextBox or in the chat bar is ignored; `Unbind`, and `Bind` /
+  `Rebind` of a held action, send its `"End"` first.
+
 ### Fixed — `check-architecture` on Windows
 
 - On Windows the checker skipped every Lib/AntiCheat rule (R6, R7, the `--complete` R9 check) and its
