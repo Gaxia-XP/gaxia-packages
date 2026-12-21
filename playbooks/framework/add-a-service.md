@@ -208,8 +208,8 @@ Then type-check with both type solvers and compare with the Step 1 baseline of [
 
 ```sh
 rojo sourcemap default.project.json -o sourcemap.json
-luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" src > lsp-after.txt 2>&1
-luau-lsp analyze --flag:LuauSolverV2=true --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" src > lsp-v2-after.txt 2>&1
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" --ignore="**/Jecs.luau" src > lsp-after.txt 2>&1
+luau-lsp analyze --flag:LuauSolverV2=true --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" --ignore="**/Jecs.luau" src > lsp-v2-after.txt 2>&1
 grep -cE "(Lib/PlaytimeService|Config/Playtime)\.lua.*TypeError" lsp-after.txt lsp-v2-after.txt
 grep -c "Config/init.lua.*TypeError" lsp-before.txt lsp-after.txt lsp-v2-before.txt lsp-v2-after.txt
 ```

@@ -181,6 +181,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Symbol](Symbol.md) |  | Unique reference-comparable identifiers. |
 | [Component](Component.md) |  | Bind behaviour classes to CollectionService tags. |
 | [Command](Command.md) |  | Command pattern over NetService remotes. |
+| [Jecs](Jecs.md) |  | Fast entity component system (jecs v1.0.15). |
 | [Theme](Theme.md) |  | UI design tokens (colour, font, spacing, radius). |
 | [Localization](Localization.md) |  | One place every user-facing string goes through (i18n). |
 | [GuiCodec](GuiCodec.md) |  | Convert GUI instances to code and back. |

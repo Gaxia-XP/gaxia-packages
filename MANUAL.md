@@ -207,6 +207,7 @@ local GaxiaServer = require(game.ServerStorage.__GaxPkgs_Server)
 | `Gaxia.Net` | NetService gateway (`.Server.Register*`, `.Client.Fire/Invoke`) |
 | `Gaxia.Central` | named/priority heartbeat scheduler |
 | `Gaxia.Observers` | Sleitnick Observers 1.0.0 (direct API) |
+| `Gaxia.Jecs` | jecs 1.0.15 entity component system (direct API, package `Jecs`) |
 | `Gaxia.Util.Table` | Util submodules (nested) |
 | `Gaxia.UI.NotificationService` | Client UI (client only) |
 | `Gaxia.AntiCheat` | ClientAntiCheat (client only) |
