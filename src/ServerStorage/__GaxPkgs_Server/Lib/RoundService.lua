@@ -14,7 +14,8 @@
 --
 -- Replication: from Start, each round mirrors itself into the Gaxia.State container
 -- "Round_<name>" (Phase, Wave, EndsAt, Frozen, Players, Result), written only at a
--- boundary. End writes Result; the container is destroyed TEARDOWN_SECONDS later and only
+-- boundary. EndsAt is the server time the phase ends (0 = no limit); while Frozen it is the
+-- seconds left instead (-1 = no limit). End writes Result; the container is destroyed TEARDOWN_SECONDS later and only
 -- then is the name free again. Clients read it through Gaxia.Round (Shared/Round).
 --
 -- Lifecycle: the module body only defines things; it starts the first time it is used.
@@ -76,7 +77,7 @@ export type Round = {
 	name: string,
 	phase: string, -- "" until Start
 	wave: number,
-	endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
+	endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit or frozen
 	trove: TroveObject, -- cleaned when the phase ends; an ended phase's trove cleans late adds at once
 	roundTrove: TroveObject, -- cleaned when the round ends; after that it cleans late adds at once
 	-- (phase, wave, reason the previous phase ended; "" for the first phase)
@@ -196,6 +197,15 @@ local function put(p: Private, key: string, value: any): ()
 	end
 end
 
+-- The EndsAt value clients see: the end time (0 = no limit), or while frozen the
+-- seconds left (-1 = no limit), so a frozen countdown still shows its time.
+local function endsAtValue(round: Round, p: Private): number
+	if p.frozen then
+		return p.frozenLeft or -1
+	end
+	return round.endsAt or 0
+end
+
 -- The players' UserIds, comma-separated, in join order ("" when none).
 local function playerIds(p: Private): string
 	local ids = table.create(#p.players)
@@ -287,7 +297,7 @@ local function enterPhase(round: Round, p: Private, index: number, wave: number,
 	end
 	put(p, "Phase", round.phase)
 	put(p, "Wave", round.wave)
-	put(p, "EndsAt", round.endsAt or 0)
+	put(p, "EndsAt", endsAtValue(round, p))
 
 	round.PhaseChanged:Fire(def.name, wave, reason)
 	if private[round] ~= p or p.token ~= token then
@@ -677,7 +687,8 @@ function Debug.GoTo(name: string, phase: string, wave: number?): boolean
 	return true
 end
 
--- Freeze stops the phase clock (Frozen = true, EndsAt = 0); unfreeze gives the phase the time it had left.
+-- Freeze stops the phase clock (Frozen = true, EndsAt = the seconds left, -1 when the phase has no
+-- limit; round.endsAt is nil while frozen); unfreeze gives the phase the time it had left.
 function Debug.Freeze(name: string, on: boolean): boolean
 	local round, p = debugTarget(name)
 	if round == nil or p == nil or p.frozen == on then
@@ -688,14 +699,14 @@ function Debug.Freeze(name: string, on: boolean): boolean
 		p.frozenLeft = if endsAt ~= nil then math.max(0, endsAt - now()) else nil
 		p.frozen = true
 		round.endsAt = nil
-		put(p, "EndsAt", 0)
+		put(p, "EndsAt", endsAtValue(round, p))
 		put(p, "Frozen", true)
 	else
 		local left = p.frozenLeft
 		p.frozen = false
 		p.frozenLeft = nil
 		round.endsAt = if left ~= nil then now() + left else nil
-		put(p, "EndsAt", round.endsAt or 0)
+		put(p, "EndsAt", endsAtValue(round, p))
 		put(p, "Frozen", false)
 	end
 	return true

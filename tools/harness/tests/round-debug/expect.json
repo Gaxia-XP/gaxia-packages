@@ -1,8 +1,8 @@
 {
-  "description": "(round-debug) in Studio, Debug.Skip/GoTo/Freeze/SetLengths act on a running round: skip ends the phase as \"skipped\", freeze stops the clock and writes Frozen/EndsAt, SetLengths shortens later phases",
+  "description": "(round-debug) in Studio, Debug.Skip/GoTo/Freeze/SetLengths act on a running round: skip ends the phase as \"skipped\", freeze stops the clock and writes Frozen/EndsAt (the time left, which a client view shows), SetLengths shortens later phases",
   "players": 1,
   "seconds": 20,
   "exit": 0,
   "errorCount": 0,
-  "prints": [{ "contains": "[Debug] ok" }]
+  "prints": [{ "contains": "[Debug] ok" }, { "contains": "[DebugHud] ok" }]
 }

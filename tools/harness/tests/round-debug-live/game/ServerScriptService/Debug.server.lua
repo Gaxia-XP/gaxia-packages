@@ -50,11 +50,19 @@ if studio then
 	check(Debug.GoTo("Plot_1", "Nope") == false, "GoTo of an unknown phase returned true")
 	check(Debug.Skip("Nobody") == false, "Skip of an unknown round returned true")
 
-	-- Freeze for 3 s: TimeLeft stays, Frozen and EndsAt in the state; unfreeze resumes.
+	-- Freeze for 3 s: TimeLeft stays, Frozen and EndsAt (the time left) in the state;
+	-- round.endsAt is nil while frozen; unfreeze resumes.
+	-- (Wait for the player first: DebugHud.client.lua checks the frozen countdown.)
+	local waited = 0
+	while #game:GetService("Players"):GetPlayers() == 0 and waited < 5 do
+		waited += task.wait()
+	end
 	check(Debug.Freeze("Plot_1", true) == true, "Freeze returned false")
 	local left = round:TimeLeft()
+	workspace:SetAttribute("FrozenLeft", left)
 	check(stateOf("Plot_1"):Get("Frozen") == true, "Freeze: Frozen is not true")
-	check(stateOf("Plot_1"):Get("EndsAt") == 0, "Freeze: EndsAt is not 0")
+	check(math.abs(stateOf("Plot_1"):Get("EndsAt") - left) < 0.01, `Freeze: EndsAt is {stateOf("Plot_1"):Get("EndsAt")}, not the time left {left}`)
+	check(round.endsAt == nil, "Freeze: round.endsAt is not nil")
 	task.wait(3)
 	check(math.abs(round:TimeLeft() - left) < 0.01, `Freeze: TimeLeft moved from {left} to {round:TimeLeft()}`)
 	check(Debug.Freeze("Plot_1", false) == true, "unfreeze returned false")

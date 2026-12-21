@@ -9,7 +9,8 @@
 --   print(view:Get().phase, view:TimeLeft())
 --
 -- Each round is the Gaxia.State container "Round_<name>" in ReplicatedStorage.GaxiaState,
--- written by the server only at boundaries. On the server, Watch returns nil and Mine is empty.
+-- written by the server only at boundaries. EndsAt is the server time the phase ends
+-- (0 = no limit); while Frozen (a Studio debug freeze) it is the seconds left (-1 = no limit). On the server, Watch returns nil and Mine is empty.
 -- The body never waits (it runs inside the Gaxia loader's __index); only Watch does.
 -- ─────────────────────────────────────────────────────────────
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +25,7 @@ local Signal = require(script.Parent.Signal)
 export type RoundState = {
 	phase: string,
 	wave: number,
-	endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
+	endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit or frozen
 	frozen: boolean,
 	players: { number }, -- UserIds, in join order
 }
@@ -33,6 +34,8 @@ export type RoundState = {
 export type View = {
 	name: string,
 	Get: (self: View) -> RoundState,
+	-- seconds left in the phase (from EndsAt and the server clock); while frozen, the frozen
+	-- time left (the same as the server's round:TimeLeft()); math.huge when there is no limit
 	TimeLeft: (self: View) -> number,
 	-- (state) once per boundary: phase, wave, time limit, players or freeze changed
 	Changed: Signal.Signal<RoundState>,
@@ -71,6 +74,7 @@ local function readState(folder: Folder): RoundState
 	local phase = folder:GetAttribute("Phase")
 	local wave = folder:GetAttribute("Wave")
 	local endsAt = folder:GetAttribute("EndsAt")
+	local frozen = folder:GetAttribute("Frozen") == true
 	local list = folder:GetAttribute("Players")
 	local players: { number } = {}
 	if typeof(list) == "string" then
@@ -84,8 +88,8 @@ local function readState(folder: Folder): RoundState
 	return {
 		phase = if typeof(phase) == "string" then phase else "",
 		wave = if typeof(wave) == "number" then wave else 1,
-		endsAt = if typeof(endsAt) == "number" and endsAt > 0 then endsAt else nil,
-		frozen = folder:GetAttribute("Frozen") == true,
+		endsAt = if not frozen and typeof(endsAt) == "number" and endsAt > 0 then endsAt else nil,
+		frozen = frozen,
 		players = players,
 	}
 end
@@ -108,6 +112,11 @@ local function viewFor(folder: Folder): View
 			return readState(folder)
 		end,
 		TimeLeft = function(_self: View): number
+			if folder:GetAttribute("Frozen") == true then
+				-- frozen: EndsAt holds the seconds left (-1 = no limit)
+				local left = folder:GetAttribute("EndsAt")
+				return if typeof(left) == "number" and left >= 0 then left else math.huge
+			end
 			local endsAt = readState(folder).endsAt
 			if endsAt == nil then
 				return math.huge
