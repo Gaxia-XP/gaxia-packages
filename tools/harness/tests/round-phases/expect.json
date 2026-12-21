@@ -1,0 +1,9 @@
+{
+  "description": "(round-phases) rounds advance on time and on endWhen, loop waves, move on after an onEnter error, ignore late phase handles, and clean their troves",
+  "players": 1,
+  "seconds": 30,
+  "exit": 1,
+  "errorCount": 1,
+  "errors": [{ "contains": "boom" }],
+  "prints": [{ "contains": "[Round] ok" }]
+}

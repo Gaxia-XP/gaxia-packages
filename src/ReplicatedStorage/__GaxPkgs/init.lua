@@ -67,6 +67,7 @@ export type GaxiaPackage = {
 	Theme      : typeof(require(script.Shared.Theme)),
 	Localization : typeof(require(script.Shared.Localization)),
 	GuiCodec   : typeof(require(script.Shared.GuiCodec)),
+	Round      : typeof(require(script.Shared.Round)),
 
 	-- ── Shared/Util ──
 	Util : {

@@ -607,6 +607,26 @@ GaxiaServer.Webhook.Embed(opts: EmbedOpts): Embed   → Webhook.md
 GaxiaServer.Webhook.Discord(channel: string, opts: DiscordOpts): boolean   → Webhook.md
 GaxiaServer.Webhook.OnSend : Signal<string, boolean>   → Webhook.md
 GaxiaServer.Webhook.OnError : Signal<string, string>   → Webhook.md
+RoundClass.Start(self: Round): ()   → Round.md
+RoundClass.NextPhase(self: Round): ()   → Round.md
+RoundClass.GoTo(self: Round, phase: string, wave: number?): ()   → Round.md
+RoundClass.End(self: Round, result: any?): ()   → Round.md
+RoundClass.TimeLeft(self: Round): number   → Round.md
+RoundClass.IsRunning(self: Round): boolean   → Round.md
+RoundClass.AddPlayer(self: Round, player: Player): ()   → Round.md
+RoundClass.RemovePlayer(self: Round, player: Player): ()   → Round.md
+RoundClass.GetPlayers(self: Round): { Player }   → Round.md
+GaxiaServer.Round.new(def: RoundDef): Round   → Round.md
+GaxiaServer.Round.Get(name: string): Round?   → Round.md
+GaxiaServer.Round.All(): { Round }   → Round.md
+Debug.Skip(name: string): boolean   → Round.md
+Debug.GoTo(name: string, phase: string, wave: number?): boolean   → Round.md
+Debug.Freeze(name: string, on: boolean): boolean   → Round.md
+Debug.SetLengths(name: string, lengths: { [string]: number }): boolean   → Round.md
+GaxiaServer.Round.Created : Signal<Round>   → Round.md
+Gaxia.Round.Watch(name: string): View?   → Round.md
+Gaxia.Round.Mine(): { View }   → Round.md
+Gaxia.Round.Added : Signal<string>   → Round.md
 Gaxia.Input.Bind(name : string, keys : { InputKey }, callback : (name: string, state: ActionState) -> ()): ()   → Input.md
 Gaxia.Input.Unbind(name: string): ()   → Input.md
 Gaxia.Input.Rebind(name: string, newKeys: { InputKey }): boolean   → Input.md

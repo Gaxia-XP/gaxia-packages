@@ -1,0 +1,8 @@
+{
+  "description": "(round-client) each round replicates to Round_<name> only at boundaries; Gaxia.Round views follow the server, Changed fires once per boundary, Ended carries the result, and a round started again under the same name fires Added",
+  "players": 2,
+  "seconds": 20,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Hud] ok" }, { "contains": "[Writes] ok" }]
+}

@@ -1,0 +1,9 @@
+{
+  "description": "(round-debug-live) outside Studio the Debug tools return false and change nothing",
+  "studio": false,
+  "players": 1,
+  "seconds": 10,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Debug live] ok" }]
+}
