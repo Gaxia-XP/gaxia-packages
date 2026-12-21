@@ -251,7 +251,7 @@ local function exactFill(sizes: { number }, needed: number): { number }?
 	end
 	-- reach[i][s]: parties i..#sizes can add up to exactly s.
 	local n = #sizes
-	local reach: { { [number]: boolean } } = table.create(n + 1)
+	local reach: { { [number]: boolean } } = {}
 	reach[n + 1] = { [0] = true }
 	for i = n, 1, -1 do
 		local after, here = reach[i + 1], table.clone(reach[i + 1])
