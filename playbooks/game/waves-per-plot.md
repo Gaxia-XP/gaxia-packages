@@ -8,7 +8,7 @@
 
 How it works (it runs in an empty Baseplate: the Script builds the plots and the enemies by itself):
 
-- **PlotWaves** (server) builds 6 plots. Each player who joins gets a free plot and a round of their own, named after the plot (`Plot1` … `Plot6`). The rounds run at the same time, each on its own clock.
+- **PlotWaves** (server) builds 6 plots. Each player who joins gets a free plot and a round of their own, named after the plot (`Plot1` … `Plot6`). The rounds run at the same time, each on its own clock. When every plot is taken, the player waits in a queue and gets the next plot that is freed.
 - A round's phases loop: `Build` → `Wave` → `Rest` → `Wave` (the wave number goes up by 1) … Enemies are red blocks: click one to destroy it.
 - The wave ends early when every enemy is gone. Clear wave 5 and the round ends `"won"`. If the wave's time runs out first, the round ends `"lost"`. After 5 seconds the plot starts again at wave 1.
 - **WaveHud** (client) finds the player's own round with `Gaxia.Round.Mine()` and draws `Wave N`, the phase and the seconds left. It shows the result when the round ends.
@@ -36,6 +36,7 @@ local FREE_SECONDS = 2.5 -- a plot is free this long after its player left (the 
 
 type Plot = { name: string, floor: Part, enemies: Folder, owner: Player? }
 local plots: { Plot } = {}
+local waiting: { Player } = {} -- players with no plot yet, first come first served
 
 -- Builds the plots in a row in front of the spawn, on top of the Baseplate.
 local plotsFolder = Instance.new("Folder")
@@ -132,20 +133,44 @@ function startPlot(plot: Plot, player: Player)
 	round:Start()
 end
 
-local function onPlayerAdded(player: Player)
+-- Gives `player` the first free plot and starts its round; false when every plot is taken.
+local function givePlot(player: Player): boolean
 	for _, plot in plots do
 		if plot.owner == nil then
 			-- Round.new errors while the plot's old round still holds its name (about 2 s after it ended).
 			local ok, err = pcall(startPlot, plot, player)
 			if ok then
 				plot.owner = player -- only once its round runs
+				player:SetAttribute("WaitingForPlot", nil) -- WaveHud stops showing the queue message
 				print(`[PlotWaves] {player.Name} got {plot.name}`)
-				return
+				return true
 			end
 			warn(`[PlotWaves] {plot.name} could not start: {err}`)
 		end
 	end
-	print(`[PlotWaves] all {PLOT_COUNT} plots are taken: {player.Name} has no plot`)
+	return false
+end
+
+-- Gives free plots to the waiting players, in the order they joined.
+local function serveQueue()
+	while waiting[1] ~= nil do
+		local player = waiting[1]
+		if player.Parent ~= Players then
+			table.remove(waiting, 1) -- left while waiting: skip them
+		elseif givePlot(player) then
+			table.remove(waiting, 1)
+		else
+			return -- no free plot yet
+		end
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	if not givePlot(player) then
+		table.insert(waiting, player)
+		player:SetAttribute("WaitingForPlot", true) -- WaveHud shows "All plots are taken ..."
+		print(`[PlotWaves] all {PLOT_COUNT} plots are taken: {player.Name} gets the next free one`)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -153,12 +178,17 @@ for _, player in Players:GetPlayers() do
 	onPlayerAdded(player)
 end
 Players.PlayerRemoving:Connect(function(player: Player)
+	local at = table.find(waiting, player)
+	if at ~= nil then
+		table.remove(waiting, at)
+	end
 	for _, plot in plots do
 		if plot.owner == player then
 			-- The round ends by itself ("empty"); its name is free about 2 s later. Free the plot after that.
 			task.delay(FREE_SECONDS, function()
 				if plot.owner == player then
 					plot.owner = nil
+					serveQueue() -- the first waiting player gets this plot
 				end
 			end)
 		end
@@ -168,7 +198,7 @@ end)
 print("[PlotWaves] ready")
 ```
 
-What it does: each call to `startPlot` makes one round. Enemies go in `phase.trove`, so the round removes them when the wave ends. The spawn loop checks `phase:IsCurrent()`, so a late loop from a lost wave never spawns into the next one.
+What it does: each call to `startPlot` makes one round. A player who finds every plot taken goes in `waiting`; when a plot is freed, `serveQueue` gives it to the first one still in the game. Enemies go in `phase.trove`, so the round removes them when the wave ends. The spawn loop checks `phase:IsCurrent()`, so a late loop from a lost wave never spawns into the next one.
 
 ## Step 2 — Show the wave and the countdown
 
@@ -203,7 +233,11 @@ local message = "Waiting for a plot..." -- shown while the player has no round
 local function redraw()
 	local view = Gaxia.Round.Mine()[1] -- this player's own round (one plot each)
 	if view == nil then
-		label.Text = message
+		if player:GetAttribute("WaitingForPlot") == true then -- set by PlotWaves while every plot is taken
+			label.Text = "All plots are taken - you'll get the next free one"
+		else
+			label.Text = message
+		end
 		return
 	end
 	if not watched[view] then
@@ -242,8 +276,9 @@ What it does: `Mine()` returns only rounds that list this player, so each player
 5. Do not click in wave 2. After 40 seconds the blocks disappear and Output shows `[PlotWaves] Plot1 ended: lost` and `[WaveHud] Plot1 ended: lost`. The label shows `Wave lost!`.
 6. 5 seconds later Output shows `[PlotWaves] Plot1: Build (wave 1)` and `[WaveHud] watching Plot1`: the plot starts again.
 7. Two players: in the **Test** tab, set **Clients and Servers** to 2 players and click **Start**. Output shows one player on `Plot1` and one on `Plot2`. Each label counts its own plot. Clicking the other player's blocks does nothing.
-8. A player leaves: with 2 players, close the window of the player on `Plot1`. Output shows `[PlotWaves] Plot1 ended: empty` and no red errors. `Plot1` stays taken for 2.5 seconds (`FREE_SECONDS`), so a player who joins in that time gets the next free plot, never a plot whose old round still holds the name.
+8. A player leaves: with 2 players, close the window of the player on `Plot1`. Output shows `[PlotWaves] Plot1 ended: empty` and no red errors. `Plot1` stays taken for 2.5 seconds (`FREE_SECONDS`), so a player who joins in that time gets the next free plot (or waits, as in check 10), never a plot whose old round still holds the name.
 9. Win (optional): set `LAST_WAVE = 1` in PlotWaves and clear wave 1. Output shows `[PlotWaves] Plot1 ended: won` and the label shows `You won!`. Set it back to `5`.
+10. All plots taken: set `PLOT_COUNT = 1` in PlotWaves and start 2 players. Output shows `[PlotWaves] all 1 plots are taken: Player2 gets the next free one`, and Player2's label shows `All plots are taken - you'll get the next free one`. Close Player1's window: 2.5 seconds later Output shows `[PlotWaves] Player2 got Plot1` and Player2's label counts down `Wave 1 - Build`. Set it back to `6`.
 
 ## Common mistakes
 
@@ -256,6 +291,7 @@ What it does: `Mine()` returns only rounds that list this player, so each player
 | One round for the whole server with every plot in it | One `Round.new` per plot, named after the plot | Each player starts, wins and loses on their own clock. A player who joins late starts at once. |
 | `Round.new` again right after the round ended | `task.delay(RESTART_SECONDS, ...)` (more than 2 s) | The name stays taken about 2 s after `End`, so the clients see the result first. `Round.new` errors until then. |
 | `plot.owner = nil` at once when the player leaves, and `plot.owner = player` before `Round.new` | Free the plot after `FREE_SECONDS` (2.5 s); set `plot.owner` only once `startPlot` worked | A player who joins within 2 s would get the plot, `Round.new` would error on the taken name, and the plot would stay owned with no round. |
+| `onPlayerAdded` tries each plot once and gives up | Put the player in `waiting`; `serveQueue()` when a plot is freed | A player who joins while every plot is taken (or while the only free one is in its `FREE_SECONDS`) would wait on the label forever. |
 | The restart checks only `plot.owner == player` | `plot.owner == player and player.Parent == Players` | The plot stays owned 2.5 s after its player left. A restart in that time would make a round for a player who is gone, and nothing would end it. |
 | `Gaxia.Round.Watch("Plot1")` in WaveHud | `Gaxia.Round.Mine()[1]` | The player does not know their plot's name. `Mine()` finds the rounds that list them. |
 | A countdown in WaveHud with its own `task.wait(1)` and a number it lowers | `view:TimeLeft()` | Each client would count on its own and drift from the server. |
