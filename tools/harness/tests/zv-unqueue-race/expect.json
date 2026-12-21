@@ -1,0 +1,11 @@
+{
+  "description": "(zv) Unqueue during a PollMatch: when Unqueue says the party left, the party is in no match; when it says 'being matched', the party ends in that match or out of the queue; a dead taker or a quick re-queue does not trap the party",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[Unqueue] ok"
+    }
+  ],
+  "seconds": 50
+}

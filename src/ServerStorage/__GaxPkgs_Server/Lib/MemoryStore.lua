@@ -37,6 +37,8 @@ local Memory = {}
 local RETRY_AFTER : number = 60
 
 local probed = false
+-- The real store answered at least once: this is a live server, not Studio without access.
+local realWorked = false
 local fallback = false
 local fallbackSince = 0
 
@@ -56,6 +58,7 @@ local function ensureProbe(): ()
 	end)
 	if ok then
 		fallback = false
+		realWorked = true
 	else
 		useFallback()
 	end
@@ -89,6 +92,18 @@ local function fbMap(name: string): { [string]: MapEntry }
 		localMaps[name] = m
 	end
 	return m
+end
+
+-- A copy of a stored value (tables copied all the way down).
+local function deepCopy(value: any): any
+	if typeof(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in pairs(value) do
+		out[k] = deepCopy(v)
+	end
+	return out
 end
 
 -- Live (not expired) local entry for key, or nil. Drops an expired one.
@@ -187,6 +202,53 @@ function Memory.MapRemove(mapName: string, key: string): boolean
 	end
 	dropLocal(mapName, key)
 	return true
+end
+
+-- Changes one entry atomically: `transform(value, sortKey)` gets the current value (nil
+-- when there is none) and returns the new value and sort key, or nil to leave it as it is.
+-- MemoryStore may call it more than once, so it must not yield or have side effects.
+-- Returns (true, the value written or nil when transform returned nil), or (false, nil)
+-- when the real store failed: no local copy is written then, because a change that only
+-- this server sees is no use for a cross-server check. It changes the local entry only when
+-- the real store never answered (Studio without API access), or when only this server's
+-- fallback copy holds the key. After a live error elsewhere it still tries the real store.
+function Memory.MapUpdate(
+	mapName: string,
+	key: string,
+	transform: (value: any, sortKey: number?) -> (any, number?),
+	ttl: number
+): (boolean, any)
+	ensureProbe()
+	if not fallback or realWorked then
+		local sawNothing = false
+		local ok, result = pcall(function()
+			return MemoryStoreService:GetSortedMap(mapName):UpdateAsync(key, function(value: any, sortKey: number?): (any, number?)
+				sawNothing = value == nil
+				return transform(value, sortKey)
+			end, ttl)
+		end)
+		if ok then
+			if result ~= nil then
+				dropLocal(mapName, key)
+				return true, result
+			end
+			if not (sawNothing and liveLocal(mapName, key)) then
+				return true, nil
+			end
+			-- Not in the real store: a value this server wrote during a fallback. Change that.
+		else
+			warn(`[Memory] MapUpdate('{mapName}', '{key}') failed: {tostring(result)}`)
+			return false, nil
+		end
+	end
+	-- Copies in and out, as the real store does: the caller may change what it gets.
+	local e = liveLocal(mapName, key)
+	local value, sortKey = transform(if e then deepCopy(e.value) else nil, if e then e.sortKey else nil)
+	if value == nil then
+		return true, nil
+	end
+	fbMap(mapName)[key] = { value = deepCopy(value), sortKey = sortKey or 0, expireAt = now() + ttl }
+	return true, value
 end
 
 -- Return up to `count` entries sorted by sortKey. ascending=false → highest first.

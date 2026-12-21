@@ -10,7 +10,9 @@ end
 local function pool(): { [string]: any }
 	local out = {}
 	for _, row in Memory.MapRange("mm2_Duel", 50, true) do
-		out[row.key] = row.value
+		if row.value.left ~= true then -- Unqueue marks a party out of the queue
+			out[row.key] = row.value
+		end
 	end
 	return out
 end
@@ -50,5 +52,33 @@ Party.QueueForMatch(id, "Duel", 1)
 local match = Party.PollMatch("Duel", 2)
 check(match ~= nil and #match.parties == 2, "PollMatch did not match the two parties")
 check(count(pool()) == 0, "PollMatch left matched parties in the pool")
+
+-- In Studio ReserveServer always fails: matching still works (no access code), so the flow can
+-- be tested there.
+local Teleport = GaxiaServer.Teleport
+local realReserve = Teleport.ReserveServer
+Teleport.ReserveServer = function()
+	return nil, nil, "ReserveServer is not available in Studio"
+end
+Memory.MapSet(
+	"mm2_studio",
+	"s:a",
+	{ partyId = "a", jobId = "s", memberIds = { 1 }, size = 1, placeId = 1 },
+	120,
+	1
+)
+Memory.MapSet(
+	"mm2_studio",
+	"s:b",
+	{ partyId = "b", jobId = "s", memberIds = { 2 }, size = 1, placeId = 1 },
+	120,
+	2
+)
+local studioMatch = Party.PollMatch("studio", 2)
+Teleport.ReserveServer = realReserve
+check(
+	studioMatch ~= nil and studioMatch.accessCode == nil,
+	"in Studio a match does not form when ReserveServer fails"
+)
 
 print(if #failed == 0 then "[Pool] ok" else "[Pool] FAIL: " .. table.concat(failed, " | "))

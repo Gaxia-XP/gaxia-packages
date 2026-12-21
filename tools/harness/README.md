@@ -34,7 +34,7 @@ Useful options: `--players 2`, `--seconds 30`, `--quiet` (hide prints), `--json 
 
 **Reading the report:** each error starts with `script:line — message`. When the error is raised inside
 Gaxia, a `your code: <script>:<line>` line names the line of the game that called it: fix that line.
-When the game prints anything, Gaxia's own boot prints are hidden (they are in `--json`).
+When the game prints anything, Gaxia's boot lines (`[__GaxPkgs] loaded`, `[Gaxia_ServerBootstrap] complete`, ...) are hidden (they are in `--json`). Other prints made inside Gaxia, such as `Gaxia.Logger`, are listed.
 
 **Exit code:** `0` no errors and no hangs (the only pass; the report says `→ exit 0`) · `1` the game has
 errors or hangs, or `GAME LAYOUT`: part or all of your `--game` code did not run (a wrong folder or file
@@ -85,6 +85,7 @@ local clicked, skipped = harness.clickAll(p, 0.5) -- click each button a player 
 harness.autoBuy(true)                     -- from now on, purchase prompts are "bought" 0.5 s later
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
+harness.memoryStore("fail")               -- the same for MemoryStore
 print(harness.runServer([[return game.Players.Player1:GetAttribute("Coins")]]))  -- Luau in the server world
 print(harness.runClient(p, [[return #game.Players.LocalPlayer.PlayerGui:GetChildren()]]))
 -- harness.chat(p, "/coins")                                    -- your command: type in chat

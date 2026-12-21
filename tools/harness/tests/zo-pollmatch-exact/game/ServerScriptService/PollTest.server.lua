@@ -71,6 +71,29 @@ check(
 	picked(Party.PollMatch("g", 7)) == "g1,g2,g4",
 	"2, 3, 5, 2 for 7 players: an older party waits while a newer one is taken"
 )
+-- Queue order is the sort key, not the key: here the newest party has the smallest key.
+Memory.MapSet(
+	"mm2_k",
+	"z-old",
+	{ partyId = "old", jobId = "server", memberIds = { 1 }, size = 2, placeId = 1 },
+	120,
+	1
+)
+Memory.MapSet(
+	"mm2_k",
+	"m-mid",
+	{ partyId = "mid", jobId = "server", memberIds = { 2 }, size = 2, placeId = 1 },
+	120,
+	2
+)
+Memory.MapSet(
+	"mm2_k",
+	"a-new",
+	{ partyId = "new", jobId = "server", memberIds = { 3 }, size = 2, placeId = 1 },
+	120,
+	3
+)
+check(picked(Party.PollMatch("k", 4)) == "old,mid", "the parties queued first are not taken first")
 queue("h", { 2, 2 })
 local started = os.clock()
 check(
@@ -80,6 +103,34 @@ check(
 	"an impossible match size matched"
 )
 check(os.clock() - started < 0.5, "an impossible match size takes too long")
+
+-- Parties queued for different places are never matched together.
+local function queueFor(mode: string, id: string, size: number, placeId: number, order: number)
+	Memory.MapSet(
+		`mm2_{mode}`,
+		`s:{id}`,
+		{ partyId = id, jobId = "s", memberIds = { order }, size = size, placeId = placeId },
+		120,
+		order
+	)
+end
+queueFor("p", "p1", 1, 111, 1)
+queueFor("p", "p2", 1, 222, 2)
+queueFor("p", "p3", 1, 222, 3)
+queueFor("p", "p4", 1, 111, 4)
+local first = Party.PollMatch("p", 2)
+check(
+	picked(first) == "p1,p4" and first.placeId == 111,
+	`mixed places: the first match took {picked(first)}`
+)
+local second = Party.PollMatch("p", 2)
+check(
+	picked(second) == "p2,p3" and second.placeId == 222,
+	`mixed places: the second match took {picked(second)}`
+)
+queueFor("q", "q1", 1, 111, 1)
+queueFor("q", "q2", 1, 222, 2)
+check(Party.PollMatch("q", 2) == nil, "two parties for different places were matched")
 
 print(
 	if #failed == 0 then "[PollMatch] ok" else "[PollMatch] FAIL: " .. table.concat(failed, " | ")

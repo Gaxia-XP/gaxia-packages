@@ -75,9 +75,33 @@ this framework uses a single rolling version until a public release cut.
   party could replace or remove another server's in the queue. Pool entries have a new field `jobId`:
   in `PollMatch` / `OnMatchFound`, `partyId` names a party only together with it. The pool has a new
   name, so servers of the old and the new version do not match with each other during an update.
+- `Party.PollMatch` matches only parties queued for the same place (`QueueForMatch`'s `placeId`): it
+  used to mix them and send everyone to the place of the last party it picked.
 - `Party.PollMatch` fills a match with exactly `neededPlayers`: it used to add parties until the total
   reached it, so 3 + 2 players could fill a 4-player match. It takes the oldest parties that can make an
   exact match; a party that would overfill it keeps waiting.
+- `Party.PollMatch` claims the parties of a match, then marks them taken (both atomic) before it removes
+  them, so two servers polling at once never put one party in two matches. When a claim fails it takes
+  nothing and returns nil; the next poll tries again. A claim left by a server that died runs out after
+  30 s. A party that was taken stays out of matches until its queue time ends, even when removing it
+  failed. `QueueForMatch` keeps such a claim when a party is queued again, and returns
+  `false, "MemoryStore failed"` when it cannot write the entry safely. A party that changed while a
+  poll was taking it is not matched with its old players. A party's time in the pool no longer grows
+  when a poll claims and releases it.
+- `Party.PollMatch` reserves the server before it removes the parties. When `ReserveServer` fails on a
+  live server it warns (once a minute per match type), keeps the parties queued, lets them wait 10 s so
+  other parties can match, and returns nil (it used to return a match with no access code, and the
+  parties were gone from the pool). A party that changed while the server was being reserved is put
+  back instead of matched. In Studio, where reserving always fails, the
+  match still forms without an access code, as before.
+- `Party.Unqueue` marks the party as out of the queue (no poll takes it after that) and returns
+  `(true)` when the party is in no match, or `(false, "being matched")` when a `PollMatch` had already
+  taken it: that match forms, or if it falls apart the party is out of the queue too. A party never
+  leaves the queue and joins a match at the same time. `QueueForMatch` puts it back. The marked entry
+  goes to the back of the pool and disappears after 30 s, so cancelled parties never hide queued ones.
+- `Memory.MapUpdate(mapName, key, transform, ttl)`: changes one sorted-map entry atomically. When the
+  real store fails it returns false and writes no local copy, also during the 60 s after another call
+  failed. An entry this server kept during an outage is changed in place.
 - `Party` invites carry the server's `jobId` too. An invite queued on another server is still announced
   (`OnInvite`) but cannot be accepted here: before, the player could join this server's party with the
   same id (strangers), and it could replace a real invite from this server.
