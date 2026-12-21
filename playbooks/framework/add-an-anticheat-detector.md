@@ -172,8 +172,8 @@ node tools/gen-api.mjs
 node tools/gen-api.mjs --check
 node tools/check-architecture.mjs --complete
 rojo sourcemap default.project.json -o sourcemap.json
-luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" src > lsp-after.txt 2>&1
-luau-lsp analyze --flag:LuauSolverV2=true --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" src > lsp-v2-after.txt 2>&1
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" --ignore="**/Jecs.luau" src > lsp-after.txt 2>&1
+luau-lsp analyze --flag:LuauSolverV2=true --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=globalTypes.d.luau --ignore="**/ProfileService.lua" --ignore="**/Jecs.luau" src > lsp-v2-after.txt 2>&1
 grep -c "HoverDetector.lua.*TypeError" lsp-after.txt lsp-v2-after.txt
 grep -c "AntiCheat/init.lua.*TypeError" lsp-before.txt lsp-after.txt lsp-v2-before.txt lsp-v2-after.txt
 grep -c "Config/AntiCheat.lua.*TypeError" lsp-before.txt lsp-after.txt lsp-v2-before.txt lsp-v2-after.txt

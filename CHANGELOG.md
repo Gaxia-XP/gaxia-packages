@@ -8,6 +8,18 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — `Jecs` (entity component system)
+
+- New package `Jecs`: `Gaxia.Jecs` is [jecs](https://github.com/Ukendio/jecs) **v1.0.15** (MIT), a fast entity
+  component system for games that update many things every frame (for example enemies in a wave). It works on
+  server and client and needs no other package.
+- The file `Shared/Jecs.luau` is the upstream `src/jecs.luau` unchanged. Updating jecs means replacing that one
+  file; jecs has changed its API between versions before, so read its changelog first.
+- Gaxia adds nothing on top: no enemy service and no replication of entities. Use jecs' own API
+  (`Gaxia.Jecs.world()`, `world:component()`, `world:entity()`, `world:set`, `world:get`, `world:query`).
+- Framework checks: `luau-lsp analyze` of `src` now also passes `--ignore="**/Jecs.luau"` (the framework playbooks
+  show it) and selene skips the file, as for the vendored ProfileService: upstream code is not type-checked here.
+
 ### Changed — `Input` runs on the Input Action System
 
 - `Gaxia.Input` binds keys with Roblox's Input Action System instead of `ContextActionService`: each bound

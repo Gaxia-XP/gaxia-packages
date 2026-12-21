@@ -2,7 +2,8 @@ std = "roblox"
 
 # Vendored third-party module (loleris/MadStudio ProfileService, MIT) — do not lint
 # upstream code; we keep it byte-for-byte so it tracks the official release.
-exclude = ["**/DataManager/ProfileService.lua"]
+# jecs (Ukendio, MIT) is vendored the same way, unchanged: Shared/Jecs.luau.
+exclude = ["**/DataManager/ProfileService.lua", "**/Shared/Jecs.luau"]
 
 # The framework uses the lazy __index loader pattern + intentional globals; relax
 # the noisiest lints so CI signal stays meaningful. Tighten later as desired.
