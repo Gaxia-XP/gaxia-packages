@@ -196,11 +196,15 @@ local function rejoinFirstVisit(player: Player): ()
 		__seq = 2,
 		p_1 = { objectId = "House", gx = 0, gz = 0, rot = 0 },
 		p_2 = { objectId = "House", gx = 4, gz = 4, rot = 0 },
+		p_3 = { objectId = "House", gx = 0, gz = 0, rot = 0, area = "IslandB" },
+		p_4 = { objectId = "House", gx = 2, gz = 2, rot = 0, area = "IslandB" },
 	})
 end
 
 -- R1, second visit: the old order (AssignPlot in PlayerAdded, before the data loads; Rebuild after
 -- Data.WaitFor). Rebuild must write the container, or the client would see no placements.
+-- R6: IslandB (sold last session, so its p_3 and p_4 are hidden) is bought again after Rebuild:
+-- AssignArea fires OnPlace once for each of its placements and for nothing else.
 local function rejoinSecondVisit(player: Player): ()
 	check(not Data.IsLoaded(player), "R1's data was already loaded at PlayerAdded (the case is not tested)")
 	local fired = 0
@@ -219,6 +223,17 @@ local function rejoinSecondVisit(player: Player): ()
 		local got = state and state:GetTable("Placements")
 		check(got ~= nil and #got == 2 and sameList(got, Placement.GetPlacements(player)),
 			`R1 container Placements after Rebuild has {got and #got} entries, want GetPlacements (2)`)
+		local ids: { string } = {}
+		local conn2 = Placement.OnPlace:Connect(function(who: Player, p: any)
+			if who == player then
+				table.insert(ids, p.id)
+			end
+		end)
+		Placement.AssignArea(player, "IslandB", { CFrame = CFrame.new(500, 0, 0), Cells = Vector2.new(6, 6), CellSize = 4 })
+		conn2:Disconnect()
+		table.sort(ids)
+		check(table.concat(ids, ",") == "p_3,p_4",
+			`R6 AssignArea IslandB after Rebuild fired OnPlace for [{table.concat(ids, ",")}], want [p_3,p_4]`)
 		report()
 	end)
 end
@@ -243,5 +258,11 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	end
 	task.delay(1, function()
 		check(containerName ~= "" and State.Get(containerName) == nil, "container still exists after the player left")
+		-- Calls on a departed player change nothing and re-create no container.
+		Placement.AssignPlot(player, { Origin = Vector3.zero, Cells = Vector2.new(8, 8), CellSize = 4 })
+		check(State.Get(containerName) == nil, "AssignPlot after the player left re-created the container")
+		check(Placement.Remove(player, "p_2") == false, "Remove after the player left returned true")
+		check(State.Get(containerName) == nil, "Remove after the player left re-created the container")
+		check(Placement.GetAreas(player).Main == nil, "AssignPlot after the player left stored an area")
 	end)
 end)

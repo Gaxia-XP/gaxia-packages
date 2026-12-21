@@ -47,7 +47,7 @@ type PlacementState = {
 local PlacementService = {}
 
 -- (player, placement) after Place recorded it; Rebuild replays every visible saved placement through it,
--- and AssignArea of an area that RemoveArea took away replays that area's placements
+-- and AssignArea replays a name's saved placements once Rebuild has run or after RemoveArea took the name away
 PlacementService.OnPlace = Signal.new() :: Signal.Signal<Player, Placement>
 -- (player, placement, reason) after Remove deleted it (reason "removed"), or when RemoveArea hid it (reason "area")
 PlacementService.OnRemove = Signal.new() :: Signal.Signal<Player, Placement, string>
@@ -56,6 +56,9 @@ PlacementService.OnMove = Signal.new() :: Signal.Signal<Player, Placement, Place
 
 local areasOf: { [Player]: { [string]: Area } } = {}
 local removedAreas: { [Player]: { [string]: boolean } } = {} -- names RemoveArea took away this session
+local rebuilt: { [Player]: boolean } = {} -- players whose Rebuild has run this session
+-- players who left: calls on them change nothing (weak keys: a departed Player is not kept alive)
+local gone = setmetatable({} :: { [Player]: boolean }, { __mode = "k" })
 local objects: { [string]: ObjectDef } = {}
 
 -- ── Pure helpers (no player / data — unit-testable) ──
@@ -143,8 +146,16 @@ local function encodeArea(area: Area): { [string]: any }
 	}
 end
 
+-- Whether the player left (PlayerRemoving ran, or no longer in the game): calls on them change nothing.
+local function isGone(player: Player): boolean
+	return gone[player] == true or player.Parent == nil
+end
+
 -- Writes the player's assigned areas and visible placements to their state container.
 local function replicate(player: Player): ()
+	if isGone(player) then
+		return
+	end
 	local encoded: { [string]: any } = {}
 	for name, area in playerAreas(player) do
 		encoded[name] = encodeArea(area)
@@ -165,10 +176,14 @@ end
 
 -- ── Registration ──
 
--- Give a player a named area. The first assignment of a name fires nothing (call Rebuild after the
--- areas are assigned). Assigning a name again after RemoveArea took it away this session fires
--- OnPlace for each saved placement in it, so the game spawns the hidden placements again.
+-- Give a player a named area. Before the player's first Rebuild this session it fires nothing (call
+-- Rebuild after the areas are assigned). Once Rebuild has run, or when RemoveArea took the name away
+-- this session, it fires OnPlace for each saved placement in the area, so the game spawns them
+-- (an island sold last session and bought again after Rebuild). Does nothing after the player left.
 function PlacementService.AssignArea(player: Player, name: string, area: Area): ()
+	if isGone(player) then
+		return
+	end
 	local areas = areasOf[player]
 	if not areas then
 		areas = {}
@@ -176,7 +191,7 @@ function PlacementService.AssignArea(player: Player, name: string, area: Area): 
 	end
 	areas[name] = area
 	local removed = removedAreas[player]
-	local cameBack = removed ~= nil and removed[name] == true
+	local cameBack = (removed ~= nil and removed[name] == true) or rebuilt[player] == true
 	if removed then
 		removed[name] = nil
 	end
@@ -194,6 +209,9 @@ end
 -- for each with reason "area", and GetPlacements, Rebuild and CanPlace leave them out until the
 -- area is assigned again.
 function PlacementService.RemoveArea(player: Player, name: string): ()
+	if isGone(player) then
+		return
+	end
 	local areas = areasOf[player]
 	if not areas or not areas[name] then
 		return
@@ -271,8 +289,11 @@ function PlacementService.CanPlace(
 end
 
 -- Record a new placement in an area (default "Main") after CanPlace allows it: returns (id, nil)
--- or (nil, reason). Fires OnPlace.
+-- or (nil, reason). Fires OnPlace. After the player left: (nil, "no area").
 function PlacementService.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?): (string?, string?)
+	if isGone(player) then
+		return nil, "no area"
+	end
 	local a = area or MAIN
 	local ok, err = PlacementService.CanPlace(player, objectId, gx, gz, rot, a)
 	if not ok then
@@ -292,8 +313,11 @@ end
 
 -- Move a placement to another cell, keeping its id. `rot` and `area` default to the placement's current
 -- ones. Returns (true, nil) after one save and OnMove(player, placement, previous), or (false, reason)
--- with nothing changed: "unknown id", "no area" (the placement is hidden), or a CanPlace reason.
+-- with nothing changed: "unknown id", "no area" (the placement is hidden, or the player left), or a CanPlace reason.
 function PlacementService.Move(player: Player, id: string, gx: number, gz: number, rot: number?, area: string?): (boolean, string?)
+	if isGone(player) then
+		return false, "no area"
+	end
 	local placements = loadPlacements(player)
 	local rec = placements[id]
 	if id == "__seq" or typeof(rec) ~= "table" then
@@ -316,8 +340,12 @@ function PlacementService.Move(player: Player, id: string, gx: number, gz: numbe
 	return true, nil
 end
 
--- Delete a placement (hidden ones too). Returns false for an unknown id. Fires OnRemove(player, placement, "removed").
+-- Delete a placement (hidden ones too). Returns false for an unknown id or after the player left.
+-- Fires OnRemove(player, placement, "removed").
 function PlacementService.Remove(player: Player, placementId: string): boolean
+	if isGone(player) then
+		return false
+	end
 	local placements = loadPlacements(player)
 	local pl = placements[placementId]
 	if placementId == "__seq" or typeof(pl) ~= "table" then
@@ -345,7 +373,13 @@ end
 -- Replay every saved placement in assigned areas through OnPlace (call on join after data loads and
 -- the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base).
 -- It also writes the player's state container, which is empty if the areas were assigned before the data loaded.
+-- Every call fires OnPlace again for every visible placement (clear old models first or skip ids already
+-- spawned). After it ran, AssignArea fires OnPlace for the new area's saved placements. Returns 0 after the player left.
 function PlacementService.Rebuild(player: Player): number
+	if isGone(player) then
+		return 0
+	end
+	rebuilt[player] = true
 	replicate(player)
 	local list = PlacementService.GetPlacements(player)
 	for _, placement in ipairs(list) do
@@ -355,8 +389,10 @@ function PlacementService.Rebuild(player: Player): number
 end
 
 local function onPlayerRemoving(player: Player): ()
+	gone[player] = true
 	areasOf[player] = nil
 	removedAreas[player] = nil
+	rebuilt[player] = nil
 	local state = stateModule().Get(stateName(player))
 	if state then
 		state:Destroy()
