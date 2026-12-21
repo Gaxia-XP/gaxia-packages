@@ -1,7 +1,7 @@
 # Overnight Report — gaxia-packages set C (camera rig, Pointer, Placement): PR 17
 Status: SUCCESS · ✅0 merged · ⏸1 parked (PR 17, open for your review) · ❌0 tests fail
 2026-12-21T16:19Z · branch: feat/camera-touch-placement (head 6342e83) · session: 20261221-231052-2536923126
-Shutdown: pending
+Shutdown: done by this session (last session checked in)
 
 ## Scope
 "รอ agent แก้เสร็จแล้ว push เลย" — wait for the fix agent to finish PR 17 (the CI type-check failure in the new playbook and the 2 review comments), then push.
