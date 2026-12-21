@@ -108,6 +108,18 @@ type Private = {
 	pendingWave: number?,
 	players: { Player },
 	state: RoundState?, -- the "Round_<name>" container, from Start
+	frozen: boolean, -- Studio debug: the phase clock is stopped
+	frozenLeft: number?, -- seconds left when frozen (nil = the phase has no limit)
+	lengths: { [string]: number }, -- Studio debug: lengths for phases that start later
+}
+
+-- The part of the Admin service RoundService uses (optional package: found in Start).
+type AdminApi = {
+	Register: (
+		name: string,
+		opts: { role: string, args: { string }?, help: string? },
+		handler: (caller: Player, args: { string }) -> (string?, boolean?)
+	) -> (),
 }
 
 local RoundService = {}
@@ -250,7 +262,14 @@ local function enterPhase(round: Round, p: Private, index: number, wave: number,
 	p.failed = false
 	round.phase = def.name
 	round.wave = wave
-	round.endsAt = if def.length ~= nil then now() + def.length else nil
+	local length = p.lengths[def.name] or def.length
+	if p.frozen then
+		-- a phase that starts while frozen starts frozen, with its whole time left
+		p.frozenLeft = length
+		round.endsAt = nil
+	else
+		round.endsAt = if length ~= nil then now() + length else nil
+	end
 	put(p, "Phase", round.phase)
 	put(p, "Wave", round.wave)
 	put(p, "EndsAt", round.endsAt or 0)
@@ -335,6 +354,9 @@ end
 
 local function checkPhase(round: Round, p: Private): ()
 	local def = p.def.phases[p.index]
+	if p.frozen then
+		return -- a frozen phase neither ends on time nor runs endWhen
+	end
 	if p.failed then
 		advance(round, p, "error")
 		return
@@ -465,6 +487,9 @@ function RoundClass.TimeLeft(self: Round): number
 	if p == nil or not p.running then
 		return 0
 	end
+	if p.frozen then
+		return p.frozenLeft or math.huge
+	end
 	local endsAt = self.endsAt
 	if endsAt == nil then
 		return math.huge
@@ -564,6 +589,8 @@ function RoundService.new(def: RoundDef): Round
 		open = false,
 		failed = false,
 		players = if def.players then table.clone(def.players) else {},
+		frozen = false,
+		lengths = {},
 	}
 	byName[name] = round
 	liveCount += 1
@@ -587,9 +614,122 @@ function RoundService.All(): { Round }
 	return out
 end
 
+-- ── Studio debug tools ──
+-- Each does nothing and returns false outside Studio, or when the round is not live and running;
+-- true when it acted.
+
+local function debugTarget(name: string): (Round?, Private?)
+	if not RunService:IsStudio() then
+		return nil, nil
+	end
+	local round = live(byName[name])
+	local p = if round ~= nil then private[round] else nil
+	if round == nil or p == nil or not p.running then
+		return nil, nil
+	end
+	return round, p
+end
+
+local Debug = {}
+RoundService.Debug = Debug
+
+-- Ends the current phase ("skipped") and hands over.
+function Debug.Skip(name: string): boolean
+	local round = debugTarget(name)
+	if round == nil then
+		return false
+	end
+	round:NextPhase()
+	return true
+end
+
+-- Starts `phase` now, at `wave` (default: the current wave). False for an unknown phase.
+function Debug.GoTo(name: string, phase: string, wave: number?): boolean
+	local round, p = debugTarget(name)
+	if round == nil or p == nil or p.indexOf[phase] == nil then
+		return false
+	end
+	round:GoTo(phase, wave)
+	return true
+end
+
+-- Freeze stops the phase clock (Frozen = true, EndsAt = 0); unfreeze gives the phase the time it had left.
+function Debug.Freeze(name: string, on: boolean): boolean
+	local round, p = debugTarget(name)
+	if round == nil or p == nil or p.frozen == on then
+		return false
+	end
+	if on then
+		local endsAt = round.endsAt
+		p.frozenLeft = if endsAt ~= nil then math.max(0, endsAt - now()) else nil
+		p.frozen = true
+		round.endsAt = nil
+		put(p, "EndsAt", 0)
+		put(p, "Frozen", true)
+	else
+		local left = p.frozenLeft
+		p.frozen = false
+		p.frozenLeft = nil
+		round.endsAt = if left ~= nil then now() + left else nil
+		put(p, "EndsAt", round.endsAt or 0)
+		put(p, "Frozen", false)
+	end
+	return true
+end
+
+-- Changes the length (seconds) of phases that start later in this round; the running phase keeps its time.
+function Debug.SetLengths(name: string, lengths: { [string]: number }): boolean
+	local round, p = debugTarget(name)
+	if round == nil or p == nil then
+		return false
+	end
+	for phase, length in lengths do
+		if p.indexOf[phase] ~= nil and type(length) == "number" and length >= 0 then
+			p.lengths[phase] = length
+		end
+	end
+	return true
+end
+
+-- /round skip|goto|freeze|unfreeze <name> [phase] [wave]
+local function roundCommand(_caller: Player, args: { string }): (string?, boolean?)
+	local sub, name = args[1], args[2]
+	if sub == nil or name == nil then
+		return "Usage: /round skip|goto|freeze|unfreeze <name> [phase] [wave]", true
+	end
+	local ok = false
+	if sub == "skip" then
+		ok = Debug.Skip(name)
+	elseif sub == "goto" then
+		if args[3] == nil then
+			return "Usage: /round goto <name> <phase> [wave]", true
+		end
+		ok = Debug.GoTo(name, args[3], tonumber(args[4]))
+	elseif sub == "freeze" or sub == "unfreeze" then
+		ok = Debug.Freeze(name, sub == "freeze")
+	else
+		return `Unknown /round command "{sub}"`, true
+	end
+	if not ok then
+		return `/round {sub} {name}: nothing done (Studio only; the round must be running{if sub == "goto" then " and have that phase" else ""})`, true
+	end
+	return `/round {sub} {name}: done`
+end
+
 Lifecycle.Define(RoundService, {
 	Name = "Round",
 	Needs = {},
+	Start = function()
+		-- Optional link to the Admin package: found here, never required statically.
+		local Admin: AdminApi? = Lifecycle.Find("Admin")
+		if Admin then
+			Admin.Register("round", {
+				role = "admin",
+				args = { "skip|goto|freeze|unfreeze", "name", "phase", "wave" },
+				help = "Studio only: /round skip|goto|freeze|unfreeze <name> [phase] [wave]",
+			}, roundCommand)
+		end
+	end,
 	Init = function()
 		-- A leaving player is removed from every live round (iterates a copy: End edits `private`).
 		Players.PlayerRemoving:Connect(function(player: Player)

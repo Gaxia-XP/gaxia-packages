@@ -649,6 +649,7 @@ async function selfTest() {
       scenario: fs.existsSync(path.join(caseDir, 'scenario.lua')) ? path.join(caseDir, 'scenario.lua') : undefined,
       players: expect.players,
       seconds: expect.seconds,
+      studio: expect.studio,
     })
     const problems = []
     const has = (list, field, want) => list.some((x) => String(x[field] ?? '').includes(want.contains) && (!want.world || x.world === want.world))

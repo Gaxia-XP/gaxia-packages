@@ -47,6 +47,14 @@ local Round = GaxiaServer.Round
   The live round with this name, or nil.
 - `Round.All(): { Round }`
   Every live round (created and not ended).
+- `Debug.Skip(name: string): boolean`
+  Ends the current phase ("skipped") and hands over.
+- `Debug.GoTo(name: string, phase: string, wave: number?): boolean`
+  Starts `phase` now, at `wave` (default: the current wave). False for an unknown phase.
+- `Debug.Freeze(name: string, on: boolean): boolean`
+  Freeze stops the phase clock (Frozen = true, EndsAt = 0); unfreeze gives the phase the time it had left.
+- `Debug.SetLengths(name: string, lengths: { [string]: number }): boolean`
+  Changes the length (seconds) of phases that start later in this round; the running phase keeps its time.
 
 ### Signals
 
@@ -54,6 +62,10 @@ Connect with `:Connect(function(...) end)`; the parameters are the payload types
 
 - `Round.Created` — `Signal<Round>`
   (round) whenever RoundService.new creates a round
+
+### Fields
+
+- `Round.Debug = Debug`
 
 ### Types
 

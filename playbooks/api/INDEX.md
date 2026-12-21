@@ -612,6 +612,10 @@ RoundClass.GetPlayers(self: Round): { Player }   → Round.md
 GaxiaServer.Round.new(def: RoundDef): Round   → Round.md
 GaxiaServer.Round.Get(name: string): Round?   → Round.md
 GaxiaServer.Round.All(): { Round }   → Round.md
+Debug.Skip(name: string): boolean   → Round.md
+Debug.GoTo(name: string, phase: string, wave: number?): boolean   → Round.md
+Debug.Freeze(name: string, on: boolean): boolean   → Round.md
+Debug.SetLengths(name: string, lengths: { [string]: number }): boolean   → Round.md
 GaxiaServer.Round.Created : Signal<Round>   → Round.md
 Gaxia.Round.Watch(name: string): View?   → Round.md
 Gaxia.Round.Mine(): { View }   → Round.md
