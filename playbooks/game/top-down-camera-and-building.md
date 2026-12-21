@@ -565,7 +565,9 @@ What it does: the rig pans on drags nobody owns and zooms on pinch and wheel. A 
 |---|---|---|
 | The client sends a price, or places the part itself | The client sends `(id, gx, gz, rot)`; the server checks and calls `Placement.Place` / `Placement.Move` | A cheater can send anything. |
 | `Economy.Spend` before `Placement.CanPlace` | `CanPlace`, then `Spend`, then `Place` (refund if it fails) | A refused cell must not cost Coins. |
-| Expecting `AssignArea` to spawn saved buildings | Call `Placement.Rebuild` once after the first `AssignArea` | The first assignment of a name fires nothing. Only an area given back after `RemoveArea` replays its placements. |
+| Expecting `AssignArea` to spawn saved buildings | Call `Placement.Rebuild` once after the areas are assigned | Before the player's first `Rebuild`, `AssignArea` fires nothing. After it (or for an area given back after `RemoveArea`) `AssignArea` fires `OnPlace` for that area's saved placements. |
+| Calling `Rebuild` again to refresh | Call it once per join; spawn new areas with `AssignArea` | Every `Rebuild` fires `OnPlace` again for every placement: clear old models first or skip ids you already spawned. |
+| Expecting a drag inside the plot to pan while a ghost is out (PC) | Start the drag outside the plot, or `stopGhost` first | On PC the ghost follows the mouse, so a press inside the plot lands on the ghost and the ghost owns it. |
 | `Rebuild` before `AssignArea` / `AssignPlot` | Assign the area first | Rebuild replays only placements in assigned areas: before that it replays nothing. |
 | `Remove` then `Place` to move a building | `Placement.Move` | Move keeps the id, saves once, and changes nothing on a bad cell. |
 | An object id never passed to `DefineObject` | `DefineObject` every id at the top of the Script | `CanPlace` refuses it with `unknown object`. |
@@ -579,7 +581,7 @@ What it does: the rig pans on drags nobody owns and zooms on pinch and wheel. A 
 - To let an object stand anywhere on the plot: leave out `Zones` in the `DefineObject` line for it.
 - To turn a plot: give `plotArea` a yawed corner, for example `CFrame.new(corner) * CFrame.Angles(0, math.pi, 0)`. Placement, the ghost and the floor follow the yaw. The camera `Bounds` above are for an unturned plot.
 - To change tap and drag limits: call `Gaxia.Pointer.Configure({ DragPixels = 14, TapSeconds = 0.25 })` before `StartRig`.
-- On PC the ghost follows the mouse while it hovers; only a click or the end of a drag chooses the cell that **PLACE** uses. To confirm with a key instead: bind a key with `Gaxia.Input.Bind` that does what `placeButton.Activated` does.
+- On PC the ghost follows the mouse while it hovers; only a click or the end of a drag chooses the cell that **PLACE** uses. Because the ghost is always under the mouse, a press inside the plot grabs the ghost: while a ghost is out, the camera pans only from a drag that starts outside the plot. To confirm with a key instead: bind a key with `Gaxia.Input.Bind` that does what `placeButton.Activated` does.
 - To give a building back: call `Placement.Remove(player, id)` on the server, then refund. The `OnRemove` handler removes the part.
 
 ## See also

@@ -30,7 +30,7 @@ local Placement = GaxiaServer.Placement
 - `Placement.CellToWorld(plot: Plot, gx: number, gz: number, footprint: Vector2?): Vector3`
   Cell coords → world position at the CENTRE of the footprint.
 - `Placement.AssignArea(player: Player, name: string, area: Area): ()`
-  Give a player a named area. The first assignment of a name fires nothing (call Rebuild after the areas are assigned). Assigning a name again after RemoveArea took it away this session fires OnPlace for each saved placement in it, so the game spawns the hidden placements again.
+  Give a player a named area. Before the player's first Rebuild this session it fires nothing (call Rebuild after the areas are assigned). Once Rebuild has run, or when RemoveArea took the name away this session, it fires OnPlace for each saved placement in the area, so the game spawns them (an island sold last session and bought again after Rebuild). Does nothing after the player left.
 - `Placement.RemoveArea(player: Player, name: string): ()`
   Take an area away from a player. Its saved placements stay saved but are hidden: OnRemove fires for each with reason "area", and GetPlacements, Rebuild and CanPlace leave them out until the area is assigned again.
 - `Placement.GetAreas(player: Player): { [string]: Area }`
@@ -44,22 +44,22 @@ local Placement = GaxiaServer.Placement
 - `Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)`
   Whether the object can stand at a cell of an area (default "Main"): (true, "ok") or (false, reason). The reasons are PlacementRules.Check's. `ignoreId` skips that placement's own cells (used by Move).
 - `Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?): (string?, string?)`
-  Record a new placement in an area (default "Main") after CanPlace allows it: returns (id, nil) or (nil, reason). Fires OnPlace.
+  Record a new placement in an area (default "Main") after CanPlace allows it: returns (id, nil) or (nil, reason). Fires OnPlace. After the player left: (nil, "no area").
 - `Placement.Move(player: Player, id: string, gx: number, gz: number, rot: number?, area: string?): (boolean, string?)`
-  Move a placement to another cell, keeping its id. `rot` and `area` default to the placement's current ones. Returns (true, nil) after one save and OnMove(player, placement, previous), or (false, reason) with nothing changed: "unknown id", "no area" (the placement is hidden), or a CanPlace reason.
+  Move a placement to another cell, keeping its id. `rot` and `area` default to the placement's current ones. Returns (true, nil) after one save and OnMove(player, placement, previous), or (false, reason) with nothing changed: "unknown id", "no area" (the placement is hidden, or the player left), or a CanPlace reason.
 - `Placement.Remove(player: Player, placementId: string): boolean`
-  Delete a placement (hidden ones too). Returns false for an unknown id. Fires OnRemove(player, placement, "removed").
+  Delete a placement (hidden ones too). Returns false for an unknown id or after the player left. Fires OnRemove(player, placement, "removed").
 - `Placement.GetPlacements(player: Player): { Placement }`
   The player's saved placements in assigned areas (hidden ones are left out); each has its `area`.
 - `Placement.Rebuild(player: Player): number`
-  Replay every saved placement in assigned areas through OnPlace (call on join after data loads and the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base). It also writes the player's state container, which is empty if the areas were assigned before the data loaded.
+  Replay every saved placement in assigned areas through OnPlace (call on join after data loads and the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base). It also writes the player's state container, which is empty if the areas were assigned before the data loaded. Every call fires OnPlace again for every visible placement (clear old models first or skip ids already spawned). After it ran, AssignArea fires OnPlace for the new area's saved placements. Returns 0 after the player left.
 
 ### Signals
 
 Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
 
 - `Placement.OnPlace` — `Signal<Player, Placement>`
-  (player, placement) after Place recorded it; Rebuild replays every visible saved placement through it, and AssignArea of an area that RemoveArea took away replays that area's placements
+  (player, placement) after Place recorded it; Rebuild replays every visible saved placement through it, and AssignArea replays a name's saved placements once Rebuild has run or after RemoveArea took the name away
 - `Placement.OnRemove` — `Signal<Player, Placement, string>`
   (player, placement, reason) after Remove deleted it (reason "removed"), or when RemoveArea hid it (reason "area")
 - `Placement.OnMove` — `Signal<Player, Placement, Placement>`

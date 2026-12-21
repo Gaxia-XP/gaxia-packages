@@ -21,9 +21,11 @@ this framework uses a single rolling version until a public release cut.
   CFrame and yaw, size, cell size and zones. `DefineObject` takes optional `Areas` and `Zones`. `Move` keeps the id and
   fires the new `OnMove`. `CanPlace` and `Place` take optional trailing `rot`, `area` (default `"Main"`) and, for
   `CanPlace`, `ignoreId`. Saved records without an area read as `"Main"`.
-- `RemoveArea` hides that area's placements (`OnRemove` with reason `"area"`) and keeps them saved. Assigning the name
-  again this session fires `OnPlace` for them. The first `AssignArea` of a name fires nothing: call `Rebuild` once
-  after the first `AssignArea` / `AssignPlot` and after the player's data is loaded.
+- `RemoveArea` hides that area's placements (`OnRemove` with reason `"area"`) and keeps them saved. `AssignArea` fires
+  `OnPlace` for the saved placements of the area once the player's `Rebuild` has run this session, or when
+  `RemoveArea` took that name away this session (an island sold last session and bought again after `Rebuild` gets
+  its buildings back). Before the player's first `Rebuild` it fires nothing: call `Rebuild` once after the areas are
+  assigned and the player's data is loaded. Calls on a player who left change nothing.
 - Shared rules `Gaxia.PlacementRules` (server and client), a client view `Gaxia.Placement` (`GetAreas`,
   `GetPlacements`, `CanPlace`, `Changed`) and a green/red ghost `Gaxia.Placement.Ghost` that follows the pointer and
   checks the same rules as the server. The `Placement` package now also installs `Pointer`.
@@ -39,6 +41,12 @@ this framework uses a single rolling version until a public release cut.
 - `OnRemove` gets a third argument, `"removed"` or `"area"`. Handlers that ignore it keep working.
 - `Rebuild` before `AssignPlot` / `AssignArea` now replays nothing: it replays only placements in assigned areas.
   Call `AssignPlot` first, then `Rebuild`.
+- `Rebuild` also rewrites the player's client view (the `Placement_<UserId>` state container). Every call still fires
+  `OnPlace` for every visible placement: clear old models first or skip ids you already spawned.
+- A rotation other than 0, 90, 180 or 270 is refused with `"bad rotation"`.
+- A cell that is not a whole number (or is NaN) is refused with `"out of bounds"`.
+- `AssignArea` after the player's `Rebuild` fires `OnPlace` for that area's saved placements (see Added). A game that
+  calls `Rebuild`, then `AssignArea`, then `Rebuild` again gets `OnPlace` twice for the new area's placements.
 
 ### Added — `Jecs` (entity component system)
 

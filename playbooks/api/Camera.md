@@ -31,13 +31,13 @@ local Camera = Gaxia.Camera
 - `Camera.ResetFOV(duration: number?): ()`
   Convenience wrapper; same tween path so it cancels in-flight changes cleanly.
 - `Camera.StartRig(config: RigConfig): ()`
-  Starts the fixed-angle camera rig: saves the camera's CameraType and FieldOfView, sets Scriptable and drives the camera every frame. Zoom is in studs, or factors of the ViewWidth distance when ViewWidth is set. With the Pointer package (UsePointer, default on) drags with no owner pan and pinch/wheel zooms. A rig already running is stopped first.
+  Starts the fixed-angle camera rig: saves the camera's CameraType and FieldOfView, sets Scriptable and drives the camera every frame. Zoom is in studs, or factors of the ViewWidth distance when ViewWidth is set. With the Pointer package (UsePointer, default on) drags with no owner pan and pinch/wheel zooms. A rig already running is stopped first. Errors (camera unchanged) when Zoom.Min > Zoom.Max.
 - `Camera.StopRig(): ()`
   Stops the rig, disconnects it from the Pointer and restores the saved CameraType and FieldOfView.
 - `Camera.IsRigRunning(): boolean`
   True while the rig runs.
 - `Camera.Pan(screenDelta: Vector2): ()`
-  Moves the focus by a screen drag in pixels, along the yawed ground axes, so the ground follows the finger; then clamps it to Bounds. Does nothing while the rig is stopped.
+  Moves the focus by a screen drag in pixels, along the yawed ground axes, so the ground follows the finger; then clamps it to Bounds. Does nothing while the rig is stopped or the viewport has no height.
 - `Camera.SetFocus(v: Vector3): ()`
   Sets the focus (clamped to Bounds). With Follow set, the next frame overrides it.
 - `Camera.GetFocus(): Vector3`

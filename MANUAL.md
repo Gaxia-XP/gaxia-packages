@@ -2401,16 +2401,21 @@ Placement.OnRemove:Connect(function(p, placement, reason) despawn(placement) end
 ```
 
 **กลไก:**
-- Server-authoritative: `Place()`/`Move()` ตรวจด้วย `PlacementRules.Check` ก่อนบันทึก — เหตุผลที่ปฏิเสธ: `"bad rotation"`, `"no area"`, `"unknown object"`, `"area not allowed"`, `"out of bounds"`, `"outside zone"`, `"overlap"` (overlap นับเฉพาะใน area เดียวกัน — area ห้ามทับกันในโลก)
+- Server-authoritative: `Place()`/`Move()` ตรวจด้วย `PlacementRules.Check` ก่อนบันทึก — เหตุผลที่ปฏิเสธ: `"bad rotation"`, `"no area"`, `"unknown object"`, `"area not allowed"`, `"out of bounds"`, `"outside zone"`, `"overlap"` (overlap นับเฉพาะใน area เดียวกัน — area ห้ามทับกันในโลก). `Move` มีเพิ่ม: `"unknown id"` (ไม่มี id นี้) และ `"no area"` เมื่อ placement นั้นถูกซ่อนอยู่ (area ของมันโดน `RemoveArea`)
+- cell ที่ไม่ใช่จำนวนเต็ม (หรือ NaN) → `"out of bounds"`; rot อื่นที่ไม่ใช่ 0/90/180/270 → `"bad rotation"`
 - Framework เก็บ **data** เท่านั้น; game เป็นคน spawn / ย้าย / ลบ model ผ่าน `OnPlace` / `OnMove` / `OnRemove`
 - `rot` = 0/90/180/270 เท่านั้น (90/270 สลับ width/depth)
 - `Move` เก็บ id เดิม เซฟครั้งเดียว; cell ไม่ผ่าน → ไม่เปลี่ยนอะไรเลย (ไม่เซฟ ไม่ยิง `OnMove`)
-- `AssignArea` ครั้งแรกของชื่อนั้น **ไม่ยิงอะไร** → เรียก `Rebuild` เองหนึ่งครั้ง (เรียกได้ทุกเมื่อ: มันเขียน container ฝั่ง client ใหม่ด้วย). `Rebuild` ก่อน assign area → ไม่ replay อะไร
-- `RemoveArea` ซ่อน placement ใน area นั้น (`OnRemove` reason `"area"`) แต่ยังเซฟไว้; `AssignArea` ชื่อเดิมอีกครั้งใน session เดียวกัน → `OnPlace` ให้ทุกอันที่ซ่อนไว้
+- `AssignArea` **ก่อน** `Rebuild` ครั้งแรกของผู้เล่น → ไม่ยิงอะไร → เรียก `Rebuild` เองหนึ่งครั้งหลัง assign area + data โหลดแล้ว (AssignPlot + Rebuild = `OnPlace` ครั้งเดียวต่ออัน). `Rebuild` ก่อน assign area → ไม่ replay อะไร
+- `Rebuild` เรียกซ้ำได้ (มันเขียน container ฝั่ง client ใหม่ด้วย) แต่**ทุกครั้ง**ยิง `OnPlace` ซ้ำให้ทุก placement ที่มองเห็น → ลบ model เก่าก่อน หรือข้าม id ที่ spawn ไปแล้ว
+- `AssignArea` **หลัง** `Rebuild` รันไปแล้วใน session นี้ หรือชื่อที่ `RemoveArea` เอาออกไปใน session นี้ → `OnPlace` ให้ทุก placement ที่เซฟไว้ใน area นั้น (เช่น เกาะที่ขายไปใน session ก่อน แล้วซื้อคืนหลัง Rebuild → อาคารกลับมา)
+- `RemoveArea` ซ่อน placement ใน area นั้น (`OnRemove` reason `"area"`) แต่ยังเซฟไว้
+- หลังผู้เล่นออก (`PlayerRemoving`) ทุกคำสั่งกับผู้เล่นคนนั้นไม่ทำอะไร และไม่สร้าง container ใหม่: `Place`/`Move` ตอบ `"no area"`, `Remove` → `false`, `Rebuild` → `0`
 - ของเดิมยังใช้ได้: `AssignPlot(player, { Origin, Cells, CellSize })` = area `"Main"` ไม่หมุน; save เก่าที่ไม่มี `area` อ่านเป็น `"Main"`; `SnapToGrid` / `WorldToCell` / `CellToWorld` ยังอยู่
 - Client: `Gaxia.Placement.GetAreas()` / `GetPlacements()` / `CanPlace(...)` / `Changed` — ใช้กฎชุดเดียวกับ server บนข้อมูลชุดเดียวกัน (replicate ผ่าน `Gaxia.State`)
 - Ghost: `Gaxia.Placement.Ghost.new({ ObjectId = "House", ExtraCheck = fn })` หรือ `{ MoveId = id, FromPress = true }` ตอนลากอาคารที่เลือกไว้ → เขียว/แดง ตาม Hover / Tap / ลาก; `:Rotate()`, `:SetCell()`, `:Get()`, `:Destroy()`. Ghost **ไม่ส่งอะไรไป server** — ปุ่ม PLACE + `Net` remote เป็นของเกม
 - ข้อจำกัด: ghost ได้ทีละอัน (ทุกอันใช้ grabber `PlacementGhost`); `Model` ghost ต้องตั้ง pivot ไว้ที่ฐาน
+- บน PC ghost วิ่งตามเมาส์ (Hover) → กดตรงไหนใน area ก็โดน ghost → ghost เป็น owner ของการกดนั้น; ระหว่างที่มี ghost อยู่ กล้องจะ pan ได้เฉพาะเมื่อเริ่มลากจาก**นอก** area
 - สูตรเต็ม: [playbooks/game/top-down-camera-and-building.md](playbooks/game/top-down-camera-and-building.md)
 
 ---
@@ -2438,6 +2443,7 @@ Camera.StopRig()   -- คืน CameraType + FOV เดิม
 
 **กลไก:**
 - Pointer: เมาส์กับ touch ให้ event เหมือนกัน; กดที่ UI จับไปแล้ว (`gameProcessed`) → ไม่เกิดอะไร; pinch ยกเลิกการกดที่ค้างอยู่
+- การกดที่ไม่มีการปล่อยมาถึง (หน้าต่างเสีย focus กลางการลาก, ปล่อยปุ่มนอกหน้าต่าง) จบเองเมื่อ `WindowFocusReleased` หรือเมื่อเมาส์ขยับแล้วปุ่มไม่ได้กดอยู่ (ได้ `DragEnd` ไม่ใช่ `Tap`)
 - Grabber: ตอนเริ่มกด ถาม grabber ตาม priority สูงก่อน ตัวแรกที่ตอบ true เป็น `owner` ของการกดนั้น; `Pointer.Claim(name)` โอนการกดที่ค้างอยู่ให้คนอื่น (ghost `FromPress` ใช้ตัวนี้)
 - Rig: pan เฉพาะ drag ที่ **ไม่มี owner** → ลากอาคาร/ghost กล้องไม่เลื่อน; ซูมจาก `Pointer.Zoom`; `UsePointer = false` ปิดได้
 - ไม่มี `ViewWidth` → Zoom เป็น studs; มี → เป็นตัวคูณของระยะที่เห็นกว้าง `ViewWidth` studs (คำนวณใหม่เมื่อหมุนจอ/ย่อหน้าต่าง)
