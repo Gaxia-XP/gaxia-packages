@@ -21,7 +21,8 @@ this framework uses a single rolling version until a public release cut.
   it, so an Instance destroyed later in the frame still arrives. Before an invoke answers, the messages its
   handler fired to that player are sent, so the client's handlers still run before `Invoke` returns.
 - `Net.DeclareEvent(name, { unreliable = true })` sends that event through an UnreliableRemoteEvent
-  (may be dropped or reordered; a message over 900 bytes goes reliably).
+  (may be dropped or reordered; a message over about 900 bytes, counting the Roblox values it carries,
+  goes reliably).
 - `Net.OnClient` no longer waits for the session handshake, and messages that arrive before it is called
   are delivered to it (the latest 64 per remote).
 - `Net.Client.Fire` / `Invoke` make short request ids (a random prefix per Luau VM plus a counter) instead

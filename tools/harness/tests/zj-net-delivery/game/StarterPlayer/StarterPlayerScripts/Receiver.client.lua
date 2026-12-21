@@ -1,6 +1,6 @@
 local Net = require(game:GetService("ReplicatedStorage").__GaxPkgs).Net
 
-local early, seq, refs, fx, hit, shownInventory = {}, {}, nil, nil, nil, 0
+local early, seq, refs, fx, hit, shownInventory, bigFx = {}, {}, nil, nil, nil, 0, 0
 task.wait(3)
 task.spawn(Net.OnClient, "Early", function(label, data)
 	table.insert(early, label .. ":" .. data.n)
@@ -20,6 +20,9 @@ task.spawn(Net.OnClient, "Fx", function(kind, size, cframe)
 end)
 task.spawn(Net.OnClient, "Hit", function(part)
 	hit = if typeof(part) == "Instance" then part.Name else "nil"
+end)
+task.spawn(Net.OnClient, "BigFx", function(path)
+	bigFx = #path
 end)
 task.spawn(Net.OnClient, "Inventory", function(count)
 	shownInventory = count
@@ -63,6 +66,9 @@ else
 end
 if fx ~= "spark:12.5:6" then
 	table.insert(problems, "unreliable " .. tostring(fx))
+end
+if bigFx ~= 100 then
+	table.insert(problems, `large unreliable message lost ({bigFx} of 100 CFrames)`)
 end
 if hit ~= "Projectile" then
 	table.insert(problems, "fired-then-destroyed part arrived as " .. tostring(hit))

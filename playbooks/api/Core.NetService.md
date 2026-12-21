@@ -83,7 +83,8 @@ export type RemoteOpts = {
     argumentCount: number?,
     -- Net.DeclareEvent only: send this event through an UnreliableRemoteEvent
     -- (no resend, no order, may be dropped). For effects that are fine to lose.
-    -- A message over 900 bytes goes reliably instead.
+    -- A message over about 900 bytes (counting the Roblox values it carries)
+    -- goes reliably instead.
     unreliable: boolean?,
 }
 export type ViolationSource = "client"

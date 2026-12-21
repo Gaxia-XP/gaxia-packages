@@ -180,6 +180,31 @@ check(
 	not pcall(Codec.Decode, Codec.Encode(table.pack(manyKeys)), nil, nil, limits),
 	"too many entries accepted"
 )
+-- The byte cap before decoding must leave room for several buffers, each within
+-- maxBufferBytes ("small" budget: 1,024 bytes, 128 nodes).
+local small = {
+	maxDepth = 8,
+	maxNodes = 128,
+	maxEntries = 96,
+	maxStringBytes = 512,
+	maxTotalStringBytes = 2048,
+	maxBufferBytes = 1024,
+	allowRefs = false,
+}
+local fiveBuffers = Codec.Encode(
+	table.pack({
+		buffer.create(1024),
+		buffer.create(1024),
+		buffer.create(1024),
+		buffer.create(1024),
+		buffer.create(1024),
+	})
+)
+check(
+	buffer.len(fiveBuffers) <= Codec.MaxBytes(small),
+	`five 1 KB buffers ({buffer.len(fiveBuffers)} B) exceed the cap ({Codec.MaxBytes(small)} B)`
+)
+check(pcall(Codec.Decode, fiveBuffers, nil, nil, small), "five 1 KB buffers refused by Decode")
 -- A forged count of 4 billion entries must fail before allocating.
 local forged = buffer.create(8)
 buffer.writeu8(forged, 0, 2) -- version

@@ -8,6 +8,7 @@ Net.DeclareEvent("Refs")
 Net.DeclareEvent("Fx", { unreliable = true })
 Net.DeclareEvent("Inventory")
 Net.DeclareEvent("Hit")
+Net.DeclareEvent("BigFx", { unreliable = true })
 
 -- An answer must not overtake the message its handler fired before returning.
 local inventory = 0
@@ -50,4 +51,10 @@ local projectile = Instance.new("Part")
 projectile.Name = "Projectile"
 projectile.Parent = workspace
 Net.FireAllClients("Hit", projectile)
+-- Too big for an unreliable remote once its CFrames are counted: it must go reliably.
+local path = {}
+for i = 1, 100 do
+	path[i] = CFrame.new(i, 0, 0) * CFrame.Angles(0, i, 0)
+end
+Net.FireAllClients("BigFx", path)
 projectile:Destroy()

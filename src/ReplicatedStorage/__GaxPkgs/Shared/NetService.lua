@@ -84,7 +84,8 @@ export type RemoteOpts = {
 	argumentCount: number?,
 	-- Net.DeclareEvent only: send this event through an UnreliableRemoteEvent
 	-- (no resend, no order, may be dropped). For effects that are fine to lose.
-	-- A message over 900 bytes goes reliably instead.
+	-- A message over about 900 bytes (counting the Roblox values it carries)
+	-- goes reliably instead.
 	unreliable: boolean?,
 }
 
@@ -985,7 +986,9 @@ end
 -- once with what is queued before it: an Instance destroyed later in the frame
 -- would otherwise arrive as nil.
 function sendToClient(player: Player, id: number, name: string, message: buffer, refs: { any }?): ()
-	if unreliableNames[name] and buffer.len(message) <= UNRELIABLE_MAX_BYTES then
+	-- The whole payload counts: batch framing (up to 14 bytes) and the refs
+	-- travelling beside the buffer, or Roblox drops it instead of us sending it reliably.
+	if unreliableNames[name] and buffer.len(message) + 14 + NetCodec.RefsBytes(refs) <= UNRELIABLE_MAX_BYTES then
 		local packed, packedRefs = NetCodec.PackBatch({ { id = id, message = message, refs = refs } });
 		(unreliableRemote :: UnreliableRemoteEvent):FireClient(player, packed, packedRefs)
 		return

@@ -817,7 +817,7 @@ remote call เดียว (ลำดับระหว่างข้อคว
 Destroy ภายหลังในเฟรมเดียวกันจึงยังไปถึง) และก่อน Invoke ตอบ ข้อความที่ handler ยิงหา
 ผู้เล่นคนนั้นจะถูกส่งก่อนเสมอ. `Net.DeclareEvent(name, { unreliable = true })`
 ส่ง event นั้นผ่าน UnreliableRemoteEvent: ไม่ส่งซ้ำ ไม่รับประกันลำดับ หายได้
-เหมาะกับเอฟเฟกต์ (ข้อความเกิน 900 bytes จะส่งแบบปกติแทน).
+เหมาะกับเอฟเฟกต์ (ข้อความเกินราว 900 bytes รวมขนาดค่าของ Roblox ที่แนบไปด้วย จะส่งแบบปกติแทน).
 
 การพรางและชื่อบน wire เป็นเพียง deterrent ต่อ RemoteSpy ขั้นพื้นฐาน
 เท่านั้น: executor อ่าน client code/key ได้เสมอ จึงต้องตรวจ permission, state,

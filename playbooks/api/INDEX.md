@@ -115,6 +115,7 @@ Gaxia.NetProtocol.PutCached(cache: RequestCache, requestId: string, value: any, 
 Gaxia.NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)   → Core.NetProtocol.md
 Gaxia.NetCodec.Encode(args: { [any]: any }, options: EncodeOptions?): (buffer, { any }?)   → Core.NetCodec.md
 Gaxia.NetCodec.MaxBytes(limits: DecodeLimits): number   → Core.NetCodec.md
+Gaxia.NetCodec.RefsBytes(list: { any }?): number   → Core.NetCodec.md
 Gaxia.NetCodec.WireRefs(list: { any }?): { [string]: any }?   → Core.NetCodec.md
 Gaxia.NetCodec.Decode(message: any, messageRefs: any, key: number?, limits: DecodeLimits?): ({ [any]: any }, number?)   → Core.NetCodec.md
 Gaxia.NetCodec.PackBatch(records: { BatchRecord }): (buffer, { [string]: any }?)   → Core.NetCodec.md

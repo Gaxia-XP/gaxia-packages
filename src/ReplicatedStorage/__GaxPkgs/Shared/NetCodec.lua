@@ -272,12 +272,20 @@ function NetCodec.Encode(args: { [any]: any }, options: EncodeOptions?): (buffer
 end
 
 -- Most bytes a message of budget `limits` can take; a longer buffer is
--- refused before any decoding.
+-- refused before any decoding. maxBufferBytes is a limit per buffer, so every
+-- node may be a buffer that size (Decode still checks each one).
 function NetCodec.MaxBytes(limits: DecodeLimits): number
+	local nodes = limits.maxNodes or MAX_NODES
 	return 32
-		+ (limits.maxNodes or MAX_NODES) * 13
+		+ nodes * 13
 		+ (limits.maxTotalStringBytes or 0)
-		+ (limits.maxBufferBytes or 0)
+		+ nodes * (limits.maxBufferBytes or 0)
+end
+
+-- Bytes a refs list may add on the wire, estimated on the large side (a CFrame
+-- is up to 48 bytes, plus its string key).
+function NetCodec.RefsBytes(list: { any }?): number
+	return if list then #list * 56 else 0
 end
 
 -- A refs array as it crosses a remote: string keys, because Roblox can drop the

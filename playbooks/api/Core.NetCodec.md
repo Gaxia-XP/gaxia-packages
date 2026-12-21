@@ -22,7 +22,9 @@ local NetCodec = Gaxia.NetCodec
 - `NetCodec.Encode(args: { [any]: any }, options: EncodeOptions?): (buffer, { any }?)`
   Packs `args` (a table.pack result) into a buffer, plus the Roblox values it cannot hold (nil when there are none). Errors on a function or thread, a cyclic table, more than 32 levels or 4096 values.
 - `NetCodec.MaxBytes(limits: DecodeLimits): number`
-  Most bytes a message of budget `limits` can take; a longer buffer is refused before any decoding.
+  Most bytes a message of budget `limits` can take; a longer buffer is refused before any decoding. maxBufferBytes is a limit per buffer, so every node may be a buffer that size (Decode still checks each one).
+- `NetCodec.RefsBytes(list: { any }?): number`
+  Bytes a refs list may add on the wire, estimated on the large side (a CFrame is up to 48 bytes, plus its string key).
 - `NetCodec.WireRefs(list: { any }?): { [string]: any }?`
   A refs array as it crosses a remote: string keys, because Roblox can drop the rest of an array after a nil (an Instance the receiver cannot see).
 - `NetCodec.Decode(message: any, messageRefs: any, key: number?, limits: DecodeLimits?): ({ [any]: any }, number?)`

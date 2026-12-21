@@ -158,6 +158,50 @@ local function checkPlayer(v, method, level)
 	return p
 end
 
+-- Roblox drops an UnreliableRemoteEvent payload over 1,000 bytes. The harness
+-- estimates the size on the large side (a CFrame counts its full 48 bytes, an
+-- Instance 8), so a payload near the limit is dropped here when Roblox might
+-- just send it.
+local UNRELIABLE_MAX_BYTES = 1000
+local SIZE_OF = { CFrame = 48, Vector3 = 12, Vector2 = 8, Color3 = 12, UDim2 = 16, EnumItem = 4 }
+local function payloadBytes(v, seen)
+	local t = typeof(v)
+	if t == "nil" or t == "boolean" then
+		return 1
+	elseif t == "number" then
+		return 9
+	elseif t == "string" then
+		return 2 + #v
+	elseif t == "buffer" then
+		return 2 + buffer.len(v)
+	elseif t == "table" then
+		if seen[v] then
+			return 0
+		end
+		seen[v] = true
+		local total = 2
+		for k, x in v do
+			total += payloadBytes(k, seen) + payloadBytes(x, seen)
+		end
+		return total
+	end
+	return SIZE_OF[t] or 8
+end
+local function tooBigForUnreliable(raw, ...)
+	if raw.ClassName ~= "UnreliableRemoteEvent" then
+		return false
+	end
+	local total = 0
+	for i = 1, select("#", ...) do
+		total += payloadBytes((select(i, ...)), {})
+	end
+	if total > UNRELIABLE_MAX_BYTES then
+		H.note(string.format("%s: dropped an unreliable payload of about %d bytes (Roblox drops over %d)", I.fullName(raw), total, UNRELIABLE_MAX_BYTES))
+		return true
+	end
+	return false
+end
+
 local remoteEventMethods = {
 	FireServer = function(self, ...)
 		local raw, world = self_(self, "FireServer")
@@ -167,6 +211,9 @@ local remoteEventMethods = {
 		local server = H.worlds.server
 		local args = copyArgs(server, "remote", ...)
 		countRemote(raw, "FireServer")
+		if tooBigForUnreliable(raw, ...) then
+			return
+		end
 		local playerRaw = world.player
 		later(function()
 			if playerRaw.Parent == nil then
@@ -188,7 +235,7 @@ local remoteEventMethods = {
 		local p = checkPlayer(player, "FireClient", 2)
 		local cw = clientWorldOf(p)
 		countRemote(raw, "FireClient")
-		if not cw then
+		if not cw or tooBigForUnreliable(raw, ...) then
 			return
 		end
 		local args = copyArgs(cw, "remote", ...)
@@ -202,6 +249,9 @@ local remoteEventMethods = {
 			error("FireAllClients can only be called from the server", 2)
 		end
 		countRemote(raw, "FireAllClients")
+		if tooBigForUnreliable(raw, ...) then
+			return
+		end
 		for _, cw in H.worldList do
 			if cw.kind == "client" and not cw.dead then
 				local args = copyArgs(cw, "remote", ...)
