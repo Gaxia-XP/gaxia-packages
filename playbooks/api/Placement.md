@@ -7,7 +7,7 @@
 - Package: `Placement` · Category: Gameplay & world
 - Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
 - Installing it also installs: [Data](Data.md)
-- Check it is installed: `GaxiaServer.IsInstalled("Placement")` on the server
+- Check it is installed: `GaxiaServer.IsInstalled("Placement")` on the server; `Gaxia.IsInstalled("PlacementRules")` on the client
 
 ## `GaxiaServer.Placement`
 
@@ -56,4 +56,45 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 export type Plot = { Origin: Vector3, Cells: Vector2, CellSize: number }
 export type ObjectDef = { Footprint: Vector2 }
 export type Placement = { id: string, objectId: string, gx: number, gz: number, rot: number }
+```
+
+## `Gaxia.PlacementRules`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/PlacementRules.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local PlacementRules = Gaxia.PlacementRules
+-- or, to get its types in your own ModuleScript: local PlacementRules = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.PlacementRules)
+```
+
+### Functions
+
+- `PlacementRules.Footprint(def: ObjectDef?, rot: number): (number, number)`
+  Footprint width and depth in cells for a rotation: 90 and 270 swap them; no definition means 1x1.
+- `PlacementRules.Check(state: RulesState, objectId: string, area: string, gx: number, gz: number, rot: number, ignoreId: string?): (boolean, string)`
+  Whether an object can stand at a cell: returns (true, "ok") or (false, reason). Reasons are tested in this order: "bad rotation", "no area", "unknown object", "area not allowed", "out of bounds", "outside zone", "overlap". Overlap counts only placements in the same area and skips `ignoreId` (used to move a placement).
+- `PlacementRules.CellToWorld(area: Area, gx: number, gz: number, fw: number, fd: number, rot: number): CFrame`
+  Footprint centre of a placement in the world. The yaw is the area's yaw plus `rot` degrees. `fw`, `fd` are the already rotated footprint (from Footprint).
+- `PlacementRules.WorldToCell(area: Area, worldPos: Vector3): (number, number)`
+  World position to the integer cell that holds it (the area's yaw is undone first).
+
+### Fields
+
+- `PlacementRules.MAIN = "Main"`
+  Name of the default area (saved records without an area read as this one)
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type Rect = { X: number, Z: number, W: number, D: number }
+export type Area = { CFrame: CFrame, Cells: Vector2, CellSize: number, Zones: { [string]: { Rect } }? }
+export type ObjectDef = { Footprint: Vector2, Areas: { string }?, Zones: { string }? }
+export type Placement = { id: string, objectId: string, gx: number, gz: number, rot: number, area: string }
+export type RulesState = { areas: { [string]: Area }, objects: { [string]: ObjectDef }, placements: { Placement } }
 ```

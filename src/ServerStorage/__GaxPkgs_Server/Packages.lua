@@ -250,6 +250,7 @@ local Packages: Types.PackageManifest = {
 			Name = "Placement", Category = "Gameplay & world", Boot = true,
 			Description = "Grid building placement for tycoons, base builders and farms.",
 			Server = { "Lib/PlacementService" },
+			Replicated = { "Shared/PlacementRules" },
 			Requires = { "Data" },
 		},
 		{
