@@ -1,0 +1,6 @@
+{
+  "description": "(round-players) one round per player run independently, a leaving player ends a round as \"empty\" (unless endWhenEmpty = false), names are free again after End, MaxRounds is enforced and frees slots",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Plots] ok" }]
+}

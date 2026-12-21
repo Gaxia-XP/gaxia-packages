@@ -15,6 +15,7 @@
 -- Lifecycle: the module body only defines things; it starts the first time it is used.
 -- ─────────────────────────────────────────────────────────────
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
 
 -- ── Dependencies (static requires only; see playbooks/framework) ──
@@ -137,6 +138,31 @@ local function cleanTrove(round: Round, phase: string, trove: TroveObject): ()
 	if not ok then
 		report(round, phase, `cleaning its trove: {tostring(err)}`)
 	end
+end
+
+-- The one place that adds or removes a player of a round; true when the set changed.
+local function changePlayers(p: Private, player: Player, add: boolean): boolean
+	local at = table.find(p.players, player)
+	if add then
+		if at ~= nil then
+			return false
+		end
+		table.insert(p.players, player)
+		return true
+	end
+	if at == nil then
+		return false
+	end
+	table.remove(p.players, at)
+	return true
+end
+
+-- The one place that frees a round's name and its MaxRounds slot (when its teardown is done).
+local function release(round: Round): ()
+	if byName[round.name] == round then
+		byName[round.name] = nil
+	end
+	liveCount -= 1
 end
 
 local function newHandle(round: Round, p: Private, token: number, trove: TroveObject): PhaseHandle
@@ -348,10 +374,6 @@ function RoundClass.End(self: Round, result: any?): ()
 		return
 	end
 	private[self] = nil
-	if byName[self.name] == self then
-		byName[self.name] = nil
-	end
-	liveCount -= 1
 	p.token += 1
 	if p.open then
 		p.open = false
@@ -366,6 +388,7 @@ function RoundClass.End(self: Round, result: any?): ()
 	end
 	cleanTrove(self, self.phase, self.trove)
 	cleanTrove(self, self.phase, self.roundTrove)
+	release(self)
 	self.Ended:Fire(result)
 end
 
@@ -391,17 +414,24 @@ end
 -- Adds a player to the round (once).
 function RoundClass.AddPlayer(self: Round, player: Player): ()
 	local p = private[self]
-	if p ~= nil and table.find(p.players, player) == nil then
-		table.insert(p.players, player)
+	if p ~= nil then
+		changePlayers(p, player, true)
 	end
 end
 
--- Removes a player from the round.
+-- Removes a player from the round: onPlayerRemoved(round, player) runs, then the round ends
+-- with "empty" when it has no players left (unless endWhenEmpty = false).
 function RoundClass.RemovePlayer(self: Round, player: Player): ()
 	local p = private[self]
-	local at = p and table.find(p.players, player)
-	if p ~= nil and at ~= nil then
-		table.remove(p.players, at)
+	if p == nil or not changePlayers(p, player, false) then
+		return
+	end
+	local onPlayerRemoved = p.def.onPlayerRemoved
+	if onPlayerRemoved then
+		spawnProtected(self, self.phase, nil, onPlayerRemoved :: any, self, player)
+	end
+	if private[self] == p and p.def.endWhenEmpty ~= false and #p.players == 0 then
+		self:End("empty")
 	end
 end
 
@@ -487,6 +517,18 @@ end
 Lifecycle.Define(RoundService, {
 	Name = "Round",
 	Needs = {},
+	Init = function()
+		-- A leaving player is removed from every live round (iterates a copy: End edits `private`).
+		Players.PlayerRemoving:Connect(function(player: Player)
+			local live: { any } = {} -- (any: the old type solver sees two different Round types here)
+			for round in private do
+				table.insert(live, round)
+			end
+			for _, round in live do
+				round:RemovePlayer(player)
+			end
+		end)
+	end,
 })
 
 return RoundService

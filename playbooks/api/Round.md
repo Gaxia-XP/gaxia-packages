@@ -38,7 +38,7 @@ local Round = GaxiaServer.Round
 - `RoundClass.AddPlayer(self: Round, player: Player): ()`
   Adds a player to the round (once).
 - `RoundClass.RemovePlayer(self: Round, player: Player): ()`
-  Removes a player from the round.
+  Removes a player from the round: onPlayerRemoved(round, player) runs, then the round ends with "empty" when it has no players left (unless endWhenEmpty = false).
 - `RoundClass.GetPlayers(self: Round): { Player }`
   The round's players (a copy).
 - `Round.new(def: RoundDef): Round`
