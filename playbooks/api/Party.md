@@ -37,7 +37,8 @@ local Party = GaxiaServer.Party
   Removes `player` from their party. The next member becomes leader when the leader leaves; the party is removed when it is empty. Called automatically when a player leaves the game.
 - `Party.Disband(leader: any): boolean`
 - `Party.QueueForMatch(partyId: string, matchType: string, placeId: number): (boolean, string)`
-- `Party.Unqueue(partyId: string, matchType: string): ()`
+- `Party.Unqueue(partyId: string, matchType: string): (boolean, string?)`
+  Takes the party out of the queue: no poll takes it from now on. (true) when it is in no match. (false, "being matched") when a PollMatch had already taken it into a match: that match forms (OnMatchFound on that server), or, if it falls apart, the party is out of the queue too. (false, "MemoryStore failed") on an error. The entry is marked, not removed, so a QueueForMatch right after it is not undone; QueueForMatch puts the party back in the queue.
 - `Party.PollMatch(matchType: string, neededPlayers: number): MatchResult?`
   Pick queued parties for one place that fill the match exactly (`neededPlayers`), the oldest that can make it; a party that would overfill it waits. The parties are claimed first, so two servers polling at once never share one: when any claim fails, nothing is taken this time. Then reserve a server (on a live server a failure gives the parties back and returns nil; in Studio the match forms without an access code), remove the parties and return it.
 - `Party.StartMatch(partyId: string, placeId: number): (boolean, any)`
@@ -77,6 +78,7 @@ export type PoolEntry = {
     taken: boolean?,
     expireAt: number?,
     retryAfter: number?,
+    left: boolean?,
 }
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 export type PendingInvite = {

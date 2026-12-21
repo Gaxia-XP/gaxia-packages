@@ -94,6 +94,11 @@ this framework uses a single rolling version until a public release cut.
   parties were gone from the pool). A party that changed while the server was being reserved is put
   back instead of matched. In Studio, where reserving always fails, the
   match still forms without an access code, as before.
+- `Party.Unqueue` marks the party as out of the queue (no poll takes it after that) and returns
+  `(true)` when the party is in no match, or `(false, "being matched")` when a `PollMatch` had already
+  taken it: that match forms, or if it falls apart the party is out of the queue too. A party never
+  leaves the queue and joins a match at the same time. `QueueForMatch` puts it back. The marked entry
+  goes to the back of the pool and disappears after 30 s, so cancelled parties never hide queued ones.
 - `Memory.MapUpdate(mapName, key, transform, ttl)`: changes one sorted-map entry atomically. When the
   real store fails it returns false and writes no local copy, also during the 60 s after another call
   failed. An entry this server kept during an outage is changed in place.

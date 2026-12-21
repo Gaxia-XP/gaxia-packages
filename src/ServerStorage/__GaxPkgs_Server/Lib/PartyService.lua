@@ -45,6 +45,10 @@ local RESERVE_RETRY_SECONDS: number = 10
 -- One "ReserveServer failed" warning per match type per this many seconds.
 local RESERVE_WARN_SECONDS: number = 60
 local lastReserveWarn: { [string]: number } = {}
+-- An entry Unqueue marked stays this long (enough for a match that had taken it to finish), and
+-- sorts after every queued party, so cancelled parties never fill PollMatch's scan window.
+local LEFT_SECONDS: number = CLAIM_SECONDS
+local LEFT_SORT_KEY: number = 2 ^ 50
 
 -- ── Types ──
 -- Party members / leaders are stored as `any`: tests pass MockPlayers (StartMatch
@@ -57,6 +61,8 @@ type Party = { id: string, leader: any, members: { any } }
 -- `claim` / `claimUntil` / `taken`: set while a PollMatch is taking the party (see
 -- claimEntry, takeEntry). `expireAt`: when the entry leaves the pool (os.time()).
 -- `retryAfter`: no poll takes it before then (its server could not be reserved).
+-- `left`: Unqueue took it out of the queue: no poll takes it (it stays only until it expires or
+-- the party is queued again). A match that had already taken it still forms.
 export type PoolEntry = {
 	partyId: string,
 	jobId: string,
@@ -68,6 +74,7 @@ export type PoolEntry = {
 	taken: boolean?,
 	expireAt: number?,
 	retryAfter: number?,
+	left: boolean?,
 }
 -- PollMatch result: the parties that formed the match and the reserved server.
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
@@ -291,8 +298,28 @@ function PartyService.QueueForMatch(
 	return true, "ok"
 end
 
-function PartyService.Unqueue(partyId: string, matchType: string): ()
-	MemoryStore.MapRemove(poolName(matchType), poolKey(partyId))
+-- Takes the party out of the queue: no poll takes it from now on. (true) when it is in no
+-- match. (false, "being matched") when a PollMatch had already taken it into a match: that match
+-- forms (OnMatchFound on that server), or, if it falls apart, the party is out of the queue too.
+-- (false, "MemoryStore failed") on an error. The entry is marked, not removed, so a QueueForMatch
+-- right after it is not undone; QueueForMatch puts the party back in the queue.
+function PartyService.Unqueue(partyId: string, matchType: string): (boolean, string?)
+	local taken = false
+	local ok = MemoryStore.MapUpdate(poolName(matchType), poolKey(partyId), function(current: any): (any, number?)
+		taken = typeof(current) == "table" and current.taken == true and isClaimed(current)
+		if typeof(current) ~= "table" or current.left == true then
+			return nil -- not queued, or already out (a second Unqueue answers like the first)
+		end
+		current.left = true
+		return current, LEFT_SORT_KEY
+	end, LEFT_SECONDS)
+	if not ok then
+		return false, "MemoryStore failed"
+	end
+	if taken then
+		return false, "being matched"
+	end
+	return true, nil
 end
 
 -- Indexes into `sizes` of parties that add up to exactly `needed`: the oldest parties that
@@ -345,7 +372,7 @@ end
 -- another poll holds a claim on it that has not run out.
 local function claimEntry(pool: string, key: string, token: string, ttl: number): boolean
 	local ok, written = MemoryStore.MapUpdate(pool, key, function(current: any, sortKey: number?): (any, number?)
-		if typeof(current) ~= "table" or isClaimed(current) or isExpired(current) then
+		if typeof(current) ~= "table" or isClaimed(current) or isExpired(current) or current.left == true then
 			return nil
 		end
 		current.claim = token
@@ -369,7 +396,13 @@ end
 -- nil when the claim ran out and another poll claimed it, the entry is gone, or it changed.
 local function takeEntry(pool: string, key: string, token: string, picked: any, ttl: number): any
 	local ok, written = MemoryStore.MapUpdate(pool, key, function(current: any, sortKey: number?): (any, number?)
-		if typeof(current) ~= "table" or current.claim ~= token or current.taken == true or not samePlayers(current, picked) then
+		if
+			typeof(current) ~= "table"
+			or current.claim ~= token
+			or current.taken == true
+			or current.left == true
+			or not samePlayers(current, picked)
+		then
 			return nil
 		end
 		current.taken = true
@@ -411,7 +444,8 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 	local ttl = partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL)
 	local pool: { MemoryStore.MapRangeEntry } = {}
 	for _, row in ipairs(MemoryStore.MapRange(name, partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true)) do -- oldest first
-		if typeof(row.value) == "table" and not isClaimed(row.value) and not isExpired(row.value) and not isHeld(row.value) then
+		local v = row.value
+		if typeof(v) == "table" and not isClaimed(v) and not isExpired(v) and not isHeld(v) and v.left ~= true then
 			table.insert(pool, row)
 		end
 	end
@@ -496,7 +530,15 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 	-- queued again). Then the match is not formed and the reserved server goes unused.
 	for k, key in ipairs(chosenKeys) do
 		local now = MemoryStore.MapGet(name, key)
-		if typeof(now) ~= "table" or now.claim ~= token or now.taken ~= true or not samePlayers(now, chosen[k]) then
+		-- (`left` is allowed here: Unqueue told that party it is being matched, which it decides
+		-- by this claim still being live: so the claim must be live here too.)
+		if
+			typeof(now) ~= "table"
+			or now.claim ~= token
+			or now.taken ~= true
+			or not isClaimed(now)
+			or not samePlayers(now, chosen[k])
+		then
 			giveBack()
 			return nil
 		end

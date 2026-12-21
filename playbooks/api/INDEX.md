@@ -529,7 +529,7 @@ GaxiaServer.Party.Join(player: any, partyId: string): (boolean, string)   → Pa
 GaxiaServer.Party.Leave(player: any): ()   → Party.md
 GaxiaServer.Party.Disband(leader: any): boolean   → Party.md
 GaxiaServer.Party.QueueForMatch(partyId: string, matchType: string, placeId: number): (boolean, string)   → Party.md
-GaxiaServer.Party.Unqueue(partyId: string, matchType: string): ()   → Party.md
+GaxiaServer.Party.Unqueue(partyId: string, matchType: string): (boolean, string?)   → Party.md
 GaxiaServer.Party.PollMatch(matchType: string, neededPlayers: number): MatchResult?   → Party.md
 GaxiaServer.Party.StartMatch(partyId: string, placeId: number): (boolean, any)   → Party.md
 GaxiaServer.Party.Invite(leader: any, targetUserId: number): (boolean, string?)   → Party.md

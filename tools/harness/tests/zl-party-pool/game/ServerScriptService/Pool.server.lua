@@ -10,7 +10,9 @@ end
 local function pool(): { [string]: any }
 	local out = {}
 	for _, row in Memory.MapRange("mm2_Duel", 50, true) do
-		out[row.key] = row.value
+		if row.value.left ~= true then -- Unqueue marks a party out of the queue
+			out[row.key] = row.value
+		end
 	end
 	return out
 end
