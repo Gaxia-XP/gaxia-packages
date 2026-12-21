@@ -138,7 +138,8 @@ local function givePlot(player: Player): boolean
 	for _, plot in plots do
 		if plot.owner == nil then
 			-- Round.new errors while the plot's old round still holds its name (about 2 s after it ended).
-			local ok, err = pcall(startPlot, plot, player)
+			local result = table.pack(pcall(startPlot, plot, player))
+			local ok, err = result[1] == true, result[2]
 			if ok then
 				plot.owner = player -- only once its round runs
 				player:SetAttribute("WaitingForPlot", nil) -- WaveHud stops showing the queue message
@@ -153,7 +154,7 @@ end
 
 -- Gives free plots to the waiting players, in the order they joined.
 local function serveQueue()
-	while waiting[1] ~= nil do
+	while #waiting > 0 do
 		local player = waiting[1]
 		if player.Parent ~= Players then
 			table.remove(waiting, 1) -- left while waiting: skip them
