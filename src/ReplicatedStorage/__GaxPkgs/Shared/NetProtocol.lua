@@ -243,7 +243,7 @@ end
 -- (ok, code?) — checks a decoded payload against budget `budgetName` before
 -- endpoint-specific schema validators; `code` is a NetProtocol.Code on failure.
 -- Validates the decoded payload before endpoint-specific schema validators.
--- Tables are expected to come from RemoteObfuscator.Decode, which reconstructs
+-- Tables are expected to come from NetCodec.Decode, which reconstructs
 -- plain tables; native values are rejected by default so an endpoint must not
 -- accidentally accept a client-controlled Instance or object reference.
 function NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)

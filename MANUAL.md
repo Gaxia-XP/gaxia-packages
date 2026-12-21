@@ -809,7 +809,18 @@ cache window. Gateway จะ reject payload ที่ malformed, เกิน bu
 replay, over-rate, busy หรือผิด schema ก่อนถึง handler แต่การ reject ไม่ใช่
 หลักฐานที่ทำให้ auto-ban.
 
-การพราง envelope และชื่อบน wire เป็นเพียง deterrent ต่อ RemoteSpy ขั้นพื้นฐาน
+ข้อความของ Net เดินทางเป็น buffer (`Shared/NetCodec`): ฝั่ง client → server
+พรางด้วย key ต่อผู้เล่นและมี nonce กันส่งซ้ำ ส่วน server → client ไม่พราง
+เข้ารหัสครั้งเดียวต่อการเรียก และรวมทุกข้อความของผู้เล่นคนหนึ่งในเฟรมเดียวกันเป็น
+remote call เดียว (ลำดับระหว่างข้อความของ Net คงเดิม แต่ remote ที่เกมสร้างเองซึ่ง
+ยิงในเฟรมเดียวกันอาจถึงก่อน). ข้อความที่มี Instance/CFrame ฯลฯ ส่งทันที (Instance ที่ client
+มีอยู่แล้วจึงยังไปถึงแม้ถูก Destroy ภายหลังในเฟรมเดียวกัน ส่วน Instance ที่สร้างแล้ว Destroy
+ในเฟรมเดียวกันจะเป็น nil เหมือน RemoteEvent ทั่วไป) และก่อน Invoke ตอบ ข้อความที่ handler ยิงหา
+ผู้เล่นคนนั้นจะถูกส่งก่อนเสมอ. `Net.DeclareEvent(name, { unreliable = true })`
+ส่ง event นั้นผ่าน UnreliableRemoteEvent: ไม่ส่งซ้ำ ไม่รับประกันลำดับ หายได้
+เหมาะกับเอฟเฟกต์ (ข้อความเกินราว 900 bytes รวมขนาดค่าของ Roblox ที่แนบไปด้วย จะส่งแบบปกติแทน).
+
+การพรางและชื่อบน wire เป็นเพียง deterrent ต่อ RemoteSpy ขั้นพื้นฐาน
 เท่านั้น: executor อ่าน client code/key ได้เสมอ จึงต้องตรวจ permission, state,
 ownership, price และ cooldown จาก server ใน `validate`/handler ทุกครั้ง.
 

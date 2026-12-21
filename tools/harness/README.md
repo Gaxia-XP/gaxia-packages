@@ -151,6 +151,7 @@ It tries hard to give **only errors the game would also get in Roblox**:
   dropped, Instances the receiver cannot see become `nil`). Instances a client creates exist only on that
   client, and a property or attribute a client sets on a server instance changes only that client's copy
   (except the physics of its own character), so "trusting the client" bugs show up as in Roblox.
+- An `UnreliableRemoteEvent` payload over 1,000 bytes is dropped, as in Roblox (the size is estimated on the large side, and a `note` says so).
 - Signals are **Deferred** (Roblox's default): handlers run at the end of the current step. `--signals immediate` switches.
 - Yielding where Roblox cannot (`task.wait` in a metamethod, `UpdateAsync` callbacks) errors as in Roblox.
 - A script that never yields stops the run with `Script timeout` when no progress is seen for 60 s of real
