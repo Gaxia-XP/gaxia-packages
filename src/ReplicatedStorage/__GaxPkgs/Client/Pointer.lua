@@ -223,8 +223,12 @@ UserInputService.TouchEnded:Connect(function(touch: InputObject, _gameProcessed:
 end)
 
 -- The window lost focus mid-press (alt-tab, app backgrounded): its release never arrives, so end it now.
+-- The fingers' TouchEnded may never arrive either: forget them, end a pinch and lift its block.
 UserInputService.WindowFocusReleased:Connect(function(): ()
 	cancelPress()
+	table.clear(touches)
+	pinchActive = false
+	countFingers()
 end)
 
 UserInputService.TouchPinch:Connect(function(positions: { Vector2 }, scale: number, _velocity: number, state: Enum.UserInputState, gameProcessed: boolean): ()
