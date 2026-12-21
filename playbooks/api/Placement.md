@@ -29,24 +29,41 @@ local Placement = GaxiaServer.Placement
   World position → integer cell coords.
 - `Placement.CellToWorld(plot: Plot, gx: number, gz: number, footprint: Vector2?): Vector3`
   Cell coords → world position at the CENTRE of the footprint.
+- `Placement.AssignArea(player: Player, name: string, area: Area): ()`
+  Give a player a named area. The first assignment of a name fires nothing (call Rebuild after the areas are assigned). Assigning a name again after RemoveArea took it away this session fires OnPlace for each saved placement in it, so the game spawns the hidden placements again.
+- `Placement.RemoveArea(player: Player, name: string): ()`
+  Take an area away from a player. Its saved placements stay saved but are hidden: OnRemove fires for each with reason "area", and GetPlacements, Rebuild and CanPlace leave them out until the area is assigned again.
+- `Placement.GetAreas(player: Player): { [string]: Area }`
+  The player's assigned areas by name (empty when none).
 - `Placement.AssignPlot(player: Player, plot: Plot): ()`
+  Give a player the "Main" area as an unturned plot whose cell (0,0) corner is plot.Origin.
 - `Placement.GetPlot(player: Player): Plot?`
+  The player's "Main" area as a plot (Origin is the area's corner position), or nil when it is not assigned.
 - `Placement.DefineObject(objectId: string, def: ObjectDef): ()`
-- `Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?): (boolean, string)`
-- `Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?): (string?, string?)`
+  Define an object type: its Footprint in cells, and optionally the Areas and Zones it may use.
+- `Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)`
+  Whether the object can stand at a cell of an area (default "Main"): (true, "ok") or (false, reason). The reasons are PlacementRules.Check's. `ignoreId` skips that placement's own cells (used by Move).
+- `Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?): (string?, string?)`
+  Record a new placement in an area (default "Main") after CanPlace allows it: returns (id, nil) or (nil, reason). Fires OnPlace.
+- `Placement.Move(player: Player, id: string, gx: number, gz: number, rot: number?, area: string?): (boolean, string?)`
+  Move a placement to another cell, keeping its id. `rot` and `area` default to the placement's current ones. Returns (true, nil) after one save and OnMove(player, placement, previous), or (false, reason) with nothing changed: "unknown id", "no area" (the placement is hidden), or a CanPlace reason.
 - `Placement.Remove(player: Player, placementId: string): boolean`
+  Delete a placement (hidden ones too). Returns false for an unknown id. Fires OnRemove(player, placement, "removed").
 - `Placement.GetPlacements(player: Player): { Placement }`
+  The player's saved placements in assigned areas (hidden ones are left out); each has its `area`.
 - `Placement.Rebuild(player: Player): number`
-  Replay every saved placement through OnPlace (call on join after data loads; the same OnPlace handler that spawns live placements rebuilds the base).
+  Replay every saved placement in assigned areas through OnPlace (call on join after data loads and the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base).
 
 ### Signals
 
 Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
 
 - `Placement.OnPlace` — `Signal<Player, Placement>`
-  (player, placement) after Place recorded it; Rebuild replays every saved placement through it
-- `Placement.OnRemove` — `Signal<Player, Placement>`
-  (player, placement) after Remove deleted it
+  (player, placement) after Place recorded it; Rebuild replays every visible saved placement through it, and AssignArea of an area that RemoveArea took away replays that area's placements
+- `Placement.OnRemove` — `Signal<Player, Placement, string>`
+  (player, placement, reason) after Remove deleted it (reason "removed"), or when RemoveArea hid it (reason "area")
+- `Placement.OnMove` — `Signal<Player, Placement, Placement>`
+  (player, placement, previous) after Move changed a placement's cell, rotation or area; the id stays the same
 
 ### Types
 
@@ -54,8 +71,10 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
 export type Plot = { Origin: Vector3, Cells: Vector2, CellSize: number }
-export type ObjectDef = { Footprint: Vector2 }
-export type Placement = { id: string, objectId: string, gx: number, gz: number, rot: number }
+export type Rect = PlacementRules.Rect
+export type Area = PlacementRules.Area
+export type ObjectDef = PlacementRules.ObjectDef
+export type Placement = PlacementRules.Placement
 ```
 
 ## `Gaxia.PlacementRules`

@@ -51,6 +51,7 @@ const LAZY_ALLOW = [
   [/\/Lib\/DataManager\/init\.lua$/, /ProfileStore$/], // loads on first profile load
   [/\/Lib\/ServiceLifecycle\.lua$/, /^script\.Parent\.Parent$/], // Find: loads the server loader if nothing has yet (installs its resolver)
   [/\/Lib\/RoundService\.lua$/, /ReplicatedState$/], // Gaxia.State: R7 keeps it out of the module top
+  [/\/Lib\/PlacementService\.lua$/, /ReplicatedState$/], // Gaxia.State: R7 keeps it out of the module top
 ]
 // Non-static requires that are deliberate: [file suffix, require-arg regex].
 const DYNAMIC_ALLOW = [

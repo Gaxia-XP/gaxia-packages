@@ -372,16 +372,21 @@ GaxiaServer.Interaction.Register(target: Instance, config: InteractionConfig): H
 GaxiaServer.Placement.SnapToGrid(worldPos: Vector3, cellSize: number, origin: Vector3?): Vector3   → Placement.md
 GaxiaServer.Placement.WorldToCell(plot: Plot, worldPos: Vector3): (number, number)   → Placement.md
 GaxiaServer.Placement.CellToWorld(plot: Plot, gx: number, gz: number, footprint: Vector2?): Vector3   → Placement.md
+GaxiaServer.Placement.AssignArea(player: Player, name: string, area: Area): ()   → Placement.md
+GaxiaServer.Placement.RemoveArea(player: Player, name: string): ()   → Placement.md
+GaxiaServer.Placement.GetAreas(player: Player): { [string]: Area }   → Placement.md
 GaxiaServer.Placement.AssignPlot(player: Player, plot: Plot): ()   → Placement.md
 GaxiaServer.Placement.GetPlot(player: Player): Plot?   → Placement.md
 GaxiaServer.Placement.DefineObject(objectId: string, def: ObjectDef): ()   → Placement.md
-GaxiaServer.Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?): (boolean, string)   → Placement.md
-GaxiaServer.Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?): (string?, string?)   → Placement.md
+GaxiaServer.Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)   → Placement.md
+GaxiaServer.Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?): (string?, string?)   → Placement.md
+GaxiaServer.Placement.Move(player: Player, id: string, gx: number, gz: number, rot: number?, area: string?): (boolean, string?)   → Placement.md
 GaxiaServer.Placement.Remove(player: Player, placementId: string): boolean   → Placement.md
 GaxiaServer.Placement.GetPlacements(player: Player): { Placement }   → Placement.md
 GaxiaServer.Placement.Rebuild(player: Player): number   → Placement.md
 GaxiaServer.Placement.OnPlace : Signal<Player, Placement>   → Placement.md
-GaxiaServer.Placement.OnRemove : Signal<Player, Placement>   → Placement.md
+GaxiaServer.Placement.OnRemove : Signal<Player, Placement, string>   → Placement.md
+GaxiaServer.Placement.OnMove : Signal<Player, Placement, Placement>   → Placement.md
 Gaxia.PlacementRules.Footprint(def: ObjectDef?, rot: number): (number, number)   → Placement.md
 Gaxia.PlacementRules.Check(state: RulesState, objectId: string, area: string, gx: number, gz: number, rot: number, ignoreId: string?): (boolean, string)   → Placement.md
 Gaxia.PlacementRules.CellToWorld(area: Area, gx: number, gz: number, fw: number, fd: number, rot: number): CFrame   → Placement.md
