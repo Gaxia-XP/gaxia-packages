@@ -127,6 +127,11 @@ if folder then
 end
 if again then
 	again:Start()
+	-- End with no result: Result is "ended" at once, before the container goes.
+	task.wait(1)
+	local newFolder = ReplicatedStorage.GaxiaState:FindFirstChild("Round_Plot_1")
+	again:End()
+	check(newFolder ~= nil and newFolder:GetAttribute("Result") == "ended", "End() with no result did not write Result \"ended\"")
 end
 
 check(writes > 0, "no writes counted")

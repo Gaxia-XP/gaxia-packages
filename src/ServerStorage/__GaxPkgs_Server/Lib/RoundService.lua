@@ -421,7 +421,8 @@ function RoundClass.GoTo(self: Round, phase: string, wave: number?): ()
 end
 
 -- Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves
--- are cleaned, Result is sent to clients and Ended fires with `result`. Later calls do nothing.
+-- are cleaned, Result is sent to clients ("ended" when `result` is nil) and Ended fires with
+-- `result`. Later calls do nothing.
 -- The MaxRounds slot is free at once; the name about 2 s later, when the round's state is removed.
 function RoundClass.End(self: Round, result: any?): ()
 	local p = private[self]
@@ -446,7 +447,8 @@ function RoundClass.End(self: Round, result: any?): ()
 	liveCount -= 1
 	local state = p.state
 	if state ~= nil then
-		put(p, "Result", tostring(result or ""))
+		-- "ended" when End got no result, so clients see the end at once ("" means still running)
+		put(p, "Result", if result == nil then "ended" else tostring(result))
 		task.delay(TEARDOWN_SECONDS, function()
 			state:Destroy()
 			release(self)

@@ -130,7 +130,15 @@ Round.Added:Connect(function(name: string)
 			check(state.phase == "Wave" and state.wave == 1, `the new round shows {state.phase}/{state.wave}`)
 			local again = Round.Mine()
 			check(#again == 1 and again[1] == fresh, `Mine() after the restart has {#again} views`)
+			-- The server ends it with no result: Ended("ended") while the container still exists.
+			fresh.Ended:Connect(function(result: string)
+				check(result == "ended", `Ended after End() fired with "{result}"`)
+				local gaxiaState = game:GetService("ReplicatedStorage"):FindFirstChild("GaxiaState")
+				check(gaxiaState ~= nil and gaxiaState:FindFirstChild("Round_Plot_1") ~= nil, "Ended after End() fired only when the container went")
+				finish()
+			end)
+		else
+			finish()
 		end
-		finish()
 	end)
 end)

@@ -36,7 +36,7 @@ export type View = {
 	TimeLeft: (self: View) -> number,
 	-- (state) once per boundary: phase, wave, time limit, players or freeze changed
 	Changed: Signal.Signal<RoundState>,
-	-- (result) once, when the round ends ("" when End was given no result)
+	-- (result) once, when the round ends ("ended" when End was given no result)
 	Ended: Signal.Signal<string>,
 }
 

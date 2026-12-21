@@ -30,7 +30,7 @@ local Round = GaxiaServer.Round
 - `RoundClass.GoTo(self: Round, phase: string, wave: number?): ()`
   Ends the current phase ("skipped") and starts `phase`, at `wave` (default: the current wave).
 - `RoundClass.End(self: Round, result: any?): ()`
-  Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves are cleaned, Result is sent to clients and Ended fires with `result`. Later calls do nothing. The MaxRounds slot is free at once; the name about 2 s later, when the round's state is removed.
+  Ends the round: onExit of the current phase gets "end", then onEnd(result), both troves are cleaned, Result is sent to clients ("ended" when `result` is nil) and Ended fires with `result`. Later calls do nothing. The MaxRounds slot is free at once; the name about 2 s later, when the round's state is removed.
 - `RoundClass.TimeLeft(self: Round): number`
   Seconds left in the current phase: math.huge when it has no limit, 0 when the round is not running.
 - `RoundClass.IsRunning(self: Round): boolean`
@@ -153,7 +153,7 @@ export type View = {
     TimeLeft: (self: View) -> number,
     -- (state) once per boundary: phase, wave, time limit, players or freeze changed
     Changed: Signal.Signal<RoundState>,
-    -- (result) once, when the round ends ("" when End was given no result)
+    -- (result) once, when the round ends ("ended" when End was given no result)
     Ended: Signal.Signal<string>,
 }
 ```
