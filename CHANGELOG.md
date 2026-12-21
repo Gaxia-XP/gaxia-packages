@@ -8,6 +8,14 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Removed — the `RemoteRate` anti-cheat detector
+
+- `AntiCheat/RemoteRateLimiter` and `GaxiaServer.AntiCheat.RemoteRate.Wrap` are gone, with the
+  `Config.AntiCheat.RemoteRate` section. The detector only journaled fast fires of raw remotes under
+  `ReplicatedStorage.Events`, and could not stop them. Every client-to-server remote of Gaxia goes through
+  `Net`, which rate-limits before the handler and flags `RemoteRate:<remote>`; outbound remotes are watched by
+  `RemoteTrap`. A game with its own raw remote: move it to `Net`.
+
 ### Fixed — client modules
 
 - The client boot no longer warns `Failed to require 'UI.PetController': thread is not yieldable` and

@@ -550,7 +550,6 @@ GaxiaServer.AntiCheat.OnFlag : Signal<Player, string, Types.Severity | string, n
 GaxiaServer.AntiCheat.OnAction : Signal<Player, string, Types.ActionKind, number, Types.EvidenceSource>   → AntiCheat.md
 GaxiaServer.AntiCheat.Animation.Allow(id: string)   → AntiCheat.md
 GaxiaServer.AntiCheat.Combat.RegisterDamage(victim: Player | Humanoid, amount: number): ()   → AntiCheat.md
-GaxiaServer.AntiCheat.RemoteRate.Wrap(remote: RemoteEvent): RemoteEvent   → AntiCheat.md
 GaxiaServer.AntiCheat.Stat.Expect(player: Player, statName: string, newValue: number)   → AntiCheat.md
 GaxiaServer.Journal.WarnSink(entry: Entry): ()   → Journal.md
 GaxiaServer.Journal.SetSink(fn: (entry: Entry) -> ()): ()   → Journal.md
