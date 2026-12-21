@@ -414,8 +414,8 @@ local Packages: Types.PackageManifest = {
 		},
 		{
 			Name = "Camera", Category = "Client systems",
-			Description = "Camera shake and FOV tweens.",
-			Replicated = { "Client/CameraController" },
+			Description = "Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom.",
+			Replicated = { "Client/CameraController", "Shared/CameraRigMath" },
 			Requires = {},
 		},
 		{

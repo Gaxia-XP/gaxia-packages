@@ -645,6 +645,18 @@ Gaxia.Camera.GetCamera(): Camera   → Camera.md
 Gaxia.Camera.Shake(intensity: number, duration: number): ()   → Camera.md
 Gaxia.Camera.SetFOV(fov: number, duration: number?): ()   → Camera.md
 Gaxia.Camera.ResetFOV(duration: number?): ()   → Camera.md
+Gaxia.Camera.StartRig(config: RigConfig): ()   → Camera.md
+Gaxia.Camera.StopRig(): ()   → Camera.md
+Gaxia.Camera.IsRigRunning(): boolean   → Camera.md
+Gaxia.Camera.Pan(screenDelta: Vector2): ()   → Camera.md
+Gaxia.Camera.SetFocus(v: Vector3): ()   → Camera.md
+Gaxia.Camera.GetFocus(): Vector3   → Camera.md
+Gaxia.Camera.SetZoom(z: number): ()   → Camera.md
+Gaxia.Camera.GetZoom(): number   → Camera.md
+Gaxia.CameraRigMath.BaseDistance(viewWidth: number, fovDeg: number, aspect: number): number   → Camera.md
+Gaxia.CameraRigMath.PanStuds(screenDelta: Vector2, distance: number, fovDeg: number, viewportY: number, pitchDeg: number): Vector2   → Camera.md
+Gaxia.CameraRigMath.Clamp(focus: Vector3, bounds: Bounds): Vector3   → Camera.md
+Gaxia.CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: number, distance: number): CFrame   → Camera.md
 Gaxia.Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()   → Pointer.md
 Gaxia.Pointer.Claim(name: string): ()   → Pointer.md
 Gaxia.Pointer.Configure(opts: PointerOptions): ()   → Pointer.md

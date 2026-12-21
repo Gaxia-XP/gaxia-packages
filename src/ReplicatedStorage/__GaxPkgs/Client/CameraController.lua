@@ -8,6 +8,10 @@
 --           camera CFrame, so it composes with default Roblox
 --           camera controllers (Classic, OrbitalCamera, etc.)
 --           instead of fighting them.
+--           Also a fixed-angle camera rig (StartRig): pitch and yaw,
+--           pan, zoom, bounds, follow and screen-width framing. Its
+--           maths is in Shared/CameraRigMath. With the Pointer
+--           package installed it pans on drags and zooms on pinch.
 -- ─────────────────────────────────────────────────────────────
 
 local RunService        = game:GetService("RunService")
@@ -15,19 +19,49 @@ local TweenService      = game:GetService("TweenService")
 local Workspace         = game:GetService("Workspace")
 
 -- ── Dependencies ──
-local Signal = require(script.Parent.Parent.Shared.Signal)
+local Signal        = require(script.Parent.Parent.Shared.Signal)
+local CameraRigMath = require(script.Parent.Parent.Shared.CameraRigMath)
 
 -- ── Types ──
+
+export type RigConfig = {
+	Pitch      : number, -- degrees down from horizontal (0 = side view)
+	Yaw        : number, -- degrees about the Y axis
+	Fov        : number?, -- default 40
+	Focus      : Vector3?, -- start point (default 0,0,0)
+	Follow     : (BasePart | () -> Vector3)?, -- overrides Focus each frame
+	Bounds     : ({ Min: Vector3, Max: Vector3 } | (Vector3) -> Vector3)?,
+	Zoom       : { Min: number, Max: number, Start: number }, -- studs, or factors with ViewWidth
+	ViewWidth  : number?, -- studs across the screen at zoom 1
+	Smoothing  : number?, -- 0 = none; else the rate of 1 - exp(-rate·dt)
+	UsePointer : boolean?, -- default true when the Pointer package is installed
+}
 
 export type CameraControllerType = {
 	Shake          : (intensity: number, duration: number) -> (), -- intensity in degrees
 	SetFOV         : (fov: number, duration: number?) -> (),
 	ResetFOV       : (duration: number?) -> (),
 	GetCamera      : () -> Camera,
+	StartRig       : (config: RigConfig) -> (),
+	StopRig        : () -> (),
+	IsRigRunning   : () -> boolean,
+	Pan            : (screenDelta: Vector2) -> (),
+	SetFocus       : (v: Vector3) -> (),
+	GetFocus       : () -> Vector3,
+	SetZoom        : (z: number) -> (),
+	GetZoom        : () -> number,
 	-- (intensity, duration)
 	OnShakeStarted : Signal.Signal<number, number>,
 	-- () — the current shake decayed to zero
 	OnShakeEnded   : Signal.Signal<()>,
+	-- (focus, distance in studs) — at most once per frame, only when the rig moved
+	RigChanged     : Signal.Signal<Vector3, number>,
+}
+
+-- The part of Gaxia.Pointer the rig uses (Pointer is an optional package).
+type PointerLike = {
+	Drag : Signal.Signal<Vector2, Vector2, string?>,
+	Zoom : Signal.Signal<number, Vector2>,
 }
 
 -- Client-only: shake/FOV are meaningless on the server. Return a typed empty
@@ -36,8 +70,15 @@ if not RunService:IsClient() then
 	return ({} :: any) :: CameraControllerType
 end
 
+-- The Pointer package, when it is installed next to this module.
+local pointerModule = script.Parent:FindFirstChild("Pointer")
+local Pointer : PointerLike? = if pointerModule and pointerModule:IsA("ModuleScript") then require(pointerModule) else nil
+
 -- ── Constants ──
 local DEFAULT_FOV       : number = 70    -- matches Roblox Camera default
+local RIG_FOV           : number = 40    -- rig default; a narrow FOV flattens a top-down view
+local RIG_BIND_NAME     : string = "GaxiaCameraRig"
+local RIG_PRIORITY      : number = Enum.RenderPriority.Camera.Value + 1 -- after Roblox's camera scripts
 local DEFAULT_FOV_TIME  : number = 0.3   -- seconds; snappy but not jarring
 local SHAKE_FREQUENCY   : number = 18    -- perlin sample rate; higher = jitter, lower = sway
 local SHAKE_SEED_X      : number = 1009  -- decoupled prime seeds keep X/Y orthogonal
@@ -52,14 +93,29 @@ local shakeStartedAt : number = 0
 local shakeDuration  : number = 0
 local activeShakeFOVTween: Tween? = nil
 
+-- Rig state. `rig` is nil while the rig is stopped.
+local rig           : RigConfig? = nil
+local rigFocus      : Vector3 = Vector3.zero -- target focus (after bounds)
+local rigZoom       : number = 0             -- in studs, or a factor with ViewWidth
+local rigShownFocus : Vector3 = Vector3.zero -- what the camera shows (smoothed)
+local rigShownDist  : number = 0
+local rigLastFocus  : Vector3? = nil         -- last RigChanged payload
+local rigLastDist   : number = 0
+local rigSavedType  : Enum.CameraType = Enum.CameraType.Custom
+local rigSavedFov   : number = DEFAULT_FOV
+local rigConns      : { Signal.Connection } = {}
+
 -- (intensity, duration)
 local OnShakeStarted = Signal.new() :: Signal.Signal<number, number>
 -- ()
 local OnShakeEnded   = Signal.new() :: Signal.Signal<()>
+-- (focus, distance in studs)
+local RigChanged     = Signal.new() :: Signal.Signal<Vector3, number>
 
 local CameraController = {}
 CameraController.OnShakeStarted = OnShakeStarted
 CameraController.OnShakeEnded   = OnShakeEnded
+CameraController.RigChanged     = RigChanged
 
 -- ── Internal helpers ──
 
@@ -121,16 +177,17 @@ end
 -- multiplying and the camera returns to whatever the default controller put
 -- it at. We use math.noise (perlin) instead of math.random so successive
 -- frames are SMOOTHLY varying (random would alias as flicker at 60Hz).
-RunService.RenderStepped:Connect(function(dt: number): ()
+-- Advances the shake by dt and returns this frame's offset, or nil when there is none.
+local function stepShake(dt: number): CFrame?
 	if shakeRemaining <= 0 then
-		return
+		return nil
 	end
 	shakeRemaining -= dt
 	if shakeRemaining <= 0 then
 		shakeRemaining = 0
 		shakeIntensity = 0
 		OnShakeEnded:Fire()
-		return
+		return nil
 	end
 
 	-- Linear decay from full intensity at start to 0 at end.
@@ -140,12 +197,189 @@ RunService.RenderStepped:Connect(function(dt: number): ()
 	-- math.noise returns [-1, 1] roughly — multiply by amp to get the offset.
 	local offX   : number = math.noise(SHAKE_SEED_X, now * SHAKE_FREQUENCY) * amp
 	local offY   : number = math.noise(SHAKE_SEED_Y, now * SHAKE_FREQUENCY) * amp
+	-- Apply as a small rotation about local X/Y.
+	return CFrame.Angles(math.rad(offY), math.rad(offX), 0)
+end
+
+RunService.RenderStepped:Connect(function(dt: number): ()
+	-- While the rig runs, it applies the shake itself after setting the camera.
+	if rig ~= nil then
+		return
+	end
+	local offset = stepShake(dt)
+	if offset == nil then
+		return
+	end
+	local cam = getCamera()
+	-- Multiplying CFrames composes, so this rides on top of whatever the
+	-- player / scripted camera did this frame — never replacing it.
+	cam.CFrame = cam.CFrame * offset
+end)
+
+-- ── Rig ──
+
+-- The camera distance in studs for a zoom value (studs, or a factor of the ViewWidth distance).
+local function rigDistance(config: RigConfig, zoom: number): number
+	local viewWidth = config.ViewWidth
+	if viewWidth == nil then
+		return zoom
+	end
+	-- Recomputed from the live viewport, so a rotation or resize keeps the factor.
+	local viewport = getCamera().ViewportSize
+	local aspect = if viewport.Y > 0 then viewport.X / viewport.Y else 1
+	return zoom * CameraRigMath.BaseDistance(viewWidth, config.Fov or RIG_FOV, aspect)
+end
+
+local function applyBounds(config: RigConfig, focus: Vector3): Vector3
+	local bounds = config.Bounds
+	if bounds == nil then
+		return focus
+	elseif type(bounds) == "function" then
+		return bounds(focus)
+	end
+	return CameraRigMath.Clamp(focus, bounds)
+end
+
+local function followTarget(config: RigConfig): Vector3?
+	local follow = config.Follow
+	if follow == nil then
+		return nil
+	elseif type(follow) == "function" then
+		return follow()
+	end
+	return follow.Position
+end
+
+local function stepRig(dt: number): ()
+	local config = rig
+	if config == nil then
+		return
+	end
+	local target = followTarget(config)
+	if target then
+		rigFocus = applyBounds(config, target)
+	end
+	local distance = rigDistance(config, rigZoom)
+	local smoothing = config.Smoothing or 0
+	if smoothing > 0 then
+		local alpha = 1 - math.exp(-smoothing * dt)
+		rigShownFocus = rigShownFocus:Lerp(rigFocus, alpha)
+		rigShownDist += (distance - rigShownDist) * alpha
+	else
+		rigShownFocus = rigFocus
+		rigShownDist = distance
+	end
 
 	local cam = getCamera()
-	-- Apply as a small rotation about local X/Y. Multiplying CFrames composes,
-	-- so this rides on top of whatever the player / scripted camera did this
-	-- frame — never replacing it.
-	cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(offY), math.rad(offX), 0)
-end)
+	local cf = CameraRigMath.CameraCFrame(rigShownFocus, config.Pitch, config.Yaw, rigShownDist)
+	local offset = stepShake(dt)
+	cam.CFrame = if offset then cf * offset else cf
+
+	if rigLastFocus ~= rigShownFocus or rigLastDist ~= rigShownDist then
+		rigLastFocus = rigShownFocus
+		rigLastDist = rigShownDist
+		RigChanged:Fire(rigShownFocus, rigShownDist)
+	end
+end
+
+-- Starts the fixed-angle camera rig: saves the camera's CameraType and FieldOfView, sets Scriptable
+-- and drives the camera every frame. Zoom is in studs, or factors of the ViewWidth distance when
+-- ViewWidth is set. With the Pointer package (UsePointer, default on) drags with no owner pan and
+-- pinch/wheel zooms. A rig already running is stopped first.
+function CameraController.StartRig(config: RigConfig): ()
+	if rig ~= nil then
+		CameraController.StopRig()
+	end
+	local cam = getCamera()
+	rigSavedType = cam.CameraType
+	rigSavedFov = cam.FieldOfView
+	if activeShakeFOVTween then
+		activeShakeFOVTween:Cancel()
+		activeShakeFOVTween = nil
+	end
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.FieldOfView = config.Fov or RIG_FOV
+
+	rig = config
+	rigZoom = math.clamp(config.Zoom.Start, config.Zoom.Min, config.Zoom.Max)
+	rigFocus = applyBounds(config, followTarget(config) or config.Focus or Vector3.zero)
+	rigShownFocus = rigFocus
+	rigShownDist = rigDistance(config, rigZoom)
+	rigLastFocus = nil
+
+	local pointer = Pointer
+	if pointer and config.UsePointer ~= false then
+		table.insert(rigConns, pointer.Drag:Connect(function(_pos: Vector2, delta: Vector2, owner: string?): ()
+			if owner == nil then
+				CameraController.Pan(delta)
+			end
+		end))
+		table.insert(rigConns, pointer.Zoom:Connect(function(factor: number, _pos: Vector2): ()
+			CameraController.SetZoom(rigZoom * factor)
+		end))
+	end
+	RunService:BindToRenderStep(RIG_BIND_NAME, RIG_PRIORITY, stepRig)
+end
+
+-- Stops the rig, disconnects it from the Pointer and restores the saved CameraType and FieldOfView.
+function CameraController.StopRig(): ()
+	if rig == nil then
+		return
+	end
+	rig = nil
+	RunService:UnbindFromRenderStep(RIG_BIND_NAME)
+	for _, conn in rigConns do
+		conn:Disconnect()
+	end
+	table.clear(rigConns)
+	local cam = getCamera()
+	cam.CameraType = rigSavedType
+	cam.FieldOfView = rigSavedFov
+end
+
+-- True while the rig runs.
+function CameraController.IsRigRunning(): boolean
+	return rig ~= nil
+end
+
+-- Moves the focus by a screen drag in pixels, along the yawed ground axes, so the ground follows
+-- the finger; then clamps it to Bounds. Does nothing while the rig is stopped.
+function CameraController.Pan(screenDelta: Vector2): ()
+	local config = rig
+	if config == nil then
+		return
+	end
+	local cam = getCamera()
+	local distance = rigDistance(config, rigZoom)
+	local studs = CameraRigMath.PanStuds(screenDelta, distance, config.Fov or RIG_FOV, cam.ViewportSize.Y, config.Pitch)
+	local yaw = CFrame.Angles(0, math.rad(config.Yaw), 0)
+	rigFocus = applyBounds(config, rigFocus + yaw.RightVector * studs.X + yaw.LookVector * studs.Y)
+end
+
+-- Sets the focus (clamped to Bounds). With Follow set, the next frame overrides it.
+function CameraController.SetFocus(v: Vector3): ()
+	local config = rig
+	rigFocus = if config then applyBounds(config, v) else v
+end
+
+-- The focus the rig moves to (before smoothing).
+function CameraController.GetFocus(): Vector3
+	return rigFocus
+end
+
+-- Sets the zoom, clamped to Zoom.Min..Max: studs, or a factor with ViewWidth. Does nothing while
+-- the rig is stopped.
+function CameraController.SetZoom(z: number): ()
+	local config = rig
+	if config == nil then
+		return
+	end
+	rigZoom = math.clamp(z, config.Zoom.Min, config.Zoom.Max)
+end
+
+-- The zoom in its own unit: studs, or a factor with ViewWidth.
+function CameraController.GetZoom(): number
+	return rigZoom
+end
 
 return CameraController :: CameraControllerType

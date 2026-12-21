@@ -44,6 +44,7 @@ const DYNAMIC_REQUIRES = {
   [`${REPLICATED_DIR}/init.lua`]: ['mod'], // the loader's lazy key lookup
   [`${SERVER_DIR}/AntiCheat/init.lua`]: ['child'], // game-added detector modules
   [`${REPLICATED_DIR}/Client/ClientAntiCheat.lua`]: ['netModule'], // Shared/NetService (Core), looked up lazily
+  [`${REPLICATED_DIR}/Client/CameraController.lua`]: ['pointerModule'], // Client/Pointer, an optional package (not a Requires)
 }
 
 // Instance-path prefixes (also the side names used in Packages.lua).
@@ -170,10 +171,11 @@ export function readGraph() {
     const dynamicOk = DYNAMIC_REQUIRES[path.relative(ROOT, file).split(path.sep).join('/')] ?? []
     const add = (arg) => {
       const a = arg.trim()
+      if (dynamicOk.includes(a)) return // listed in DYNAMIC_REQUIRES: never a dependency
       const r = resolve(a, inst, aliases)
       if (r && r in nodes) out.add(r)
       else if (r && isWally(r)) return
-      else if (a !== '...' && !dynamicOk.includes(a)) unresolved.push(`${inst}: require(${a})`)
+      else if (a !== '...') unresolved.push(`${inst}: require(${a})`)
     }
     // `require(x)`, the vendored `(require :: any)(x)` form, and `pcall(require, x)`
     for (const m of src.matchAll(/(?:\brequire|\(require\s*::\s*any\))\(\s*([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) add(m[1])
