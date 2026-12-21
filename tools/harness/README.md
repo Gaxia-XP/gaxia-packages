@@ -34,7 +34,7 @@ Useful options: `--players 2`, `--seconds 30`, `--quiet` (hide prints), `--json 
 
 **Reading the report:** each error starts with `script:line — message`. When the error is raised inside
 Gaxia, a `your code: <script>:<line>` line names the line of the game that called it: fix that line.
-When the game prints anything, Gaxia's own boot prints are hidden (they are in `--json`).
+When the game prints anything, Gaxia's boot lines (`[__GaxPkgs] loaded`, `[Gaxia_ServerBootstrap] complete`, ...) are hidden (they are in `--json`). Other prints made inside Gaxia, such as `Gaxia.Logger`, are listed.
 
 **Exit code:** `0` no errors and no hangs (the only pass; the report says `→ exit 0`) · `1` the game has
 errors or hangs, or `GAME LAYOUT`: part or all of your `--game` code did not run (a wrong folder or file
@@ -85,6 +85,7 @@ local clicked, skipped = harness.clickAll(p, 0.5) -- click each button a player 
 harness.autoBuy(true)                     -- from now on, purchase prompts are "bought" 0.5 s later
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
+harness.memoryStore("fail")               -- the same for MemoryStore
 print(harness.runServer([[return game.Players.Player1:GetAttribute("Coins")]]))  -- Luau in the server world
 print(harness.runClient(p, [[return #game.Players.LocalPlayer.PlayerGui:GetChildren()]]))
 -- harness.chat(p, "/coins")                                    -- your command: type in chat
@@ -150,6 +151,7 @@ It tries hard to give **only errors the game would also get in Roblox**:
   dropped, Instances the receiver cannot see become `nil`). Instances a client creates exist only on that
   client, and a property or attribute a client sets on a server instance changes only that client's copy
   (except the physics of its own character), so "trusting the client" bugs show up as in Roblox.
+- An `UnreliableRemoteEvent` payload over 1,000 bytes is dropped, as in Roblox (the size is estimated on the large side, and a `note` says so).
 - Signals are **Deferred** (Roblox's default): handlers run at the end of the current step. `--signals immediate` switches.
 - Yielding where Roblox cannot (`task.wait` in a metamethod, `UpdateAsync` callbacks) errors as in Roblox.
 - A script that never yields stops the run with `Script timeout` when no progress is seen for 60 s of real

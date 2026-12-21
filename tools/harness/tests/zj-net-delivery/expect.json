@@ -1,0 +1,8 @@
+{
+  "description": "(zj) server → client delivery: 60 messages in one frame arrive in order, messages sent before Net.OnClient are delivered, refs survive an Instance the client cannot see, Vector3 and nested tables round-trip, an unreliable event with a CFrame arrives, an Instance fired then destroyed in the same frame still arrives, and an invoke answer never overtakes the message its handler fired",
+  "players": 1,
+  "seconds": 12,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Delivery] ok" }]
+}

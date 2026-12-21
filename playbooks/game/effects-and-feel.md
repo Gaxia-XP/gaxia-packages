@@ -76,7 +76,8 @@ SFX.Register("Boom", { SoundId = BOOM_SOUND_ID, Volume = 1, PitchVariation = 0.1
 
 -- 3. Create the BoomFx remote now (server -> client only). Without this line, BoomFeel (Step 2)
 -- waits, with a warning, until the first boom. Anything a client sends here is ignored.
-Net.DeclareEvent("BoomFx")
+-- unreliable: a lost shake does not matter, and it gets there faster on a bad connection.
+Net.DeclareEvent("BoomFx", { unreliable = true })
 print("[BoomPad] ready")
 
 -- 4. Explode forever. This loop never ends, so it is the last thing in the script.

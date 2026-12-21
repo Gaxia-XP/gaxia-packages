@@ -1,0 +1,12 @@
+{
+  "description": "(zt) on a live server, PollMatch keeps the parties queued when ReserveServer fails (they wait 10 s), one failing group does not block the pool, and a party that changed while the server was reserved is not matched",
+  "studio": false,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[Reserve] ok"
+    }
+  ],
+  "seconds": 20
+}

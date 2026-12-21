@@ -1,0 +1,6 @@
+{
+  "description": "(zs) PollMatch when MemoryStore fails part-way: a party whose removal failed is not matched again, a re-queue during a failed poll keeps its full time, and after a live MemoryStore error QueueForMatch still writes to the shared pool",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Failures] ok" }]
+}

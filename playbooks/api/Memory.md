@@ -28,6 +28,8 @@ local Memory = GaxiaServer.Memory
 - `Memory.MapSet(mapName: string, key: string, value: any, ttl: number, sortKey: number?): boolean`
 - `Memory.MapGet(mapName: string, key: string): any`
 - `Memory.MapRemove(mapName: string, key: string): boolean`
+- `Memory.MapUpdate(mapName: string, key: string, transform: (value: any, sortKey: number?) -> (any, number?), ttl: number): (boolean, any)`
+  Changes one entry atomically: `transform(value, sortKey)` gets the current value (nil when there is none) and returns the new value and sort key, or nil to leave it as it is. MemoryStore may call it more than once, so it must not yield or have side effects. Returns (true, the value written or nil when transform returned nil), or (false, nil) when the real store failed: no local copy is written then, because a change that only this server sees is no use for a cross-server check. It changes the local entry only when the real store never answered (Studio without API access), or when only this server's fallback copy holds the key. After a live error elsewhere it still tries the real store.
 - `Memory.MapRange(mapName: string, count: number, ascending: boolean?): { MapRangeEntry }`
   Return up to `count` entries sorted by sortKey. ascending=false → highest first. Entries this server wrote during a fallback (still within their TTL) are included.
 - `Memory.QueueAdd(queueName: string, value: any, ttl: number, priority: number?): boolean`
