@@ -438,7 +438,8 @@ end
 -- that can make it; a party that would overfill it waits. The parties are claimed first, so two
 -- servers polling at once never share one: when any claim fails, nothing is taken this time.
 -- Then reserve a server (on a live server a failure gives the parties back and returns nil;
--- in Studio the match forms without an access code), remove the parties and return it.
+-- in Studio, where reserving fails without a published place and API access, the match forms
+-- without an access code), remove the parties and return it.
 function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
 	local name = poolName(matchType)
 	local ttl = partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL)
@@ -515,7 +516,8 @@ function PartyService.PollMatch(matchType: string, neededPlayers: number): Match
 		chosen[k] = written -- what is in the pool now
 	end
 	-- Reserve the server while the parties are still in the pool (taken): if that fails, they
-	-- go back to the queue. Studio cannot reserve servers: there the match forms without a code.
+	-- go back to the queue. In Studio reserving fails unless the place is published with API
+	-- access: then the match forms without a code.
 	local accessCode, _, reserveErr = TeleportService.ReserveServer(placeId or 0)
 	if not accessCode and not RunService:IsStudio() then
 		local now = os.clock()
