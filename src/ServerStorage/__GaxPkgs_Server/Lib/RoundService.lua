@@ -621,7 +621,8 @@ function RoundService.new(def: RoundDef): Round
 		lengths = {},
 	}
 	-- a player who already left is skipped (the round would never end "empty")
-	for _, player in def.players or {} do
+	local given: { Player } = def.players or {}
+	for _, player in given do
 		if player.Parent == Players then
 			table.insert(private[round].players, player)
 		end
