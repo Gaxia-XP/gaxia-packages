@@ -27,6 +27,11 @@ local function validRotation(rot: number): boolean
 	return rot == 0 or rot == 90 or rot == 180 or rot == 270
 end
 
+-- A cell coordinate must be a finite whole number (NaN, infinity and fractions are refused).
+local function isCell(n: number): boolean
+	return n == n and n % 1 == 0 and math.abs(n) ~= math.huge
+end
+
 -- Footprint width and depth in cells for a rotation: 90 and 270 swap them; no definition means 1x1.
 function PlacementRules.Footprint(def: ObjectDef?, rot: number): (number, number)
 	local f = def and def.Footprint or Vector2.new(1, 1)
@@ -98,7 +103,7 @@ function PlacementRules.Check(
 		return false, "area not allowed"
 	end
 	local fw, fd = PlacementRules.Footprint(def, rot)
-	if gx < 0 or gz < 0 or gx + fw > a.Cells.X or gz + fd > a.Cells.Y then
+	if not isCell(gx) or not isCell(gz) or gx < 0 or gz < 0 or gx + fw > a.Cells.X or gz + fd > a.Cells.Y then
 		return false, "out of bounds"
 	end
 	if def.Zones and not insideZones(a, def.Zones, gx, gz, fw, fd) then

@@ -90,6 +90,12 @@ check(reason(state, "Nope", "Main", 0, 0, 0) == "unknown object", "unknown objec
 check(reason(state, "Deco", "Island1", 10, 0, 0) == "out of bounds", "past the right edge")
 check(reason(state, "Deco", "Island1", -1, 0, 0) == "out of bounds", "before the left edge")
 check(reason(state, "Plank", "Island1", 9, 0, 0) == "out of bounds", "footprint sticks out")
+check(reason(state, "Deco", "Island1", 0 / 0, 0, 0) == "out of bounds", "NaN gx refused")
+check(reason(state, "Deco", "Island1", 0, 0 / 0, 0) == "out of bounds", "NaN gz refused")
+check(reason(state, "Deco", "Island1", 0.5, 0, 0) == "out of bounds", "fractional gx refused")
+check(reason(state, "Deco", "Island1", 0, 0.5, 0) == "out of bounds", "fractional gz refused")
+check(reason(state, "Deco", "Island1", math.huge, 0, 0) == "out of bounds", "infinite gx refused")
+check(reason(state, "Deco", "Island1", 0, -math.huge, 0) == "out of bounds", "infinite gz refused")
 
 -- yawed area: CFrame at (100,0,100) turned 180°, CellSize 4, a 2x3 footprint at rot 90 on cell (5,7)
 local yawed = { CFrame = CFrame.new(100, 0, 100) * CFrame.Angles(0, math.pi, 0), Cells = Vector2.new(40, 40), CellSize = 4 }
