@@ -96,6 +96,12 @@ DataManager.DEFAULT_PROFILE = {
 	__version  = 1,
 } :: PlayerData
 
+-- SaveAndWait: seconds before the first and (doubling) the later retries, and how long to
+-- wait for the last save after a leave.
+local SAVE_CONFIRM_RETRY     : number = 10
+local SAVE_CONFIRM_RETRY_MAX : number = 120
+local SAVE_CONFIRM_LAST_WAIT : number = 30
+
 -- Kick messages the player sees. Neutral on purpose: no internal names; details go to the server log.
 local KICK_LOAD_FAILED = "Could not load your data. Please rejoin."
 local KICK_SESSION_TAKEN = "Your data was opened on another server. Please rejoin."
@@ -127,6 +133,10 @@ local function getProfileStore(): any
 	return profileStore
 end
 local loadedProfiles: { [number]: any } = {}
+-- SaveAndWait's next retry per profile, shared by every call that waits on it. ProfileStore
+-- runs the saves of one key one at a time: a retry per call would pile up in a slow outage,
+-- and the save that frees the session on leave waits behind that pile.
+local saveRetries: { [any]: { at: number, delay: number } } = setmetatable({}, { __mode = "k" }) :: any
 -- Defaults game code added with DataManager.SetDefaults (deep-merged; reconciled on every load).
 local gameDefaults: { [string]: any } = {}
 -- Set once the first profile has been reconciled: SetDefaults after that is late (warned).
@@ -258,6 +268,46 @@ function DataManager.Save(player: Player): ()
 	if profile and typeof(profile.Save) == "function" then
 		profile:Save()
 	end
+end
+
+-- Saves now and yields until `isSaved(savedData)` is true for the data that really is in
+-- the DataStore; returns true then. `savedData` is the last confirmed save (read-only), so
+-- check it for the change you made: `return saved.Quests.Intro == true`. A failed save is
+-- retried while the player's session is open (after 10 s, 20 s, 40 s ...). Returns
+-- false when the data is not loaded, or when the session ended (the player left) and its
+-- last save did not land within SAVE_CONFIRM_LAST_WAIT seconds.
+function DataManager.SaveAndWait(player: Player, isSaved: (savedData: { [string]: any }) -> boolean): boolean
+	-- Keep the profile itself: after a leave its last save still lands here.
+	local profile = loadedProfiles[player.UserId]
+	if not profile then
+		return false
+	end
+	if isSaved(profile.LastSavedData) then
+		return true
+	end
+	if profile:IsActive() then
+		profile:Save()
+	end
+	local retry = { at = os.clock() + SAVE_CONFIRM_RETRY, delay = SAVE_CONFIRM_RETRY }
+	saveRetries[profile] = retry
+	local giveUpAt: number? = nil
+	while not isSaved(profile.LastSavedData) do
+		local now = os.clock()
+		if profile:IsActive() then
+			retry = saveRetries[profile] or retry
+			if now >= retry.at then
+				retry.delay = math.min(retry.delay * 2, SAVE_CONFIRM_RETRY_MAX)
+				retry.at = now + retry.delay
+				profile:Save()
+			end
+		elseif giveUpAt == nil then
+			giveUpAt = now + SAVE_CONFIRM_LAST_WAIT
+		elseif now >= giveUpAt then
+			return false
+		end
+		task.wait(0.1)
+	end
+	return true
 end
 
 -- ── Game defaults (SetDefaults) ──
@@ -616,9 +666,14 @@ function DataManager._SeedForTest(player: any, data: { [string]: any }?): ()
 	-- Synthesise the minimum profile shape: `.Data` table + a no-op `.Save`.
 	-- Reconcile against DEFAULT_PROFILE so existing accessors that read fields
 	-- like Coins/XP don't see nil where they expect numbers.
+	local seeded = data or {}
 	local synthetic = {
-		Data = data or {},
+		Data = seeded,
+		LastSavedData = seeded, -- SaveAndWait: every change counts as saved
 		Save = function(_self) end,
+		IsActive = function(_self): boolean
+			return true
+		end,
 	}
 	Table.Reconcile(synthetic.Data, DataManager.DEFAULT_PROFILE :: any)
 	reconcileDefaults(synthetic.Data, gameDefaults)
