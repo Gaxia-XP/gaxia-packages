@@ -114,7 +114,7 @@ end)
 print("[PartyCommands] ready")
 ```
 
-What it does: `/party Bob` makes a party (if needed) and invites Bob; Bob types `/partyjoin Alice` within 60 seconds.
+What it does: `/party Bob` makes a party (if needed) and invites Bob; Bob types `/partyjoin Alice` within 60 seconds. An invite to a player in another server is shown when they join a server, but it can be accepted only in the inviter's server.
 
 ## Step 3 — Guilds: /guildcreate, /guildinvite, /guildjoin
 

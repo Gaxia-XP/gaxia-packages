@@ -297,9 +297,11 @@ PartyService.OnInvite = Signal.new() :: Signal.Signal<Player, string, string>
 -- (leader, targetUserId, accepted)
 PartyService.OnInviteResponded = Signal.new() :: Signal.Signal<Player, number, boolean>
 
--- A pending party invite (GetPendingInvites; also the InviteQueue "party" item).
+-- A pending party invite (GetPendingInvites; also the InviteQueue "party" item). `jobId` is
+-- the server the party is on: every server has its own "party_1".
 export type PendingInvite = {
 	partyId: string,
+	jobId: string,
 	fromUserId: number,
 	fromName: string,
 	expiresAt: number,
@@ -406,6 +408,7 @@ function PartyService.Invite(leader: any, targetUserId: number): (boolean, strin
 	local ttl = inviteCfg("InviteTTL", Config.Social.Party.InviteTTL, 60)
 	local invite: PendingInvite = {
 		partyId = partyId,
+		jobId = game.JobId,
 		fromUserId = leader.UserId,
 		fromName = leader.Name,
 		expiresAt = os.time() + ttl,
@@ -508,7 +511,9 @@ function PartyService.AcceptInvite(player: any, partyId: string): (boolean, stri
 	return true, nil
 end
 
--- Drain cross-server invite queue at PlayerAdded for this player.
+-- Drain cross-server invite queue at PlayerAdded for this player. An invite to a party on
+-- another server is still announced (OnInvite), but it is not kept: this server's party with
+-- the same id is somebody else's, so it cannot be accepted here.
 local function drainOnJoin(player: Player): ()
 	local items = InviteQueue.DrainFor("party", player.UserId)
 	local pmap = getPendingMap(player.UserId)
@@ -516,7 +521,9 @@ local function drainOnJoin(player: Player): ()
 	for _, item in ipairs(items) do
 		if typeof(item) == "table" and typeof(item.partyId) == "string" then
 			if (item.expiresAt or 0) > now then
-				pmap[item.partyId] = item
+				if item.jobId == game.JobId then
+					pmap[item.partyId] = item
+				end
 				PartyService.OnInvite:Fire(player, item.partyId, item.fromName or "?")
 			end
 		end

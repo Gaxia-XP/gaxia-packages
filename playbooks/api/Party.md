@@ -70,6 +70,7 @@ export type PoolEntry = { partyId: string, jobId: string, memberIds: { number },
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 export type PendingInvite = {
     partyId: string,
+    jobId: string,
     fromUserId: number,
     fromName: string,
     expiresAt: number,

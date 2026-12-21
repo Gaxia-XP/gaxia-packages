@@ -50,6 +50,9 @@ this framework uses a single rolling version until a public release cut.
   party could replace or remove another server's in the queue. Pool entries have a new field `jobId`:
   in `PollMatch` / `OnMatchFound`, `partyId` names a party only together with it. The pool has a new
   name, so servers of the old and the new version do not match with each other during an update.
+- `Party` invites carry the server's `jobId` too. An invite queued on another server is still announced
+  (`OnInvite`) but cannot be accepted here: before, the player could join this server's party with the
+  same id (strangers), and it could replace a real invite from this server.
 - `Guard.array` rejects a table with any other key than 1..n. Such values used to pass unchecked.
 - `State.SetTable` / `Serializer` keep tables that JSON cannot hold: number keys such as a UserId, list
   items mixed with named keys, and lists with gaps. An entry whose key cannot be stored (an Instance, an

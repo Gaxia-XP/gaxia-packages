@@ -1,0 +1,6 @@
+{
+  "description": "(zn) a party invite queued on another server cannot put the player into this server's party with the same id; an invite queued on this server still works",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Invite] ok" }]
+}
