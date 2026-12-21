@@ -15,7 +15,7 @@ They remain licensed by their respective authors:
 | lm-loleris/profilestore | 1.0.3 | Apache-2.0 | https://github.com/MadStudioRoblox/ProfileStore |
 | osyrisrblx/t | 3.1.1 | MIT | https://github.com/osyrisrblx/t |
 | sleitnick/comm | 1.0.1 | MIT | https://github.com/Sleitnick/RbxUtil |
-| sleitnick/component | 2.4.8 | MIT | https://github.com/Sleitnick/RbxUtil |
+| sleitnick/component | 2.4.10 | MIT | https://github.com/Sleitnick/RbxUtil |
 | sleitnick/option | 1.0.5 | MIT | https://github.com/Sleitnick/RbxUtil |
 | sleitnick/observers | 1.0.0 | MIT | https://github.com/Sleitnick/RbxObservers |
 | sleitnick/signal | 2.0.3 | MIT | https://github.com/Sleitnick/RbxUtil |

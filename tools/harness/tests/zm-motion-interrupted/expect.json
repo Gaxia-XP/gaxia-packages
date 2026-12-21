@@ -1,0 +1,7 @@
+{
+  "description": "(zm) UI.Motion: an interrupted FadeOut does not hide the GUI, and SlideIn / Shake called again mid-way end at the GUI's own position",
+  "exit": 0,
+  "errorCount": 0,
+  "seconds": 15,
+  "prints": [{ "contains": "[Motion] ok" }]
+}

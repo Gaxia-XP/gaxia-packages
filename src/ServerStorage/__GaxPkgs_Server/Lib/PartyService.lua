@@ -39,8 +39,9 @@ local POOL_TTL: number = 120
 -- them as Player, which is what a game has.
 type Party = { id: string, leader: any, members: { any } }
 
--- One queued party in the matchmaking pool (Memory sorted map value).
-export type PoolEntry = { partyId: string, memberIds: { number }, size: number, placeId: number }
+-- One queued party in the matchmaking pool (Memory sorted map value). Every server numbers
+-- its own parties, so `partyId` names a party only together with its server's `jobId`.
+export type PoolEntry = { partyId: string, jobId: string, memberIds: { number }, size: number, placeId: number }
 -- PollMatch result: the parties that formed the match and the reserved server.
 export type MatchResult = { parties: { PoolEntry }, accessCode: string?, placeId: number? }
 
@@ -206,7 +207,12 @@ end
 -- ── Matchmaking (cross-server pool via Gaxia.Memory) ──
 
 local function poolName(matchType: string): string
-	return `mm_{matchType}`
+	return `mm2_{matchType}` -- "mm_" was keyed by party id alone; servers of that version must not share this pool
+end
+
+-- The pool is shared by every server, and each of them has a "party_1".
+local function poolKey(partyId: string): string
+	return `{game.JobId}:{partyId}`
 end
 
 function PartyService.QueueForMatch(
@@ -222,36 +228,84 @@ function PartyService.QueueForMatch(
 	for _, m in ipairs(p.members) do
 		table.insert(memberIds, m.UserId)
 	end
-	local entry: PoolEntry = { partyId = partyId, memberIds = memberIds, size = #p.members, placeId = placeId }
-	MemoryStore.MapSet(poolName(matchType), partyId, entry, partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL), os.time())
+	local entry: PoolEntry = { partyId = partyId, jobId = game.JobId, memberIds = memberIds, size = #p.members, placeId = placeId }
+	MemoryStore.MapSet(poolName(matchType), poolKey(partyId), entry, partyGet("PoolTTL", Config.Party.PoolTTL, POOL_TTL), os.time())
 	return true, "ok"
 end
 
 function PartyService.Unqueue(partyId: string, matchType: string): ()
-	MemoryStore.MapRemove(poolName(matchType), partyId)
+	MemoryStore.MapRemove(poolName(matchType), poolKey(partyId))
 end
 
--- Pull oldest queued parties until `neededPlayers` is reached; if a full match
--- forms, remove those parties from the pool, reserve a server, and return it.
-function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
-	local pool = MemoryStore.MapRange(poolName(matchType), partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true) -- oldest first
-	local chosen: { PoolEntry } = {}
+-- Indexes into `sizes` of parties that add up to exactly `needed`: the oldest parties that
+-- can make such a match (the smallest index list in order); nil when none can.
+local function exactFill(sizes: { number }, needed: number): { number }?
 	local total = 0
-	local placeId: number? = nil
-	for _, row in ipairs(pool) do
-		local entry = row.value
-		table.insert(chosen, entry)
-		total += entry.size
-		placeId = entry.placeId
-		if total >= neededPlayers then
-			break
+	for _, size in ipairs(sizes) do
+		if size ~= math.huge then
+			total += size
 		end
 	end
-	if total < neededPlayers then
+	if needed % 1 ~= 0 or needed < 1 or needed > total then
+		return nil -- also bounds the table below: needed <= the players in the pool
+	end
+	-- reach[i][s]: parties i..#sizes can add up to exactly s.
+	local n = #sizes
+	local reach: { { [number]: boolean } } = {}
+	reach[n + 1] = { [0] = true }
+	for i = n, 1, -1 do
+		local after, here = reach[i + 1], table.clone(reach[i + 1])
+		local size = sizes[i]
+		for s in after do
+			if s + size <= needed then
+				here[s + size] = true
+			end
+		end
+		reach[i] = here
+	end
+	if not reach[1][needed] then
 		return nil
 	end
-	for _, entry in ipairs(chosen) do
-		MemoryStore.MapRemove(poolName(matchType), entry.partyId)
+	-- Take each party, oldest first, when the rest can still be made from newer parties.
+	local picked: { number } = {}
+	local rest = needed
+	for i = 1, n do
+		if rest == 0 then
+			break
+		end
+		if sizes[i] <= rest and reach[i + 1][rest - sizes[i]] then
+			table.insert(picked, i)
+			rest -= sizes[i]
+		end
+	end
+	return picked
+end
+
+-- Pick queued parties that fill the match exactly (`neededPlayers`), the oldest that can
+-- make it; a party that would overfill it waits. When a match forms, remove those
+-- parties from the pool, reserve a server, and return it.
+function PartyService.PollMatch(matchType: string, neededPlayers: number): MatchResult?
+	local pool = MemoryStore.MapRange(poolName(matchType), partyGet("PoolScanLimit", Config.Party.PoolScanLimit, 50), true) -- oldest first
+	local sizes: { number } = {}
+	for i, row in ipairs(pool) do
+		local size = row.value.size
+		sizes[i] = if typeof(size) == "number" and size >= 1 and size % 1 == 0 then size else math.huge
+	end
+	local picked = exactFill(sizes, neededPlayers)
+	if not picked then
+		return nil
+	end
+	local chosen: { PoolEntry } = {}
+	local chosenKeys: { string } = {}
+	local placeId: number? = nil
+	for _, i in ipairs(picked) do
+		local row = pool[i]
+		table.insert(chosen, row.value)
+		table.insert(chosenKeys, row.key)
+		placeId = row.value.placeId
+	end
+	for _, key in ipairs(chosenKeys) do
+		MemoryStore.MapRemove(poolName(matchType), key)
 	end
 	local accessCode = TeleportService.ReserveServer(placeId or 0)
 	PartyService.OnMatchFound:Fire(matchType, chosen, accessCode)
@@ -289,9 +343,11 @@ PartyService.OnInvite = Signal.new() :: Signal.Signal<Player, string, string>
 -- (leader, targetUserId, accepted)
 PartyService.OnInviteResponded = Signal.new() :: Signal.Signal<Player, number, boolean>
 
--- A pending party invite (GetPendingInvites; also the InviteQueue "party" item).
+-- A pending party invite (GetPendingInvites; also the InviteQueue "party" item). `jobId` is
+-- the server the party is on: every server has its own "party_1".
 export type PendingInvite = {
 	partyId: string,
+	jobId: string,
 	fromUserId: number,
 	fromName: string,
 	expiresAt: number,
@@ -398,6 +454,7 @@ function PartyService.Invite(leader: any, targetUserId: number): (boolean, strin
 	local ttl = inviteCfg("InviteTTL", Config.Social.Party.InviteTTL, 60)
 	local invite: PendingInvite = {
 		partyId = partyId,
+		jobId = game.JobId,
 		fromUserId = leader.UserId,
 		fromName = leader.Name,
 		expiresAt = os.time() + ttl,
@@ -500,7 +557,9 @@ function PartyService.AcceptInvite(player: any, partyId: string): (boolean, stri
 	return true, nil
 end
 
--- Drain cross-server invite queue at PlayerAdded for this player.
+-- Drain cross-server invite queue at PlayerAdded for this player. An invite to a party on
+-- another server is still announced (OnInvite), but it is not kept: this server's party with
+-- the same id is somebody else's, so it cannot be accepted here.
 local function drainOnJoin(player: Player): ()
 	local items = InviteQueue.DrainFor("party", player.UserId)
 	local pmap = getPendingMap(player.UserId)
@@ -508,7 +567,9 @@ local function drainOnJoin(player: Player): ()
 	for _, item in ipairs(items) do
 		if typeof(item) == "table" and typeof(item.partyId) == "string" then
 			if (item.expiresAt or 0) > now then
-				pmap[item.partyId] = item
+				if item.jobId == game.JobId then
+					pmap[item.partyId] = item
+				end
 				PartyService.OnInvite:Fire(player, item.partyId, item.fromName or "?")
 			end
 		end

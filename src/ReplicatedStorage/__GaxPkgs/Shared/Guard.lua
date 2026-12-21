@@ -125,6 +125,18 @@ function Guard.array(check: Check): Check
 		if typeof(value) ~= "table" then
 			return false, `expected array, got {typeof(value)}`
 		end
+		-- ipairs below sees only 1..n: any other key would pass unchecked.
+		local count, last = 0, 0
+		for key in pairs(value) do
+			if typeof(key) ~= "number" or key < 1 or key % 1 ~= 0 then
+				return false, `expected array, got key {tostring(key)}`
+			end
+			count += 1
+			last = math.max(last, key)
+		end
+		if last ~= count then
+			return false, "expected array, got a list with gaps"
+		end
 		for i, v in ipairs(value) do
 			local ok, err = check(v)
 			if not ok then

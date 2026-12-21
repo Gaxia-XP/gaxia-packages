@@ -81,7 +81,12 @@ end
 
 -- ── Mover ──
 
--- Walks `waypoints` until the end (true), or until `token` is replaced (false).
+-- Roblox gives up on a waypoint after 8 s. A model that got this much closer (studs) in that
+-- time is slow and walks on; otherwise it is stuck.
+local STUCK_DISTANCE: number = 1
+
+-- Walks `waypoints` until the end (true), or until `token` is replaced or the model is
+-- stuck (false).
 local function walkRoute(model: Model, hum: Humanoid, target: Vector3, waypoints: { PathWaypoint }, token: {}): boolean
 	for i, wp in ipairs(waypoints) do
 		if i == 1 and #waypoints > 1 then
@@ -93,8 +98,23 @@ local function walkRoute(model: Model, hum: Humanoid, target: Vector3, waypoints
 		if wp.Action == Enum.PathWaypointAction.Jump then
 			hum:ChangeState(Enum.HumanoidStateType.Jumping)
 		end
-		hum:MoveTo(wp.Position)
-		hum.MoveToFinished:Wait() -- fires on reach or Roblox's 8s auto-timeout
+		while true do
+			local root = getRoot(model)
+			local before = if root then (wp.Position - root.Position).Magnitude else 0
+			hum:MoveTo(wp.Position)
+			local reached = hum.MoveToFinished:Wait()
+			if activeTokens[model] ~= token then
+				return false -- cancelled mid-route
+			end
+			if reached then
+				break
+			end
+			root = getRoot(model)
+			if not root or before - (wp.Position - root.Position).Magnitude < STUCK_DISTANCE then
+				activeTokens[model] = nil
+				return false
+			end
+		end
 	end
 
 	if activeTokens[model] == token then

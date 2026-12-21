@@ -1,0 +1,6 @@
+{
+  "description": "(zo) PollMatch fills a match with exactly the players it needs, oldest queued parties first, and never takes a party that would not fit",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[PollMatch] ok" }]
+}
