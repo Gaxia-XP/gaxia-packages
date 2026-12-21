@@ -983,8 +983,8 @@ end
 
 -- Queues (or, for an unreliable event, sends) one encoded message to `player`.
 -- A message that carries Roblox values (an Instance, CFrame, ...) goes out at
--- once with what is queued before it: an Instance destroyed later in the frame
--- would otherwise arrive as nil.
+-- once with what is queued before it: an Instance the client already has, but
+-- the server destroys later in the frame, would otherwise arrive as nil.
 function sendToClient(player: Player, id: number, name: string, message: buffer, refs: { any }?): ()
 	-- The whole payload counts: batch framing (up to 14 bytes) and the refs
 	-- travelling beside the buffer, or Roblox drops it instead of us sending it reliably.

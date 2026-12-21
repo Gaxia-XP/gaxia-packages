@@ -18,7 +18,10 @@ this framework uses a single rolling version until a public release cut.
   once per `FireAllClients` / `FireOtherClients` call, and a player's messages of one frame go out in one
   remote call, in order, at Heartbeat. A game's own remotes fired in the same frame can arrive before them.
   A message that carries a Roblox value (Instance, CFrame, …) goes out at once with what is queued before
-  it, so an Instance destroyed later in the frame still arrives. Before an invoke answers, the messages its
+  it, so an Instance the client already has still arrives when the server destroys it later in the frame
+  (checked in Studio). An Instance created and destroyed in the same frame arrives as nil, as with any
+  RemoteEvent. An Instance the client cannot see arrives as nil without losing the other arguments (the old
+  format dropped the whole message). Before an invoke answers, the messages its
   handler fired to that player are sent, so the client's handlers still run before `Invoke` returns.
 - `Net.DeclareEvent(name, { unreliable = true })` sends that event through an UnreliableRemoteEvent
   (may be dropped or reordered; a message over about 900 bytes, counting the Roblox values it carries,
