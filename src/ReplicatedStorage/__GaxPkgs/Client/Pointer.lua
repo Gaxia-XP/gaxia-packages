@@ -135,6 +135,16 @@ local function endPress(pos: Vector2): ()
 	fire(tracker:End(pos, os.clock()))
 end
 
+-- Ends the press in progress whose release will not come (window lost focus, button already up,
+-- SetEnabled(false)). An end at an infinite time is never a tap: only a drag in progress fires (DragEnd).
+local function cancelPress(): ()
+	if pressInput == nil then
+		return
+	end
+	pressInput = nil
+	fire(tracker:End(lastPos, math.huge))
+end
+
 local function isMousePress(): boolean
 	local p = pressInput
 	return p ~= nil and p.UserInputType == Enum.UserInputType.MouseButton1
@@ -167,6 +177,10 @@ UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseMovement then
 		local pos = toVector2(input.Position)
+		-- The button was released where we did not see it (outside the window): end that press first.
+		if isMousePress() and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+			cancelPress()
+		end
 		if isMousePress() then
 			lastPos = pos
 			fire(tracker:Move(pos, os.clock()))
@@ -202,6 +216,15 @@ end)
 UserInputService.TouchEnded:Connect(function(touch: InputObject, _gameProcessed: boolean): ()
 	touches[touch] = nil
 	countFingers()
+	-- The finger that owns the press lifted and InputEnded did not end it: release it here.
+	if touch == pressInput then
+		endPress(toVector2(touch.Position))
+	end
+end)
+
+-- The window lost focus mid-press (alt-tab, app backgrounded): its release never arrives, so end it now.
+UserInputService.WindowFocusReleased:Connect(function(): ()
+	cancelPress()
 end)
 
 UserInputService.TouchPinch:Connect(function(positions: { Vector2 }, scale: number, _velocity: number, state: Enum.UserInputState, gameProcessed: boolean): ()
@@ -271,10 +294,8 @@ end
 
 -- Turns every pointer event on or off (walk mode, menus). Turning off ends a drag in progress (DragEnd).
 function Pointer.SetEnabled(on: boolean): ()
-	if enabled and not on and pressInput ~= nil then
-		pressInput = nil
-		-- An end at an infinite time is never a tap: only a drag in progress fires (DragEnd).
-		fire(tracker:End(lastPos, math.huge))
+	if enabled and not on then
+		cancelPress()
 	end
 	enabled = on
 end
