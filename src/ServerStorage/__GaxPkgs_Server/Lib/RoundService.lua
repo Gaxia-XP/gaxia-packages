@@ -45,7 +45,8 @@ export type TroveObject = typeof(Trove.new())
 
 -- The handle onEnter gets: it acts only while its phase is the current one.
 export type PhaseHandle = {
-	-- cleaned when this phase ends (the same Trove as round.trove during the phase)
+	-- cleaned when this phase ends (the same Trove as round.trove during the phase);
+	-- anything added after that is cleaned at once
 	trove: TroveObject,
 	IsCurrent: (self: PhaseHandle) -> boolean,
 	Next: (self: PhaseHandle) -> (),
@@ -76,8 +77,8 @@ export type Round = {
 	phase: string, -- "" until Start
 	wave: number,
 	endsAt: number?, -- workspace:GetServerTimeNow() when the phase's time runs out; nil = no limit
-	trove: TroveObject, -- cleaned when the phase ends
-	roundTrove: TroveObject, -- cleaned when the round ends
+	trove: TroveObject, -- cleaned when the phase ends; an ended phase's trove cleans late adds at once
+	roundTrove: TroveObject, -- cleaned when the round ends; after that it cleans late adds at once
 	-- (phase, wave, reason the previous phase ended; "" for the first phase)
 	PhaseChanged: Signal.Signal<string, number, string>,
 	-- (result) once, when the round ends
@@ -165,6 +166,20 @@ local function cleanTrove(round: Round, phase: string, trove: TroveObject): ()
 	local ok, err = pcall(trove.Clean :: any, trove)
 	if not ok then
 		report(round, phase, `cleaning its trove: {tostring(err)}`)
+	end
+end
+
+-- Cleans `trove` and makes it dead: anything added to it later is cleaned at once (a late
+-- spawn through a dead phase handle). Only this trove changes; Trove itself is untouched.
+-- (Every Trove method that keeps an object goes through Add.)
+local function cleanAndKill(round: Round, phase: string, trove: TroveObject): ()
+	cleanTrove(round, phase, trove)
+	local dead = trove :: any
+	local add = dead.Add -- the class method (the instance has none of its own)
+	dead.Add = function(self: any, object: any, cleanupMethod: string?): any
+		add(self, object, cleanupMethod)
+		cleanTrove(round, phase, self)
+		return object
 	end
 end
 
@@ -310,9 +325,12 @@ local function advance(round: Round, p: Private, reason: string, index: number?,
 	if onExit then
 		spawnProtected(round, def.name, nil, onExit :: any, round, reason)
 	end
+	if private[round] ~= p then
+		return -- onExit ended the round (End cleaned the trove; no new one)
+	end
 	local old = round.trove
 	round.trove = Trove.new()
-	cleanTrove(round, def.name, old)
+	cleanAndKill(round, def.name, old)
 	if private[round] ~= p then
 		return -- onExit (or a cleanup) ended the round
 	end
@@ -464,8 +482,8 @@ function RoundClass.End(self: Round, result: any?): ()
 	if onEnd then
 		spawnProtected(self, self.phase, nil, onEnd :: any, self, result)
 	end
-	cleanTrove(self, self.phase, self.trove)
-	cleanTrove(self, self.phase, self.roundTrove)
+	cleanAndKill(self, self.phase, self.trove)
+	cleanAndKill(self, self.phase, self.roundTrove)
 	liveCount -= 1
 	local state = p.state
 	if state ~= nil then

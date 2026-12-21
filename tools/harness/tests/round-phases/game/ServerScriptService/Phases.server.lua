@@ -394,6 +394,64 @@ case("clock", function()
 	check(#bad == 0, `clock: endsAt = start + length ({table.concat(bad, "; ")})`)
 end)
 
+-- 12. A trove of an ended phase or round cleans anything added to it later, at once: a
+--     late spawn through a dead handle's trove, or through r.trove after End from onExit.
+case("deadTrove", function()
+	local kept: any = nil
+	local r = Round.new({
+		name = "DeadTrove",
+		phases = {
+			{
+				name = "D1",
+				length = 0.5,
+				onEnter = function(_r, phase)
+					kept = phase
+				end,
+			},
+			{ name = "D2", length = 5 },
+		},
+	})
+	r:Start()
+	task.wait(1)
+	check(r.phase == "D2", `deadTrove: in D2 (got {r.phase})`)
+	local late = Instance.new("Part")
+	late.Parent = workspace
+	kept.trove:Add(late)
+	check(late.Parent == nil, "deadTrove: a Part added through a dead handle's trove is destroyed")
+	local current = Instance.new("Part")
+	current.Parent = workspace
+	r.trove:Add(current)
+	check(current.Parent == workspace, "deadTrove: the current phase's trove keeps what it gets")
+	r:End()
+
+	local e = Round.new({
+		name = "EndInExit",
+		phases = {
+			{
+				name = "X",
+				length = 0.5,
+				onExit = function(rr, reason: string)
+					if reason == "time" then
+						rr:End("lost")
+					end
+				end,
+			},
+			{ name = "Y", length = 5 },
+		},
+	})
+	e:Start()
+	task.wait(1)
+	check(not e:IsRunning(), "deadTrove: End from onExit ended the round")
+	local after = Instance.new("Part")
+	after.Parent = workspace
+	e.trove:Add(after)
+	check(after.Parent == nil, "deadTrove: a Part added to r.trove after End (from onExit) is destroyed")
+	local afterRound = Instance.new("Part")
+	afterRound.Parent = workspace
+	e.roundTrove:Add(afterRound)
+	check(afterRound.Parent == nil, "deadTrove: a Part added to r.roundTrove after End is destroyed")
+end)
+
 task.wait(1)
 while running > 0 do
 	task.wait(0.5)
