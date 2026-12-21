@@ -13,7 +13,7 @@ How it works:
 - **Teleport** sends players to **another place of the same game** (to move on the map, use `GaxiaServer.Player.Teleport(player, cframe)`). `Teleport.To` tries 4 times (waits 1, 2, 4 seconds), so it can take 7 seconds. It returns `true` (Roblox accepted it) or `false, error`. A **reserved server** is a new server only teleported players can join.
 - **Messages** sends a small table (under 1 KB) to **every server**, the sender too: show it only in the `Subscribe` handler. Up to 10 messages at once, then 2 per second per server; more return `false`.
 - **Memory** is short-lived storage shared by all servers (MemoryStore). When MemoryStore fails (no API access, or one error in a live game), it uses this server's memory only, and tries MemoryStore again 60 seconds later. `Memory.IsUsingFallback()` tells you.
-- **Studio cannot teleport or reserve servers.** Messages and Memory need a published place with *Game Settings → Security → Enable Studio Access to API Services*. An agent cannot run these tests: give the user the steps and say which checks are still open.
+- **Studio cannot teleport.** `ReserveServer`, Messages and Memory need a published place with *Game Settings → Security → Enable Studio Access to API Services*; without it `ReserveServer` returns `nil`. An agent cannot run these tests: give the user the steps and say which checks are still open.
 
 ## Step 1 — A portal to another place, and /match for a private server
 
@@ -69,7 +69,7 @@ else
 		-- code = the access code. The second value (private server id) is not needed; err = why it failed.
 		local code, _privateServerId, err = Teleport.ReserveServer(DESTINATION_PLACE_ID)
 		if code == nil then
-			print(`[TravelPortal] could not reserve a server (Studio cannot): {tostring(err)}`)
+			print(`[TravelPortal] could not reserve a server (Studio needs a published place with API access): {tostring(err)}`)
 			return "Could not reserve a server. It only works in the published game.", true
 		end
 		local players = Players:GetPlayers()
@@ -194,7 +194,7 @@ end
 
 1. Press **Play** in Studio. Output shows a `ready` line for each script you created, and no red errors. Within 15 seconds: `[GlobalPlayerCount] 1 player(s) in 1 server(s), shared: ...`.
 2. Press **E** at the grey portal (40 studs from the middle of the Baseplate, toward -Z). With `DESTINATION_PLACE_ID = 0`: `put the destination place ID ... first`. With a real ID, after about 7 seconds: `[TravelPortal] <YourName> could not travel: ...` (Studio cannot teleport).
-3. Give yourself a role ([admin-and-chat-commands](admin-and-chat-commands.md) Step 1; roles from `Config.Admin.Tiers`: `default` < `moderator` < `admin` < `owner`). Type `/match`: Output shows `[TravelPortal] could not reserve a server ...` in Studio. Type `/announce Hello`: Output shows `[GlobalAnnouncements] received: Hello` and a toast says `Hello`. Without API access a yellow `cannot receive messages` line appears and nothing arrives.
+3. Give yourself a role ([admin-and-chat-commands](admin-and-chat-commands.md) Step 1; roles from `Config.Admin.Tiers`: `default` < `moderator` < `admin` < `owner`). Type `/match`: without API access Output shows `[TravelPortal] could not reserve a server ...`; with it the server is reserved and Output shows `[TravelPortal] /match with 1 player(s): ...` (Studio cannot teleport). Type `/announce Hello`: Output shows `[GlobalAnnouncements] received: Hello` and a toast says `Hello`. Without API access a yellow `cannot receive messages` line appears and nothing arrives.
 4. Teleports and `/match` work only in the published game. Give the user these steps: **File → Publish to Roblox** for both places, play from the Roblox website or app, press **F9** → **Server** to see Output.
 
 ## Common mistakes
@@ -202,7 +202,7 @@ end
 | Wrong | Right | Why |
 |---|---|---|
 | Coins, items or "isVIP" in teleport data | Only harmless data (which mode, where from) | Teleport data passes through the player's computer and can be faked. Saved data travels by itself. |
-| `Teleport.ToPrivate(players, id, code)` without checking `code` | Stop when `code == nil` (Step 1) | `ReserveServer` returns `nil` in Studio and on errors. |
+| `Teleport.ToPrivate(players, id, code)` without checking `code` | Stop when `code == nil` (Step 1) | `ReserveServer` returns `nil` in Studio without API access and on errors. |
 | `Messages.Publish` in a loop or every frame | A few messages per minute | After 10 quick messages, more than 2 per second return `false` and warn `Rate limit hit`. |
 | `Messages.Subscribe(...)` without checking the result | `local subscription, err = Messages.Subscribe(...)`, warn when `subscription` is `nil` (Step 2) | Without API access (Studio, an outage) Subscribe returns `nil` and the reason, and no message arrives. |
 | Trusting the total after a MemoryStore error | Watch `shared:` in the `GlobalPlayerCount` line | After a failure Memory counts only this server for 60 seconds, then tries MemoryStore again. Values written meanwhile are never sent to MemoryStore: other servers never see them, but this server still reads them (`MapGet`, `MapRange`, `QueueRead`) until their TTL ends. |

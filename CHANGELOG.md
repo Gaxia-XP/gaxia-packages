@@ -8,6 +8,7 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+<<<<<<< HEAD
 ### Removed — the `RemoteRate` anti-cheat detector
 
 - `AntiCheat/RemoteRateLimiter` and `GaxiaServer.AntiCheat.RemoteRate.Wrap` are gone, with the
@@ -15,6 +16,13 @@ this framework uses a single rolling version until a public release cut.
   `ReplicatedStorage.Events`, and could not stop them. Every client-to-server remote of Gaxia goes through
   `Net`, which rate-limits before the handler and flags `RemoteRate:<remote>`; outbound remotes are watched by
   `RemoteTrap`. A game with its own raw remote: move it to `Net`.
+=======
+### Fixed — `check-architecture` on Windows
+
+- On Windows the checker skipped every Lib/AntiCheat rule (R6, R7, the `--complete` R9 check) and its
+  allow-lists, because it matched `/Lib/` against `\`-separated paths. It now normalizes repo paths to `/`, so a
+  local run gives the same result as CI (a `--complete` run no longer reports ~55 false R9 violations).
+>>>>>>> upstream/master
 
 ### Changed — Net sends buffers (smaller and faster)
 
