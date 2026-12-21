@@ -179,7 +179,8 @@ end
 -- Give a player a named area. Before the player's first Rebuild this session it fires nothing (call
 -- Rebuild after the areas are assigned). Once Rebuild has run, or when RemoveArea took the name away
 -- this session, it fires OnPlace for each saved placement in the area, so the game spawns them
--- (an island sold last session and bought again after Rebuild). Does nothing after the player left.
+-- (an island sold last session and bought again after Rebuild). Assigning a name the player already
+-- has (to resize it) only replaces the area and fires nothing. Does nothing after the player left.
 function PlacementService.AssignArea(player: Player, name: string, area: Area): ()
 	if isGone(player) then
 		return
@@ -189,9 +190,10 @@ function PlacementService.AssignArea(player: Player, name: string, area: Area): 
 		areas = {}
 		areasOf[player] = areas
 	end
+	local wasAssigned = areas[name] ~= nil
 	areas[name] = area
 	local removed = removedAreas[player]
-	local cameBack = (removed ~= nil and removed[name] == true) or rebuilt[player] == true
+	local cameBack = not wasAssigned and ((removed ~= nil and removed[name] == true) or rebuilt[player] == true)
 	if removed then
 		removed[name] = nil
 	end

@@ -30,7 +30,7 @@ local Placement = GaxiaServer.Placement
 - `Placement.CellToWorld(plot: Plot, gx: number, gz: number, footprint: Vector2?): Vector3`
   Cell coords → world position at the CENTRE of the footprint.
 - `Placement.AssignArea(player: Player, name: string, area: Area): ()`
-  Give a player a named area. Before the player's first Rebuild this session it fires nothing (call Rebuild after the areas are assigned). Once Rebuild has run, or when RemoveArea took the name away this session, it fires OnPlace for each saved placement in the area, so the game spawns them (an island sold last session and bought again after Rebuild). Does nothing after the player left.
+  Give a player a named area. Before the player's first Rebuild this session it fires nothing (call Rebuild after the areas are assigned). Once Rebuild has run, or when RemoveArea took the name away this session, it fires OnPlace for each saved placement in the area, so the game spawns them (an island sold last session and bought again after Rebuild). Assigning a name the player already has (to resize it) only replaces the area and fires nothing. Does nothing after the player left.
 - `Placement.RemoveArea(player: Player, name: string): ()`
   Take an area away from a player. Its saved placements stay saved but are hidden: OnRemove fires for each with reason "area", and GetPlacements, Rebuild and CanPlace leave them out until the area is assigned again.
 - `Placement.GetAreas(player: Player): { [string]: Area }`
