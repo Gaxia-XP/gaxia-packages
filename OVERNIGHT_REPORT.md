@@ -1,7 +1,7 @@
 # Overnight Report — guild text filter, paid random items, Gaxia bundle
 Status: PARTIAL · ✅1 merged · ⏸1 waiting for you · ❌0 tests fail because of this work
 2026-12-23 00:10 (+07) · branch: report/overnight-2026-12-22-guild-policy · session: 20261222-233352-2307026122
-Shutdown: pending
+Shutdown: handed to 20261222-232908-2879311160
 
 ## Scope
 "เริ่มแก้กรองชื่อกิลด์กับเช็กของสุ่มใน gaxia-packages เลย", then "commit push เปิด draft PR เลย" and "merge #22 แล้ว rebuild Gaxia bundle".
