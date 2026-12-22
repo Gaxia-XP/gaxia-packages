@@ -19,6 +19,32 @@ this framework uses a single rolling version until a public release cut.
 - `Level.AddXP` ignores NaN and infinite amounts. Before, it looped forever.
 - `Raid.Resolve` no longer replaces a longer shield on the defender with the shorter revenge shield.
 
+### Fixed — guild names, tags and descriptions are filtered
+
+- Guild text was saved and shown without Roblox's text filter, which can get a game limited or taken down.
+  `Guild.Create` now refuses a name or tag the filter changes (`"name not allowed"`, `"tag not allowed"`), and
+  `Guild.SetDescription` saves the filtered text. Both answer `"text filter unavailable"` when the filter fails.
+- Guilds saved before this update are covered: `Guild.GetGuild`, `Guild.GetById`, invites and the `Guild.Get` remote
+  filter the saved text again before they return it, and give `"###"` while the filter has no answer. The saved name
+  is not changed.
+- **What changes for games:** one guild creation and one description per player every 60 seconds
+  (`"wait <n> seconds"`; `Config.Social.Guild.TextCooldownSec`), as Roblox asks for player text. `GetGuild` and
+  `GetById` may yield, and return a copy.
+
+### Changed — eggs follow Roblox's rules for paid random items
+
+- `Pet.BuyEgg` asks `PolicyService` first. A player who may not buy paid random items gets
+  `"not available in your region"` and pays nothing; when Roblox does not answer it is
+  `"could not check your region, try again"`. The call can yield the first time for each player.
+- **Every egg counts as paid by default**, because Gaxia cannot know whether your game sells Coins for Robux. If Robux
+  can never buy the egg's currency: `EConfig.Set("Pets.PaidEggs", false)`, or `paid = false` in `RegisterEgg`.
+- The pet panel shows every pet's chance under the Buy button. New `Pet.GetOddsText(eggId, player)`: **put it on a
+  sign at every egg in the world** (pets playbook, Step 3).
+- New in Loot, for your own chests: `CanBuyPaidRandom(player)`, `GetOdds(tableId, player)`,
+  `DescribeOdds(tableId, player, nameOf)`, `IsPaidRandomBlocked(player)`. `Loot.Roll` does not ask the policy.
+- `Loot.Roll`: an item listed twice with `Pity` counts one miss per roll (it counted two), and when two pity items are
+  due on the same roll the most overdue one drops first. Tables with one pity item behave as before.
+
 ### Changed — melee damage in the combat playbook lands when the weapon reaches the target
 
 - `playbooks/game/combat-and-npcs.md`: the Sword and the Zombies dealt their damage as soon as the attack

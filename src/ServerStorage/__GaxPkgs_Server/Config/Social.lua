@@ -23,6 +23,7 @@ return {
 		InviteQueueTTLDays = 7,
 		RemoteRate         = 4,  -- Guild.* Net RPC requests per second per player
 		RemoteBurst        = 10, -- requests allowed at once before RemoteRate applies
+		TextCooldownSec    = 60, -- per player: between two guild creations, and between two descriptions (Roblox's rule for player text)
 	},
 	Party = {
 		InviteTTL   = 60, -- seconds; ephemeral RAM-only invites

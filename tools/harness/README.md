@@ -86,6 +86,10 @@ harness.autoBuy(true)                     -- from now on, purchase prompts are "
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
 harness.memoryStore("fail")               -- the same for MemoryStore
+harness.badWords({ "rude" })              -- the text filter turns these words into "#" (default: it changes nothing)
+harness.textFilter("fail")                -- from now on every FilterStringAsync call errors; "ok" ends it
+harness.noPaidRandom(p, true)             -- PolicyService: this player may not buy paid random items
+harness.policy("fail")                    -- from now on every GetPolicyInfoForPlayerAsync call errors; "ok" ends it
 print(harness.runServer([[return game.Players.Player1:GetAttribute("Coins")]]))  -- Luau in the server world
 print(harness.runClient(p, [[return #game.Players.LocalPlayer.PlayerGui:GetChildren()]]))
 -- harness.chat(p, "/coins")                                    -- your command: type in chat

@@ -137,7 +137,7 @@ end)
 Chat.Register("guildcreate", { args = { "string", "string" }, help = "Create a guild: /guildcreate <name> <tag>" }, function(caller: Player, args: { string }): string?
 	if args[1] == nil or args[2] == nil then return "Usage: /guildcreate <name> <tag> (one word each, tag 2-4 letters)" end
 	if not Data.IsLoaded(caller) then return LOADING end
-	-- result = the guild id, or why it failed ("name too short", "tag too short", "already in a guild").
+	-- result = the guild id, or why it failed ("name too short", "name not allowed" by the text filter, "already in a guild").
 	local ok, result = Guild.Create(caller, args[1], args[2])
 	if not ok then return `Could not create: {result}` end
 	print(`[GuildCommands] {caller.Name} created guild {args[1]} ({result})`)
@@ -165,6 +165,8 @@ print("[GuildCommands] ready")
 ```
 
 What it does: the creator is the `Owner`. `/guildinvite Bob` invites; Bob types `/guildjoin` and becomes a `Member`. Names over 24 letters and tags over 4 are cut.
+
+Guild text is player text, so Gaxia filters it with Roblox's text filter: `Create` refuses a name or tag the filter changes, `SetDescription` saves blocked words as `#`, and `GetGuild`, `GetById` and invites filter the saved text again before you show it (`###` while the filter gives no answer). Show only text you got from these functions, never the text the player typed. Studio does not filter: test bad words in the published game.
 
 ## Step 4 — Show invites as toasts
 
@@ -197,6 +199,8 @@ print("[SocialNotices] ready")
 | Accepting after the sender left the server | Accept while both are in the same server | The sender's list is only updated when the sender is in this server. |
 | Expecting Accept / Decline buttons without `UI.InviteToast` | `local _ = Gaxia.UI.InviteToast` in a LocalScript (see *Change it*) | Without it, invites arrive only as the text toasts from Step 4 and the chat commands. |
 | `/partyjoin` after 60 seconds | Invite again with `/party` | The answer is `Could not join: no such invite or it expired`. |
+| Reading the guild DataStore yourself to show names | `Guild.GetGuild(player)` or `Guild.GetById(guildId)` | The saved text is not filtered for showing. Roblox takes down games that show unfiltered player text. |
+| A second guild or description right after the first | Wait 60 seconds | The answer is `wait <n> seconds`: Roblox limits games where players can chat through other text. |
 | A friend or guild call before the data loads | `Data.IsLoaded` first (as in the commands) | Before it loads, Friend and Guild changes answer `data not loaded`. |
 
 ## Change it
@@ -206,7 +210,7 @@ print("[SocialNotices] ready")
 - List friends: `Friend.GetList(player)` (online first; `{ userId, name, online, ... }`). Remove or block: `Friend.Remove(player, otherUserId)`, `Friend.Block(...)`, `Friend.Unblock(...)`; each returns `ok, reason`.
 - Leave a party: `Party.Leave(player)` (a player who leaves the game leaves their party by itself; the next member becomes leader). Party size: `Party.SetMaxSize(6)` once at server start. Private server for a party: `Party.StartMatch(partyId, PLACE_ID)` ([multi-server](multi-server.md); not in Studio).
 - Matchmaking between servers (MemoryStore, published place): each server calls `Party.QueueForMatch(partyId, "Duel", PLACE_ID)`; one server calls `Party.PollMatch("Duel", 4)` every few seconds (exactly 4 players: parties that cannot add up to 4 keep waiting). Several servers may poll: a party never goes to two matches, and a match only has parties queued for the same place. `Party.Unqueue(partyId, "Duel")` takes a party out; it returns `false, "being matched"` when a match already has it. It returns `{ parties, accessCode, placeId }` or `nil`, and fires `Party.OnMatchFound`. Each entry of `parties` has `partyId` and `jobId`: every server has its own `party_1`, so a server finds its parties by `entry.jobId == game.JobId`.
-- Show a guild: `Guild.GetGuild(player)` (`{ Name, Tag, Id, ... }` or `nil`), `Guild.RoleOf(player)`. Roles: `Guild.Promote(owner, userId)`, `Guild.Demote(owner, userId)`, `Guild.Kick(officer, userId)`, `Guild.Transfer(owner, newOwnerUserId)`, `Guild.Disband(owner)`. The Owner cannot `Guild.Leave`: transfer or disband first.
+- Show a guild: `Guild.GetGuild(player)` (`{ Name, Tag, Id, ... }` or `nil`), `Guild.RoleOf(player)`. Roles: `Guild.Promote(owner, userId)`, `Guild.Demote(owner, userId)`, `Guild.Kick(officer, userId)`, `Guild.Transfer(owner, newOwnerUserId)`, `Guild.Disband(owner)`. The Owner cannot `Guild.Leave`: transfer or disband first. Description: `Guild.SetDescription(officer, text)`.
 
 ## See also
 

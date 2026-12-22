@@ -15,6 +15,9 @@
 --           "BasicEgg" are built in). Every server-side change (GrantPet, BuyEgg,
 --           Equip, Unequip, RemovePet, Register*) pushes PetSync (and BuyEgg
 --           PetHatch) to the client, so the panel never shows stale pets.
+--           Eggs count as paid random items (Config.Pets.PaidEggs): BuyEgg refuses
+--           players whom Roblox's policy does not allow to buy those, and the panel
+--           shows every pet's chance (GetOddsText) next to the Buy button.
 --
 -- Access  : Gaxia.Pet  (server)
 --   local mult = Gaxia.Pet.GetCoinMultiplier(player)  -- 1 + Σ equipped coinBonus
@@ -121,18 +124,23 @@ export type EggPet = { petId: string, weight: number, pity: number? }
 -- (or false) and only server code (Pet.BuyEgg) can: an egg sold only at a stand, after a
 -- level or in a zone. Re-registering an egg without `panel` keeps its old setting
 -- (the built-in BasicEgg is true).
+-- `paid` = false: Robux can never buy this egg's currency, so everyone may buy the egg.
+-- true: it can, so players whom Roblox does not allow to buy random items cannot. Left
+-- out: Config.Pets.PaidEggs (flag Pets.PaidEggs, default true).
 export type EggRegistration = {
 	id: string,
 	pets: { EggPet },
 	cost: number?,
 	currency: string?,
 	panel: boolean?,
+	paid: boolean?,
 }
 
--- Price of one egg, as sent to the client (Snapshot.eggs).
-export type EggInfo = { cost: number, currency: string }
+-- One egg, as sent to the client (Snapshot.eggs): its price, the chances to show before
+-- the player buys (GetOddsText), and blocked = Roblox does not let this player buy it.
+export type EggInfo = { cost: number, currency: string, odds: string, blocked: boolean }
 
-type EggDef = { entries: { LootService.LootEntry }, cost: number?, currency: string, panel: boolean }
+type EggDef = { entries: { LootService.LootEntry }, cost: number?, currency: string, panel: boolean, paid: boolean? }
 
 -- The built-in BasicEgg: the built-in roster with its weights (cost from Config).
 local function basicEggEntries(): { LootService.LootEntry }
@@ -237,6 +245,14 @@ local function costOf(egg: EggDef): number
 		return math.max(1, math.floor(egg.cost))
 	end
 	return eggCost()
+end
+
+-- Whether an egg counts as a paid random item (see Config.Pets.PaidEggs).
+local function isPaid(egg: EggDef): boolean
+	if egg.paid ~= nil then
+		return egg.paid
+	end
+	return EConfig.Enabled("Pets.PaidEggs", Config.Pets.PaidEggs)
 end
 
 -- ── Client pushes (PetSync), coalesced: many changes in one frame send one snapshot ──
@@ -409,6 +425,17 @@ local function buyEgg(player: Player, eggTable: string): (boolean, string)
 	if not egg then
 		return false, "unknown egg"
 	end
+	if isPaid(egg) then
+		local allowed, why = LootService.CanBuyPaidRandom(player)
+		if not allowed then
+			return false, why or "not available in your region"
+		end
+		-- The check may have yielded: use the egg as it is now, for a player still here.
+		egg = EGGS[eggTable]
+		if not DataManager.IsLoaded(player) then
+			return false, "data not loaded"
+		end
+	end
 	local cost = costOf(egg)
 	local currency = egg.currency
 	if not EconomyService.Spend(player, currency, cost) then
@@ -435,8 +462,10 @@ end
 
 -- Spends the egg's price, rolls a pet and grants it (refunds on failure). `eggId`
 -- nil = "BasicEgg". Returns (true, petId) or (false, reason): "unknown egg",
--- "not enough <Currency>", "egg unavailable", "bad drop". Also sends PetHatch
--- (toast) and PetSync (panel) to the player, success or not.
+-- "not available in your region" / "could not check your region, try again" (paid eggs,
+-- see Config.Pets.PaidEggs), "not enough <Currency>", "egg unavailable", "bad drop". Also
+-- sends PetHatch (toast) and PetSync (panel) to the player, success or not. Yields the
+-- first time a player buys a paid egg.
 function PetService.BuyEgg(player: Player, eggId: string?): (boolean, string)
 	local eggTable = eggId or EGG_TABLE_ID -- nil defaults to BasicEgg (explicit, not a bypass)
 	local ok, result = buyEgg(player, eggTable)
@@ -503,6 +532,16 @@ function PetService.Unequip(player: Player, uid: string): (boolean, UnequipResul
 	return true, "unequipped"
 end
 
+-- The chance of every pet in an egg, as text to show before the player buys it (Roblox
+-- requires it for paid eggs): the panel shows it, an egg in the world needs a sign with it.
+-- With `player`, their pity counts. `eggId` nil = "BasicEgg"; "" for an unknown egg.
+function PetService.GetOddsText(eggId: string?, player: Player?): string
+	return LootService.DescribeOdds(eggId or EGG_TABLE_ID, player, function(petId: string): string
+		local def = defOf(petId)
+		return if def then def.displayName else petId
+	end)
+end
+
 -- ── Client snapshot (owned + equipped + multiplier + read-only defs) ──
 
 local function defsPublic(): { [string]: PetPublicDef }
@@ -528,7 +567,12 @@ function PetService.Snapshot(player: Player): PetSnapshot
 	local eggs: { [string]: EggInfo } = {}
 	for id, egg in pairs(EGGS) do
 		if egg.panel then
-			eggs[id] = { cost = costOf(egg), currency = egg.currency }
+			eggs[id] = {
+				cost = costOf(egg),
+				currency = egg.currency,
+				odds = PetService.GetOddsText(id, player),
+				blocked = isPaid(egg) and LootService.IsPaidRandomBlocked(player),
+			}
 		end
 	end
 	return {
@@ -670,13 +714,22 @@ function PetService.RegisterEgg(def: EggRegistration): (boolean, string?)
 	if def.panel ~= nil and typeof(def.panel) ~= "boolean" then
 		return reject("RegisterEgg", `'{id}': panel must be true or false`)
 	end
+	if def.paid ~= nil and typeof(def.paid) ~= "boolean" then
+		return reject("RegisterEgg", `'{id}': paid must be true or false`)
+	end
 	-- The panel's remote may buy it only when the game says so (panel = true), so an
 	-- egg meant for a stand or a level cannot be bought from anywhere by a client.
 	-- Re-registering an egg without `panel` keeps its old setting (BasicEgg: true).
 	local panel: boolean = if def.panel ~= nil then def.panel
 		elseif EGGS[id] then EGGS[id].panel
 		else id == EGG_TABLE_ID
-	EGGS[id] = { entries = entries, cost = def.cost, currency = def.currency or EGG_CURRENCY, panel = panel }
+	EGGS[id] = {
+		entries = entries,
+		cost = def.cost,
+		currency = def.currency or EGG_CURRENCY,
+		panel = panel,
+		paid = def.paid,
+	}
 	LootService.DefineTable(id, entries)
 	schedulePushAll()
 	return true, nil
@@ -697,6 +750,13 @@ local function registerRemotes(): ()
 		rate = 10,
 		concurrency = 1,
 		handler = function(context: any): PetSnapshot
+			-- Ask the policy first, so the panel opens with the right Buy button.
+			for _, egg in pairs(EGGS) do
+				if egg.panel and isPaid(egg) then
+					LootService.CanBuyPaidRandom(context.player)
+					break
+				end
+			end
 			return PetService.Snapshot(context.player)
 		end,
 	})

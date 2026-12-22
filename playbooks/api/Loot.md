@@ -29,6 +29,14 @@ local Loot = GaxiaServer.Loot
 - `Loot.GetDropRates(tableId: string): { [string]: number }`
   Honest base odds (item → probability 0..1) from the weights. Pity is a separate guarantee on top, not folded into these numbers.
 - `Loot.GetPity(player: Player, tableId: string, item: string): number`
+- `Loot.GetOdds(tableId: string, player: Player?): { Odds }`
+  Every item the next roll can give, in table order, with its real chance. With a `player` their pity counts: GuaranteedIn is what is left, and a roll that is sure to give the pity item has that item at 1 and the rest at 0. Without one: a fresh player.
+- `Loot.DescribeOdds(tableId: string, player: Player?, nameOf: ((item: string) -> string)?): string`
+  GetOdds as text to show before the player pays: "Common 98.765%, Epic 1.2346% (sure within 50). Chances are rounded and may not add up to exactly 100%." `nameOf` turns an item id into the name players know. "" for an unknown table.
+- `Loot.CanBuyPaidRandom(player: Player): (boolean, string?)`
+  Whether Roblox lets this player buy random items with Robux or with a currency that Robux can buy (some countries, ages and platforms may not). Ask before you take the payment. (false, why) when not, and also when Roblox did not answer. Yields the first time for each player.
+- `Loot.IsPaidRandomBlocked(player: Player): boolean`
+  True when CanBuyPaidRandom already found that this player may not buy. Never yields (false = allowed, or not asked yet): for hiding a buy button, not for the purchase.
 - `Loot.Roll(player: Player, tableId: string): Drop?`
 
 ### Signals
@@ -45,4 +53,5 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 ```lua
 export type LootEntry = { Item: string, Weight: number, Pity: number? }
 export type Drop = { Item: string, viaPity: boolean }
+export type Odds = { Item: string, Chance: number, GuaranteedIn: number? }
 ```
