@@ -1,26 +1,30 @@
-# Overnight Report — verify the relayed gaxia-packages bug report
-Status: SUCCESS · ✅0 merged · ⏸0 parked · ❌0 tests fail (no code changed)
-2026-12-22 · checked: upstream/master 63f1a7c · session: 20261222-232859-407513720
-Shutdown: handed to 20261222-232908-2879311160 20261222-232923-113383641
+# Overnight Report — fix the four medium bugs in gaxia-packages
+Status: SUCCESS · ✅0 merged · ⏸1 parked (PR 21) · ❌0 tests fail (local)
+2026-12-22 · branch: fix/medium-input-bugs (6d9cb8c, on master 63f1a7c) · session: 20261222-233140-261112153
+Shutdown: pending
 
 ## Scope
-Verify a bug report relayed from another session, then ship-it-and-shutdown. No fixes were asked for.
+"แก้บั๊กระดับกลางทั้ง 4 ข้อ" (fix all four medium bugs)
 
 ## Where it stands
-- No code change, no PR, no merge. Only this report was pushed.
-- Most reported items reproduce on current master (headless). Some were already fixed; one is not shown reachable.
-- This repository is public, so details and repro scripts of unfixed bugs are kept on the PC only:
-  `C:\dev\gax-pkg\bug-repro-2026-12-22\REPORT.md`
-- Decision for you: which of them to fix.
+- Parked (needs you): https://github.com/Gaxia-XP/gaxia-packages/pull/21
+  - Inventory.Remove refuses bad counts; a trade that would not fit under a cap is refused before anything moves;
+    Level.AddXP ignores NaN / infinite amounts; Raid.Resolve keeps a longer shield.
+  - Why not merged: adds public API (`Item.GetMaxItemCount`) and changes behaviour (a trade at the cap is now refused).
+- A first version of the trade fix could create currency; the review caught it and it was replaced before the commit.
+- Low-severity items were not touched. List: `C:\dev\gax-pkg\bug-repro-2026-12-22\REPORT.md` (PC only).
 
 ## Checks
-✅ Repro scripts run in the repo's Lune harness, then re-checked by a second agent
-❌ not run: Roblox Studio, repo CI (nothing changed)
+✅ check-architecture · packages check · gen-api --check · harness self-test 65/65 · 3-player headless boot
+✅ check-playbooks --v2 --run on every playbook CI checks
+(a TEMPLATE.md error in my local run is expected: CI excludes that file and it is unchanged)
+⏳ GitHub CI on PR 21 was still running when this was written
+❌ not run: Roblox Studio
 
 ## Next step
-  $ notepad C:\dev\gax-pkg\bug-repro-2026-12-22\REPORT.md
-  → the confirmed list with file:line and fix ideas; then ask a session to fix the ones you pick.
+  $ gh pr checks 21 --repo Gaxia-XP/gaxia-packages
+  → if green, merge PR 21; then rebuild the gaxia-rbx-tools bundle when you want games to get it.
 
 ## Continue with
-- superpowers:systematic-debugging + test-driven-development — when fixing
-- The previous report on this branch (set C, PR 17) is in git history: `git show d4d6e4a:OVERNIGHT_REPORT.md`
+- gaxia-skills:cut-release — after the bundle rebuild
+- Earlier reports on this branch are in git history (`git log -p OVERNIGHT_REPORT.md`)
