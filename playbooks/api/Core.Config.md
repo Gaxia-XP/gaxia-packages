@@ -647,6 +647,10 @@ local PetsConfig = GaxiaServer.Config.Pets
 return {
 	EggCost       = 100, -- Coins charged per BasicEgg hatch
 	MaxEquipSlots = 3,   -- pets equipped at once (equipped coinBonus stacks additively)
+	-- Eggs are paid random items: players whom Roblox's policy does not allow to buy those
+	-- cannot buy an egg. Set false only when Robux can never buy the eggs' currency, not even
+	-- through a developer product or a game pass. RegisterEgg's `paid` overrides it per egg.
+	PaidEggs      = true,
 }
 ```
 
@@ -810,6 +814,7 @@ return {
 		InviteQueueTTLDays = 7,
 		RemoteRate         = 4,  -- Guild.* Net RPC requests per second per player
 		RemoteBurst        = 10, -- requests allowed at once before RemoteRate applies
+		TextCooldownSec    = 60, -- per player: between two guild creations, and between two descriptions (Roblox's rule for player text)
 	},
 	Party = {
 		InviteTTL   = 60, -- seconds; ephemeral RAM-only invites

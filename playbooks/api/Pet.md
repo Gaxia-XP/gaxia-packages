@@ -31,9 +31,11 @@ local Pet = GaxiaServer.Pet
 - `Pet.RemovePet(player: Player, id: string): (boolean, RemoveResult)`
   `id` is a uid ("u_3": that pet) or a pet id ("pet_Cat": one pet of that kind, an unequipped one first). An equipped pet is unequipped first. Returns (true, removedUid) or (false, "bad id" | "not owned" | "data not loaded").
 - `Pet.BuyEgg(player: Player, eggId: string?): (boolean, string)`
-  Spends the egg's price, rolls a pet and grants it (refunds on failure). `eggId` nil = "BasicEgg". Returns (true, petId) or (false, reason): "unknown egg", "not enough <Currency>", "egg unavailable", "bad drop". Also sends PetHatch (toast) and PetSync (panel) to the player, success or not.
+  Spends the egg's price, rolls a pet and grants it (refunds on failure). `eggId` nil = "BasicEgg". Returns (true, petId) or (false, reason): "unknown egg", "not available in your region" / "could not check your region, try again" (paid eggs, see Config.Pets.PaidEggs), "not enough <Currency>", "egg unavailable", "bad drop". Also sends PetHatch (toast) and PetSync (panel) to the player, success or not. Yields the first time a player buys a paid egg.
 - `Pet.Equip(player: Player, uid: string): (boolean, EquipResult)`
 - `Pet.Unequip(player: Player, uid: string): (boolean, UnequipResult)`
+- `Pet.GetOddsText(eggId: string?, player: Player?): string`
+  The chance of every pet in an egg, as text to show before the player buys it (Roblox requires it for paid eggs): the panel shows it, an egg in the world needs a sign with it. With `player`, their pity counts. `eggId` nil = "BasicEgg"; "" for an unknown egg.
 - `Pet.Snapshot(player: Player): PetSnapshot`
 - `Pet.RegisterPet(def: PetRegistration): (boolean, string?)`
   Add a pet (or replace one with the same id) from a server Script. Call it before RegisterEgg lists the pet. Returns true, or false and the reason (also warned). Ids that look like a uid ("u_<number>") are refused.
@@ -79,8 +81,9 @@ export type EggRegistration = {
     cost: number?,
     currency: string?,
     panel: boolean?,
+    paid: boolean?,
 }
-export type EggInfo = { cost: number, currency: string }
+export type EggInfo = { cost: number, currency: string, odds: string, blocked: boolean }
 export type PetInstance = { petId: string, uid: string }
 export type PetPublicDef = { displayName: string, rarity: PetRarity, coinBonus: number, icon: string }
 export type PetSnapshot = {

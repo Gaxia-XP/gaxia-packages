@@ -242,6 +242,10 @@ GaxiaServer.Loot.DefineTable(tableId: string, entries: { LootEntry }): ()   → 
 GaxiaServer.Loot.GetTable(tableId: string): { LootEntry }?   → Loot.md
 GaxiaServer.Loot.GetDropRates(tableId: string): { [string]: number }   → Loot.md
 GaxiaServer.Loot.GetPity(player: Player, tableId: string, item: string): number   → Loot.md
+GaxiaServer.Loot.GetOdds(tableId: string, player: Player?): { Odds }   → Loot.md
+GaxiaServer.Loot.DescribeOdds(tableId: string, player: Player?, nameOf: ((item: string) -> string)?): string   → Loot.md
+GaxiaServer.Loot.CanBuyPaidRandom(player: Player): (boolean, string?)   → Loot.md
+GaxiaServer.Loot.IsPaidRandomBlocked(player: Player): boolean   → Loot.md
 GaxiaServer.Loot.Roll(player: Player, tableId: string): Drop?   → Loot.md
 GaxiaServer.Loot.OnDrop : Signal<Player, string, string, boolean>   → Loot.md
 GaxiaServer.Codex.Register(entryId: string, def: EntryDef?): ()   → Codex.md
@@ -441,6 +445,7 @@ GaxiaServer.Pet.RemovePet(player: Player, id: string): (boolean, RemoveResult)  
 GaxiaServer.Pet.BuyEgg(player: Player, eggId: string?): (boolean, string)   → Pet.md
 GaxiaServer.Pet.Equip(player: Player, uid: string): (boolean, EquipResult)   → Pet.md
 GaxiaServer.Pet.Unequip(player: Player, uid: string): (boolean, UnequipResult)   → Pet.md
+GaxiaServer.Pet.GetOddsText(eggId: string?, player: Player?): string   → Pet.md
 GaxiaServer.Pet.Snapshot(player: Player): PetSnapshot   → Pet.md
 GaxiaServer.Pet.RegisterPet(def: PetRegistration): (boolean, string?)   → Pet.md
 GaxiaServer.Pet.RegisterEgg(def: EggRegistration): (boolean, string?)   → Pet.md

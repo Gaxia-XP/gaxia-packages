@@ -766,6 +766,29 @@ function harness.memoryStore(mode)
 	assert(mode == "ok" or mode == "fail", 'harness.memoryStore(mode): mode is "ok" or "fail"')
 	H.options.memoryStore = mode
 end
+-- Words the text filter turns into "#" from now on (Lua patterns without magic characters).
+function harness.badWords(words)
+	H.badWords = words
+end
+-- From now on every FilterStringAsync call works ("ok") or errors ("fail").
+function harness.textFilter(mode)
+	assert(mode == "ok" or mode == "fail", 'harness.textFilter(mode): mode is "ok" or "fail"')
+	H.options.textFilter = mode
+end
+-- How many FilterStringAsync calls ran so far.
+function harness.filterCalls()
+	return H.filterCalls or 0
+end
+-- PolicyService says this player may not buy paid random items (true) or may (false).
+function harness.noPaidRandom(p, on)
+	H.noPaidRandom = H.noPaidRandom or {}
+	H.noPaidRandom[playerByName(p).props.UserId] = on or nil
+end
+-- From now on every GetPolicyInfoForPlayerAsync call works ("ok") or errors ("fail").
+function harness.policy(mode)
+	assert(mode == "ok" or mode == "fail", 'harness.policy(mode): mode is "ok" or "fail"')
+	H.options.policy = mode
+end
 function harness.exists(path)
 	return findPath(path, nil) ~= nil
 end

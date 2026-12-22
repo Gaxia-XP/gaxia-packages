@@ -1047,10 +1047,14 @@ I.define("Translator", {
 
 I.define("PolicyService", {
 	methods = {
-		GetPolicyInfoForPlayerAsync = function()
+		GetPolicyInfoForPlayerAsync = function(self, player)
+			local p = H.checkObject(player, 1, 2, "Player")
 			asyncYield()
+			if H.options.policy == "fail" then
+				error("GetPolicyInfoForPlayerAsync: Http error", 2)
+			end
 			return {
-				AreAdsAllowed = true, ArePaidRandomItemsRestricted = false, AllowedExternalLinkReferences = {},
+				AreAdsAllowed = true, ArePaidRandomItemsRestricted = (H.noPaidRandom or {})[p.props.UserId] == true, AllowedExternalLinkReferences = {},
 				IsPaidItemTradingAllowed = true, IsSubjectToChinaPolicies = false, IsContentSharingAllowed = true,
 			}
 		end,
@@ -1142,9 +1146,25 @@ I.define("TextService", {
 		end,
 		FilterStringAsync = function(self, text, fromUserId)
 			local _, world = self_(self, "FilterStringAsync")
+			fromUserId = H.checkInt64(fromUserId, 2, 2)
 			asyncYield()
+			H.filterCalls = (H.filterCalls or 0) + 1
+			if H.options.textFilter == "fail" then
+				error("FilterStringAsync: service unavailable", 2)
+			end
+			-- Roblox throws when the author is not in this server.
+			local online = false
+			for _, p in I.service("Players").children do
+				online = online or (p.ClassName == "Player" and p.props.UserId == fromUserId)
+			end
+			if not online then
+				error("FilterStringAsync: user " .. tostring(fromUserId) .. " is not in this server", 2)
+			end
 			local r = I.new("TextFilterResult", nil)
 			r.text = text
+			for _, word in H.badWords or {} do
+				r.text = string.gsub(r.text, word, string.rep("#", #word))
+			end
 			return wrap(world, r)
 		end,
 		GetFamilyInfoAsync = function()

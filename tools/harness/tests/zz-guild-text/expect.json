@@ -1,0 +1,7 @@
+{
+  "description": "(zz) guild names, tags and descriptions are filtered when written, when shown (old guilds too) and in invites; nothing unfiltered is shown while the filter is down",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[GuildText] ok" }]
+}

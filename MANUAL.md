@@ -2026,6 +2026,10 @@ Loot.DefineTable("Chest", {
 local drop = Loot.Roll(player, "Chest")           -- { Item, viaPity }
 local rates = Loot.GetDropRates("Chest")          -- { Common=0.988, Epic=0.012 }
 local misses = Loot.GetPity(player, "Chest", "Epic")
+
+-- สุ่มที่จ่ายด้วย Robux หรือเงินที่ซื้อด้วย Robux ได้ (paid random item)
+label.Text = Loot.DescribeOdds("Chest", player)   -- โชว์โอกาสก่อนซื้อ (นับ pity ของผู้เล่น)
+local ok, why = Loot.CanBuyPaidRandom(player)     -- ถาม PolicyService ก่อนตัดเงิน; yield ครั้งแรก
 ```
 
 **กลไก:**
@@ -2735,6 +2739,7 @@ Social = {
         VaultCapacity   = 500,
         CreateCost      = 0,    -- Economy currency; 0 = free
         VaultLockTTLSec = 5,    -- MemoryStore mutex TTL
+        TextCooldownSec = 60,   -- ต่อผู้เล่น: สร้างกิลด์ / แก้ description ได้ครั้งละกี่วินาที
     },
     -- ...
 }
@@ -2804,6 +2809,7 @@ Guild.OnVaultChange:Connect(function(guildId, itemId, delta) end)
 - **Read paths** (GetMembers/GetGuild/...) **ไม่** acquire lock — DataStore ตรง + per-process cache (invalidate ผ่าน "guild:event" message)
 - **Cross-server live roster:** MemoryStoreSortedMap คีย์ `guildId`, slot ต่อ `jobId` → `{[userId]=name}`; prune ตอน `BindToClose`, expire 60s ถ้า server crash; ใช้ทำ "Bob is in server X" + route cross-server invite
 - **Webhook auto-report:** `WebhookService.autoSubscribe()` subscribe `Guild.OnCreate/OnDisband/OnRoleChange` (เฉพาะ Owner transfers) → embed ส่งเข้า `Webhook.AutoReport.Guild` channel
+- **กรองข้อความ:** ชื่อ, tag และ description ผ่าน `TextService:FilterStringAsync` ทั้งตอนเขียนและตอนแสดง — `Create` ปฏิเสธถ้าตัวกรองแก้ชื่อหรือ tag (`"name not allowed"`), `SetDescription` เซฟข้อความที่กรองแล้ว, `GetGuild`/`GetById`/invite กรองข้อความที่เซฟไว้ซ้ำ (คืน `"###"` ระหว่างที่ตัวกรองล่ม) และไม่เขียนทับชื่อเดิม. ผู้เล่นส่งข้อความได้ครั้งละ `TextCooldownSec` วินาที (`"wait <n> seconds"`)
 - ค่า `MaxMembers`/`OfficerCap`/`VaultCapacity`/`VaultLockTTLSec` override runtime ผ่าน `/flag set Social.Guild.<Key>` (EConfig)
 
 ---
@@ -2856,6 +2862,7 @@ Party.OnInviteResponded:Connect(function(leader, targetUserId, accepted) end)
 Pets = {
     EggCost       = 100,  -- Coins ต่อการฟัก BasicEgg หนึ่งครั้ง
     MaxEquipSlots = 3,    -- จำนวน pet ที่ใส่พร้อมกันได้ (multiplier stack แบบบวก)
+    PaidEggs      = true, -- นับไข่เป็น paid random item; ตั้ง false เฉพาะเมื่อ Robux ซื้อเงินของไข่ไม่ได้เลย
 }
 ```
 
@@ -2882,6 +2889,7 @@ Pet.RegisterPet({ id = "pet_Unicorn", displayName = "Unicorn", rarity = "legenda
 Pet.RegisterEgg({ id = "GoldenEgg", cost = 250, currency = "Coins", panel = false,
     pets = { { petId = "pet_Fox", weight = 60 }, { petId = "pet_Unicorn", weight = 10, pity = 20 } } })
 Pet.BuyEgg(player, "GoldenEgg")                -- ส่ง PetHatch + PetSync ให้ client เอง
+Pet.GetOddsText("GoldenEgg", player)           -- โอกาสของทุกตัว: ต้องโชว์ที่ไข่ก่อนซื้อ
 Pet.RemovePet(player, uidOrPetId)              -- (true, uid) | (false, "not owned")
 
 Pet.OnPetGranted:Connect(function(p, petId, uid) end)
@@ -2901,6 +2909,7 @@ Pet.OnPetRemoved:Connect(function(p, petId, uid) end)
 **กลไก:**
 - **Server-authoritative ทั้งหมด** — client ไม่เคยส่ง bonus/cost; `PET_DEFS` (+ `RegisterPet`/`RegisterEgg`) คือ source of truth ฝั่ง server. ทุก remote ผ่าน `Net` rate-limit + `Guard.strictInterface`
 - ทุกฟังก์ชันฝั่ง server (`GrantPet`, `BuyEgg`, `Equip`, `Unequip`, `RemovePet`, `Register*`) push `PetSync` ให้ client เอง (รวมเป็นครั้งเดียวต่อ frame); `BuyEgg` ส่ง `PetHatch` (มี `snapshot`) ด้วย — ไม่ต้อง `Net.FireClient` เอง
+- **Paid random item:** ไข่ที่ `paid` (default ตาม `Config.Pets.PaidEggs`) เรียก `Loot.CanBuyPaidRandom` ก่อนตัดเงิน — ผู้เล่นที่ Roblox ห้ามได้ `"not available in your region"` และไม่เสียเงิน; panel โชว์โอกาสใต้ปุ่มซื้อ
 - ฟักผ่าน `Loot.Roll` (pity ของ Dragon = 50) → auto-log เข้า `Codex` (set `"Pets"`) ฟรี
 - owned (map `uid → {petId}`) + equipped (list uid) + `__seq` เซฟเป็น blob เดียวใต้ profile key `"Pets"` (นอก `DEFAULT_PROFILE` แบบเดียวกับ Inventory)
 - `GetCoinMultiplier` คืน `1.0` ถ้า profile ยังไม่โหลด (กัน error ช่วง join); uid ที่ equip ไว้แต่ไม่ owned แล้วถูกข้าม — equipped list ที่ corrupt เพิ่ม multiplier ไม่ได้

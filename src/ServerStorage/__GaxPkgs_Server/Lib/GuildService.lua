@@ -12,6 +12,10 @@
 --           player's profile has loaded (GaxiaServer.Data.IsLoaded).
 --           GuildData.Members is keyed by number userId in memory and saved
 --           with string keys (DataStores reject sparse number keys).
+--           Guild names, tags and descriptions are player text: Create and
+--           SetDescription filter them (TextService), and everything that hands
+--           them out (GetGuild, GetById, invites, the Guild.Get RPC) filters the
+--           saved text again. guildCache and the DataStore keep the saved text.
 --
 -- Access  : Gaxia.Guild  (server)
 --   Guild.Create(leader, name, tag) -> (ok, guildIdOrErr)
@@ -43,6 +47,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 -- ── Dependencies ──
 local Signal               = require(ReplicatedStorage.__GaxPkgs.Shared.Signal)
@@ -76,7 +81,8 @@ export type GuildData = {
 }
 -- One row of GetMembers
 export type GuildMemberEntry = { userId: number, name: string, role: GuildRole, joined: number }
--- A pending invite (in RAM, and the InviteQueue "guild" item).
+-- A pending invite (in RAM, and the InviteQueue "guild" item). name and tag are the
+-- saved text: filter them (shownText) before they reach a player or game code.
 export type GuildInvite = {
 	kind: "guild",
 	guildId: string,
@@ -294,6 +300,120 @@ local function trimString(s: string, max: number): string
 	return s
 end
 
+-- ── Text filter ──
+local HIDDEN_TEXT = "###"       -- shown when the filter gave no answer
+local FILTER_RETRY_SEC = 30     -- after a failed filter call, before the next try
+
+-- `text` as everyone may see it, or nil when the filter failed (then show nothing
+-- of it). `fromUserId` must be in this server, or Roblox refuses the call. Yields.
+local function filterText(text: string, fromUserId: number): string?
+	local ok, result = pcall(function(): string
+		return TextService:FilterStringAsync(text, fromUserId, Enum.TextFilterContext.PublicChat)
+			:GetNonChatStringForBroadcastAsync()
+	end)
+	if not ok then
+		warn(`[Guild] text filter failed: {tostring(result)}`)
+		return nil
+	end
+	return result
+end
+
+type TextField = "Name" | "Tag" | "Description"
+type ShownText = { raw: string, shown: string, retryAt: number? }
+
+-- Filter answers per guild and field, so a saved text is filtered once per server.
+local shownTexts: { [string]: { [string]: ShownText } } = {}
+
+local function rememberShown(guildId: string, field: TextField, raw: string, shown: string, retryAt: number?): ()
+	local fields = shownTexts[guildId]
+	if not fields then
+		fields = {}
+		shownTexts[guildId] = fields
+	end
+	fields[field] = { raw = raw, shown = shown, retryAt = retryAt }
+end
+
+-- The first of these UserIds that is in this server, else anyone here, else nil.
+local function presentUserId(first: number?, second: number?): number?
+	local Players = game:GetService("Players")
+	if first and Players:GetPlayerByUserId(first) then
+		return first
+	end
+	if second and Players:GetPlayerByUserId(second) then
+		return second
+	end
+	local anyone = Players:GetPlayers()[1]
+	return if anyone then anyone.UserId else nil
+end
+
+-- The saved text `raw` as players may see it. Yields when it is not known yet. It is
+-- filtered for `userId` or `otherUserId` (whoever is in this server), else for anyone.
+local function shownText(guildId: string, field: TextField, raw: any, userId: number?, otherUserId: number?): string
+	if typeof(raw) ~= "string" or raw == "" then
+		return ""
+	end
+	local known = shownTexts[guildId] and shownTexts[guildId][field]
+	if known and known.raw == raw and (known.retryAt == nil or os.clock() < known.retryAt) then
+		return known.shown
+	end
+	local from = presentUserId(userId, otherUserId)
+	if from == nil then
+		return HIDDEN_TEXT -- nobody is in this server to filter for: ask again next time
+	end
+	local shown = filterText(raw, from)
+	if shown == nil then
+		-- Wait before the next try, unless it failed only because that player left.
+		if game:GetService("Players"):GetPlayerByUserId(from) then
+			rememberShown(guildId, field, raw, HIDDEN_TEXT, os.clock() + FILTER_RETRY_SEC)
+		end
+		return HIDDEN_TEXT
+	end
+	rememberShown(guildId, field, raw, shown)
+	return shown
+end
+
+-- A copy of the record that is safe to show. The cached one keeps the saved text,
+-- so a filter mistake or outage is never written over a guild's name.
+local function shownGuild(g: GuildData, viewerUserId: number?): GuildData
+	local copy = table.clone(g)
+	copy.Members = {}
+	for uid, rec in pairs(g.Members) do
+		copy.Members[uid] = table.clone(rec)
+	end
+	copy.Name = shownText(copy.Id, "Name", copy.Name, copy.OwnerUserId, viewerUserId)
+	copy.Tag = shownText(copy.Id, "Tag", copy.Tag, copy.OwnerUserId, viewerUserId)
+	copy.Description = shownText(copy.Id, "Description", copy.Description, copy.OwnerUserId, viewerUserId)
+	return copy
+end
+
+-- When each player last submitted text ("create:<userId>" / "description:<userId>").
+-- Roblox limits a game's text features when players can chat through them; its rule
+-- is one submission per player every 60 seconds.
+local textSubmits: { [string]: number } = {}
+
+-- Runs `fn` (which filters and saves the text) unless the player submitted text to
+-- the same field less than TextCooldownSec ago. A submission that fails is not counted.
+local function submitText(player: any, field: string, fn: () -> (boolean, any)): (boolean, any)
+	local cooldown = gget("TextCooldownSec", Config.Social.Guild.TextCooldownSec, 60)
+	local now = os.clock()
+	for key, at in pairs(textSubmits) do
+		if now - at >= cooldown then
+			textSubmits[key] = nil
+		end
+	end
+	local key = `{field}:{player.UserId}`
+	local last = textSubmits[key]
+	if last then
+		return false, `wait {math.ceil(cooldown - (now - last))} seconds`
+	end
+	textSubmits[key] = now
+	local ok, result = fn()
+	if not ok then
+		textSubmits[key] = nil
+	end
+	return ok, result
+end
+
 -- ── Profile-side helpers (denormalise the player's current GuildId) ──
 local function setPlayerGuildId(player: any, guildId: string?): ()
 	local social = DataManager.Get(player, "Social")
@@ -355,28 +475,22 @@ local function actorProblem(player: any, invalid: string): string?
 	return nil
 end
 
--- ── Public: Create ──
--- Creates a guild with `leader` as Owner. Returns (true, guildId) or (false, why):
--- "invalid leader", "data not loaded", "already in a guild", "bad name",
--- "name too short", "tag too short", "lock busy", "save failed".
-function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
-	local problem = actorProblem(leader, "invalid leader")
-	if problem then
-		return false, problem
+-- ── Create ──
+-- Filters, saves and announces a new guild (Create checked the arguments). The filter
+-- runs before the guild lock: the call can take longer than the lock's TTL.
+local function createGuild(leader: any, name: string, tag: string): (boolean, string)
+	for _, part in ipairs({ { "name", name }, { "tag", tag } }) do
+		local filtered = filterText(part[2], leader.UserId)
+		if filtered == nil then
+			return false, "text filter unavailable"
+		end
+		if filtered ~= part[2] then
+			return false, `{part[1]} not allowed`
+		end
 	end
-	if typeof(name) ~= "string" or typeof(tag) ~= "string" then
-		return false, "bad name"
-	end
-	if playerGuildId(leader) then
-		return false, "already in a guild"
-	end
-	name = trimString(name, gget("MaxNameLen", Config.Social.Guild.MaxNameLen, 24))
-	tag = trimString(tag, gget("MaxTagLen", Config.Social.Guild.MaxTagLen, 4))
-	if #name < 2 then
-		return false, "name too short"
-	end
-	if #tag < 2 then
-		return false, "tag too short"
+	local gone = actorProblem(leader, "invalid leader") -- the player may have left meanwhile
+	if gone then
+		return false, gone
 	end
 
 	local guildId = HttpService:GenerateGUID(false)
@@ -408,12 +522,44 @@ function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
 		return false, tostring(err)
 	end
 	setPlayerGuildId(leader, guildId)
+	rememberShown(guildId, "Name", name, name)
+	rememberShown(guildId, "Tag", tag, tag)
 	Guild.OnCreate:Fire(guildId, leader.UserId)
 	return true, guildId
 end
 
+-- Creates a guild with `leader` as Owner. Returns (true, guildId) or (false, why):
+-- "invalid leader", "data not loaded", "already in a guild", "bad name",
+-- "name too short", "tag too short", "name not allowed", "tag not allowed" (the text
+-- filter changed it), "text filter unavailable", "wait <n> seconds", "lock busy",
+-- "save failed". Yields.
+function Guild.Create(leader: any, name: string, tag: string): (boolean, string)
+	local problem = actorProblem(leader, "invalid leader")
+	if problem then
+		return false, problem
+	end
+	if typeof(name) ~= "string" or typeof(tag) ~= "string" then
+		return false, "bad name"
+	end
+	if playerGuildId(leader) then
+		return false, "already in a guild"
+	end
+	name = trimString(name, gget("MaxNameLen", Config.Social.Guild.MaxNameLen, 24))
+	tag = trimString(tag, gget("MaxTagLen", Config.Social.Guild.MaxTagLen, 4))
+	if #name < 2 then
+		return false, "name too short"
+	end
+	if #tag < 2 then
+		return false, "tag too short"
+	end
+	return submitText(leader, "create", function()
+		return createGuild(leader, name, tag)
+	end)
+end
+
 -- ── Public: lookups ──
-function Guild.GetGuild(player: any): GuildData?
+-- The player's guild with the saved text: for checks, never to show.
+local function guildOf(player: any): GuildData?
 	local gid = playerGuildId(player)
 	if not gid then
 		return nil
@@ -421,8 +567,18 @@ function Guild.GetGuild(player: any): GuildData?
 	return loadGuild(gid)
 end
 
+-- The player's guild, safe to show: Name, Tag and Description are filtered ("###" while
+-- the text filter is unavailable). A copy: changing it changes nothing. May yield.
+function Guild.GetGuild(player: any): GuildData?
+	local g = guildOf(player)
+	return if g then shownGuild(g, player.UserId) else nil
+end
+
+-- Like GetGuild, by guild id. With no player in the server the text is "###"
+-- (Roblox filters only for a player who is there).
 function Guild.GetById(guildId: string): GuildData?
-	return loadGuild(guildId)
+	local g = loadGuild(guildId)
+	return if g then shownGuild(g) else nil
 end
 
 function Guild.GetMembers(guildId: string): { GuildMemberEntry }
@@ -535,7 +691,10 @@ function Guild.Invite(officer: any, targetUserId: number): (boolean, string?)
 	if target then
 		guildInvites[target.UserId] = guildInvites[target.UserId] or {}
 		guildInvites[target.UserId][gid] = item
-		Guild.OnInvite:Fire(target, gid, item.name, officer.Name)
+		local shown = shownText(gid, "Name", item.name, officer.UserId, targetUserId)
+		if target.Parent ~= nil then
+			Guild.OnInvite:Fire(target, gid, shown, officer.Name)
+		end
 	else
 		-- For MockPlayer / cross-server: ALSO write into the in-RAM map so the
 		-- same-server test flow (AcceptInvite immediately after Invite) works
@@ -553,16 +712,18 @@ function Guild.Invite(officer: any, targetUserId: number): (boolean, string?)
 	return true, nil
 end
 
+-- The player's open invites, safe to show (`name` is filtered). May yield.
 function Guild.GetPendingInvites(player: any): { GuildPendingInvite }
 	if not player or typeof(player.UserId) ~= "number" then
 		return {}
 	end
 	local out: { GuildPendingInvite } = {}
 	local ttl = gget("InviteQueueTTLDays", Config.Social.Guild.InviteQueueTTLDays, 7) * 86400
-	for _, inv in pairs(guildInvites[player.UserId] or {}) do
+	-- Over a copy: the filter may yield while invites come and go.
+	for _, inv in pairs(table.clone(guildInvites[player.UserId] or {})) do
 		table.insert(out, {
 			guildId = inv.guildId,
-			name = inv.name,
+			name = shownText(inv.guildId, "Name", inv.name, player.UserId),
 			fromName = inv.fromName,
 			expiresAt = (inv.at or os.time()) + ttl,
 		})
@@ -916,6 +1077,7 @@ function Guild.Disband(player: any): (boolean, string?)
 		end
 		guildCache[gid] = nil
 		vaultCache[gid] = nil
+		shownTexts[gid] = nil
 		Guild.OnDisband:Fire(gid, player.UserId)
 		return true
 	end)
@@ -925,6 +1087,8 @@ function Guild.Disband(player: any): (boolean, string?)
 	return false, tostring(err)
 end
 
+-- Officer or Owner. Saves the filtered text (blocked words become "#"). (false, why) on
+-- "officer required", "text filter unavailable", "wait <n> seconds", ... Yields.
 function Guild.SetDescription(actor: any, text: string): (boolean, string?)
 	local problem = actorProblem(actor, "invalid actor")
 	if problem then
@@ -937,13 +1101,27 @@ function Guild.SetDescription(actor: any, text: string): (boolean, string?)
 		return false, "officer required"
 	end
 	local trimmed = trimString(text, gget("MaxDescLen", Config.Social.Guild.MaxDescLen, 280))
-	return mutateGuild(actor, function(g, _post)
-		local freshActor = memberRecord(g, actor.UserId)
-		if not freshActor or rankOf(freshActor.role) < ROLE_RANK.Officer then
-			return false, "officer required"
+	return submitText(actor, "description", function()
+		-- Filter before the guild lock: the call can take longer than the lock's TTL.
+		local filtered = if trimmed == "" then "" else filterText(trimmed, actor.UserId)
+		if filtered == nil then
+			return false, "text filter unavailable"
 		end
-		g.Description = trimmed
-		return true
+		local gone = actorProblem(actor, "invalid actor") -- the player may have left meanwhile
+		if gone then
+			return false, gone
+		end
+		return mutateGuild(actor, function(g, post)
+			local freshActor = memberRecord(g, actor.UserId)
+			if not freshActor or rankOf(freshActor.role) < ROLE_RANK.Officer then
+				return false, "officer required"
+			end
+			g.Description = filtered
+			post(function()
+				rememberShown(g.Id, "Description", filtered, filtered)
+			end)
+			return true
+		end)
 	end)
 end
 
@@ -995,7 +1173,11 @@ local function drainInvitesOnJoin(player: Player): ()
 	for _, item in ipairs(items) do
 		if typeof(item) == "table" and typeof(item.guildId) == "string" then
 			pmap[item.guildId] = item
-			Guild.OnInvite:Fire(player, item.guildId, item.name or "?", item.fromName or "?")
+			local shown = shownText(item.guildId, "Name", item.name or "?", player.UserId)
+			if player.Parent == nil then
+				return
+			end
+			Guild.OnInvite:Fire(player, item.guildId, shown, item.fromName or "?")
 		end
 	end
 end
@@ -1405,7 +1587,7 @@ local function roleInCurrentGuild(player: Player, minimum: number): GuildData?
 end
 
 local function validateCreate(context: any, _payload: any): boolean
-	return isLivePlayer(context.player) and Guild.GetGuild(context.player) == nil
+	return isLivePlayer(context.player) and guildOf(context.player) == nil
 end
 
 local function validateOfficer(context: any, _payload: any): boolean
@@ -1430,7 +1612,7 @@ end
 
 local function validatePendingInvite(context: any, payload: any): boolean
 	return isLivePlayer(context.player)
-		and Guild.GetGuild(context.player) == nil
+		and guildOf(context.player) == nil
 		and (guildInvites[context.player.UserId] or {})[payload.guildId] ~= nil
 end
 
@@ -1524,7 +1706,7 @@ end
 local function registerRpcs(): ()
 	registerRead("Guild.Get", isEmptyPayload, function(player: Player, _payload: any): (boolean, any)
 		local guild = currentGuild(player)
-		return true, guild
+		return true, if guild then shownGuild(guild, player.UserId) else nil
 	end, validateCurrentGuild)
 
 	registerRead("Guild.Members", isEmptyPayload, function(player: Player, _payload: any): (boolean, any)
