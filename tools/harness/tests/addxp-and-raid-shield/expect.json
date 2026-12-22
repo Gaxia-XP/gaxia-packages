@@ -1,0 +1,8 @@
+{
+  "description": "(addxp-and-raid-shield) Level.AddXP ignores NaN and infinite amounts; Raid.Resolve does not shorten a longer shield",
+  "players": 2,
+  "seconds": 8,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Guards] ok" }]
+}

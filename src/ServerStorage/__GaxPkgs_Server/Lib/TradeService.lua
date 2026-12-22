@@ -173,6 +173,24 @@ local function hasAll(player: Player, offer: Offer): boolean
 	return true
 end
 
+-- ItemService.Give and EconomyService.Add stop at their cap and still report success, so what
+-- would not fit is refused before anything moves. `own` is the recipient's side: it leaves first.
+local function fits(recipient: Player, own: Offer, incoming: Offer): boolean
+	local maxItems = ItemService.GetMaxItemCount()
+	for itemId, cnt in pairs(incoming.items) do
+		if ItemService.Count(recipient, itemId) - (own.items[itemId] or 0) + cnt > maxItems then
+			return false
+		end
+	end
+	local maxBalance = EconomyService.GetMaxBalance()
+	for cur, amt in pairs(incoming.currencies) do
+		if EconomyService.Get(recipient, cur) - (own.currencies[cur] or 0) + amt > maxBalance then
+			return false
+		end
+	end
+	return true
+end
+
 local function execute(trade: Trade): (boolean, string)
 	local A, B = trade.a, trade.b
 	local oa, ob = trade.offers[A.UserId], trade.offers[B.UserId]
@@ -182,6 +200,12 @@ local function execute(trade: Trade): (boolean, string)
 	end
 	if not hasAll(B, ob) then
 		return false, "B lacks offered"
+	end
+	if not fits(B, ob, oa) then
+		return false, "B has no room"
+	end
+	if not fits(A, oa, ob) then
+		return false, "A has no room"
 	end
 
 	local removed: { { who: Player, kind: string, id: string, amt: number } } = {}

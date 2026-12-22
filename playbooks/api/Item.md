@@ -23,6 +23,8 @@ local Item = GaxiaServer.Item
 
 ### Functions
 
+- `Item.GetMaxItemCount(): number`
+  The highest count one item can reach (Config Inventory.MaxItemCount, or its runtime override).
 - `Item.Give(player: Player, itemId: string, count: number?): (boolean, number?)`
   Returns (ok, deliveredDelta). The delta can be less than the requested count (per-item clamp absorbing into a near-full stack) — callers that echo the amount back to a human must report the delta, not the request.
 - `Item.Remove(player: Player, itemId: string, count: number?): boolean`

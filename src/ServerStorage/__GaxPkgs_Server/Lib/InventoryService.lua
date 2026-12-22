@@ -114,9 +114,13 @@ function InventoryService.Add(player: Player, itemId: string, opts: AddOpts?): (
 end
 
 -- Remove a whole instance, or `count` from a stack. False when there is no such
--- instance or the player's data is not loaded.
+-- instance, `count` is below 1 or NaN, or the player's data is not loaded.
 function InventoryService.Remove(player: Player, instanceId: string, count: number?): boolean
 	if not loaded(player) then
+		return false
+	end
+	-- A negative count would add to the stack; NaN would remove all of it.
+	if count ~= nil and not (type(count) == "number" and count >= 1) then
 		return false
 	end
 	local inv = loadInv(player)

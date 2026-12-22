@@ -1,0 +1,8 @@
+{
+  "description": "(trade-caps-and-remove-count) Inventory.Remove refuses a count below 1 or NaN; a trade that would push an item or currency over its cap rolls back and loses nothing",
+  "players": 2,
+  "seconds": 8,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Caps] ok" }]
+}

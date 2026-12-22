@@ -215,8 +215,11 @@ function RaidService.Resolve(raidId: string, success: boolean): (boolean, RaidSu
 		addRevenge(defender, attacker.UserId)
 	end
 
-	-- Defender gets a revenge shield; attacker goes on cooldown.
-	ProtectionService.Grant(defender, raidGet("RevengeProtection"))
+	-- Defender gets a revenge shield (never cutting a longer one short); attacker goes on cooldown.
+	local shield = raidGet("RevengeProtection")
+	if ProtectionService.GetRemaining(defender) < shield then
+		ProtectionService.Grant(defender, shield)
+	end
 	CooldownService.Start(cooldownKey(attacker), raidGet("Cooldown"))
 
 	-- Tear down the active-raid bookkeeping.
