@@ -8,6 +8,24 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Fixed — ragdoll works on Avatar Joint Upgrade characters
+
+- `Ragdoll.Enable` looked only for `Motor6D`. On an Avatar Joint Upgrade rig (`AnimationConstraint` joints;
+  Roblox forces it for every R15 game on 2027-02-18) it returned `true` and no joint went limp.
+  It now switches off those constraints, except the root joint, and `Disable` switches them back on.
+  `Motor6D` rigs behave as before.
+
+### Fixed — a game pass free trial is no longer treated as a purchase
+
+- `Monetization.OnGamePassPurchased` fires only after Roblox confirms a purchase. Before, starting a
+  free trial fired it, so a game that gave a permanent reward there gave it for free.
+- **Games that sell passes with a free trial:** connect the new `Monetization.OnGamePassTrialStarted` too,
+  or the perk does not start until the next join. Give temporary perks only; a trial ends without an event.
+- New `Monetization.HasPurchasedGamePass(player, passId)`: check it before a permanent reward.
+- `Monetization.OwnsGamePass` still means "can use the pass now". It now caches only purchases: for
+  everyone else each call asks Roblox again (it yields), so a finished trial is seen.
+- In Studio a test purchase is never recorded by Roblox, so there the finished prompt counts as a purchase.
+
 ### Removed — Maid and Janitor
 
 - **Breaking for games that still use them:** `Gaxia.Maid` and `Gaxia.Janitor` are gone, with their packages

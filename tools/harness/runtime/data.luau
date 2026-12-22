@@ -768,8 +768,16 @@ I.define("MarketplaceService", {
 			userId = H.checkInt64(userId, 1, 2)
 			passId = H.checkInt64(passId, 2, 2)
 			asyncYield()
-			local owned = H.ownedPasses or {}
-			return owned[tostring(userId) .. ":" .. tostring(passId)] == true
+			local key = tostring(userId) .. ":" .. tostring(passId)
+			return (H.ownedPasses or {})[key] == true or (H.trialPasses or {})[key] == true
+		end,
+		GetPassOwnershipAsync = function(self, player, passId)
+			local p = H.checkObject(player, 1, 2, "Player")
+			passId = H.checkInt64(passId, 2, 2)
+			asyncYield()
+			local key = tostring(p.props.UserId) .. ":" .. tostring(passId)
+			local owned = (H.ownedPasses or {})[key] == true
+			return { Owned = owned, Active = owned or (H.trialPasses or {})[key] == true }
 		end,
 		PlayerOwnsAsset = function()
 			asyncYield()

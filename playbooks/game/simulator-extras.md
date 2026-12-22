@@ -394,11 +394,18 @@ Monetization.OnGamePassPurchased:Connect(function(player: Player, gamePassId: nu
 	end
 end)
 
+-- A free trial gives the perk too (it is not saved, so it ends with the session).
+Monetization.OnGamePassTrialStarted:Connect(function(player: Player, gamePassId: number)
+	if gamePassId == PASS_ID then
+		giveAutoCollect(player)
+	end
+end)
+
 -- The client asks to open the Robux window. It sends nothing: the server knows the pass.
 Net.OnServer("SimBuyAutoCollect", function(player: Player)
 	if PASS_ID == 0 then
 		warn("[SimAutoCollect] no Pass ID: paste it into AutoCollectPassId in SimMultiplier")
-	elseif player:GetAttribute("SimAutoCollect") == true then
+	elseif Monetization.HasPurchasedGamePass(player, PASS_ID) then -- a trial player can still buy
 		print(`[SimAutoCollect] {player.Name} already has auto-collect`)
 	else
 		Monetization.PromptGamePass(player, PASS_ID)

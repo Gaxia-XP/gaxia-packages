@@ -1953,14 +1953,16 @@ Mon.RegisterProduct(123456, function(player, receipt)
     GaxiaServer.Economy.Add(player, "Gems", 100)
 end)
 Mon.PromptProduct(player, 123456)
-if Mon.OwnsGamePass(player, 9999) then end
+if Mon.OwnsGamePass(player, 9999) then end          -- ซื้อแล้ว หรือกำลัง free trial
+if Mon.HasPurchasedGamePass(player, 9999) then end  -- ซื้อจริง (ใช้ก่อนให้ของถาวร)
 Mon.OnPurchase:Connect(function(player, productId, receipt) end)
 ```
 
 **กลไก:**
 - `HandleReceipt` ตรวจ `ProcessedReceipts` ใน profile ก่อน — ถ้าเคย grant แล้วคืน `PurchaseGranted` ทันที (ไม่ double-grant)
 - หลัง grant จะรอจน PurchaseId ถูกเซฟลง DataStore จริง (`Data.SaveAndWait`) แล้วค่อยคืน `PurchaseGranted` — server crash หรือ DataStore ล่มก่อนหน้านั้น ของที่จ่ายเงินแล้วก็ไม่หาย. ผู้เล่นออกแล้วเซฟสุดท้ายไม่สำเร็จ → `NotProcessedYet` และ Roblox ส่งใบเสร็จมาใหม่
-- `OwnsGamePass` cache per-player (weak table) — ไม่ yield ซ้ำบน server loop; ถ้า Roblox check error จะคืน `false` แต่ไม่ cache (ถามใหม่ครั้งหน้า); ซื้อ pass ใน server นี้ (`PromptGamePassPurchaseFinished`) → cache เป็น `true` ทันที + ยิง `Mon.OnGamePassPurchased(player, passId)`
+- `OwnsGamePass` = ใช้สิทธิ์ได้ตอนนี้ (ซื้อแล้วหรือกำลัง free trial), `HasPurchasedGamePass` = ซื้อจริง (`GetPassOwnershipAsync`). cache เฉพาะการซื้อ เพราะ trial หมดโดยไม่มี event ดังนั้นคนที่ยังไม่ซื้อจะถาม Roblox ทุกครั้ง (yield) — อย่าเรียกใน loop ถี่ๆ; ถ้า check error จะคืน `false`
+- หลังหน้าต่างซื้อปิดแบบสำเร็จ (Roblox ส่งค่านี้ทั้งตอนซื้อและตอนเริ่ม trial) จะถาม Roblox แล้วยิง `Mon.OnGamePassPurchased` (ซื้อจริง) หรือ `Mon.OnGamePassTrialStarted` (trial) อย่างละครั้งเดียวต่อผู้เล่นต่อ pass
 - `ProcessedReceipts` เก็บแค่ 100 PurchaseId ล่าสุดต่อผู้เล่น (ตัดอันเก่าสุดทิ้ง) — data ไม่โตไม่จำกัด
 - `MarketplaceService.ProcessReceipt` ผูกตอน service **Init** → ต้องใส่ `"Monetization"` ใน Features (§4.1) หรือ touch `GaxiaServer.Monetization` ตอน boot — ไม่งั้น receipt แรกมาถึงก่อนผูก = ผู้เล่นไม่ได้ของ
 - เกมที่มี ProcessReceipt router ของตัวเอง (ส่งต่อให้ `Mon.HandleReceipt`): ต้องให้ Monetization เริ่มก่อน (Features / touch `GaxiaServer.Monetization`) **แล้วค่อย** assign router — ถ้า assign ก่อน Init ของ Monetization จะเขียนทับ router
@@ -2650,8 +2652,10 @@ Rag.OnRecover:Connect(function(char) end)
 ```
 
 **กลไก:**
-- `Enable()` swap Motor6D ทุกตัวเป็น BallSocketConstraint (C0/C1 attachments) + `PlatformStand = true`
-- `Disable()` destroy constraint/attachment ที่มี flag `__GaxiaRagdollPart` แล้ว re-enable Motor6D ทั้งหมด
+- rig แบบ Motor6D (R6 และ R15 รุ่นเดิม): `Enable()` swap Motor6D ทุกตัวเป็น BallSocketConstraint (C0/C1 attachments) + `PlatformStand = true`
+- rig แบบ Avatar Joint Upgrade: ปิด `AnimationConstraint` ทุกตัว ยกเว้นตัวที่ติด `HumanoidRootPart` แขนขาจะห้อยบน BallSocketConstraint ที่ Roblox ใส่มาให้ (ข้อไหนไม่มี จะสร้างให้)
+- `Disable()` destroy constraint/attachment ที่มี flag `__GaxiaRagdollPart` แล้วเปิด Motor6D และ `AnimationConstraint` ที่ `Enable()` ปิดไว้กลับมา
+- ตอนตาย Roblox ปิด `AnimationConstraint` ทุกตัวเอง (รวม root) จึงอาจเห็นศพแยกจาก `HumanoidRootPart`
 - Attribute `__GaxiaRagdolled` กัน double-enable — `IsRagdolled()` / `Toggle()` ใช้ตรวจสอบ
 
 ---

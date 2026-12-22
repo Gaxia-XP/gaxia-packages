@@ -99,7 +99,7 @@ A. requires and loading · B. packages missing, nil services · C. player data �
 | `Shop.Purchase` says `not_loaded` right after join | The buyer's data has not loaded yet (nothing was checked or taken) | Show "Your data is still loading" and let the player try again ([shop](game/shop.md)). |
 | The player pays but gets nothing | The `grant` function ignores a failed `Item.Give` | `if not Item.Give(player, id, 1) then error("Give failed") end`: an error refunds the Coins ([shop](game/shop.md)). |
 | Developer product bought, no reward, and Roblox keeps retrying | `RegisterProduct` was never called for that id, Monetization is not running, the data was not loaded, or the grant errored (warn `[Monetization] grant for product X failed: ...`) | Call `GaxiaServer.Monetization.RegisterProduct(id, fn)` at the top level of a Script. Fix the warned error. Never assign `MarketplaceService.ProcessReceipt` yourself. The reward arrives on the next retry ([robux-purchases](game/robux-purchases.md)). |
-| A game pass bought in this server does not apply | The perk is applied only on join | Also connect `GaxiaServer.Monetization.OnGamePassPurchased` and apply the perk there ([robux-purchases](game/robux-purchases.md)). |
+| A game pass bought in this server does not apply | The perk is applied only on join | Also connect `GaxiaServer.Monetization.OnGamePassPurchased` (and `OnGamePassTrialStarted`) and apply the perk there ([robux-purchases](game/robux-purchases.md)). |
 | A Shop item with `devProductId` returns `false, "prompted_robux"` and never runs `grant` | Robux items are granted by Monetization | Also register the product with `GaxiaServer.Monetization.RegisterProduct`. |
 
 ### F. Anti-cheat and bans

@@ -1,0 +1,7 @@
+{
+  "description": "(zx) a game pass free trial is access but not a purchase: no OnGamePassPurchased, no cached ownership after it ends",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Pass] ok" }]
+}
