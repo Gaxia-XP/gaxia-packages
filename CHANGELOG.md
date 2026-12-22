@@ -8,6 +8,46 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — camera rig, `Pointer`, and Placement areas, zones, Move and a client side
+
+- New package `Pointer` (`Gaxia.Pointer`, client): `Tap`, `DragStart`, `Drag`, `DragEnd`, `Zoom` (wheel and pinch) and
+  `Hover`, the same for mouse and touch. A press the UI took starts nothing. Grabbers (`AddGrabber`, `Claim`) let game
+  code own a press, so the camera does not pan while a building is dragged. Settings: `Pointer.Configure({ DragPixels,
+  TapSeconds, WheelStep })` on the client (defaults 10, 0.3, 0.1); there is no server Config for them.
+- `Gaxia.Camera` has a fixed-angle camera rig: `StartRig`, `StopRig`, `Pan`, `SetFocus`, `SetZoom`, `RigChanged`. Fixed
+  pitch and yaw, pan bounds, zoom limits, `ViewWidth` (the same world width on phones and tablets) and smoothing. With
+  `Pointer` installed it pans on drags nobody owns and zooms on pinch and wheel. `Shake` works on top of it.
+- `GaxiaServer.Placement`: named areas per player (`AssignArea`, `RemoveArea`, `GetAreas`), each with its own corner
+  CFrame and yaw, size, cell size and zones. `DefineObject` takes optional `Areas` and `Zones`. `Move` keeps the id and
+  fires the new `OnMove`. `CanPlace` and `Place` take optional trailing `rot`, `area` (default `"Main"`) and, for
+  `CanPlace`, `ignoreId`. Saved records without an area read as `"Main"`.
+- `RemoveArea` hides that area's placements (`OnRemove` with reason `"area"`) and keeps them saved. `AssignArea` fires
+  `OnPlace` for the saved placements of the area once the player's `Rebuild` has run this session, or when
+  `RemoveArea` took that name away this session (an island sold last session and bought again after `Rebuild` gets
+  its buildings back). Before the player's first `Rebuild` it fires nothing: call `Rebuild` once after the areas are
+  assigned and the player's data is loaded. Calls on a player who left change nothing.
+- Shared rules `Gaxia.PlacementRules` (server and client), a client view `Gaxia.Placement` (`GetAreas`,
+  `GetPlacements`, `CanPlace`, `Changed`) and a green/red ghost `Gaxia.Placement.Ghost` that follows the pointer and
+  checks the same rules as the server. The `Placement` package now also installs `Pointer`.
+- Known limits: one ghost at a time (every ghost uses the `PlacementGhost` grabber); a `Model` ghost's pivot should sit
+  at its base.
+- New playbook `game/top-down-camera-and-building`; MANUAL §8.38 and §8.38.1.
+
+### Changed — Placement behaviour that old games may notice
+
+- `CanPlace` and `Place` refuse an object id that was never passed to `DefineObject` (`"unknown object"`). Before, it
+  was allowed as 1×1. Define every object.
+- With no plot or area, the reason is `"no area"` (before: `"no plot assigned"`). Update code that compares the text.
+- `OnRemove` gets a third argument, `"removed"` or `"area"`. Handlers that ignore it keep working.
+- `Rebuild` before `AssignPlot` / `AssignArea` now replays nothing: it replays only placements in assigned areas.
+  Call `AssignPlot` first, then `Rebuild`.
+- `Rebuild` also rewrites the player's client view (the `Placement_<UserId>` state container). Every call still fires
+  `OnPlace` for every visible placement: clear old models first or skip ids you already spawned.
+- A rotation other than 0, 90, 180 or 270 is refused with `"bad rotation"`.
+- A cell that is not a whole number (or is NaN) is refused with `"out of bounds"`.
+- `AssignArea` after the player's `Rebuild` fires `OnPlace` for that area's saved placements (see Added). A game that
+  calls `Rebuild`, then `AssignArea`, then `Rebuild` again gets `OnPlace` twice for the new area's placements.
+
 ### Added — `Jecs` (entity component system)
 
 - New package `Jecs`: `Gaxia.Jecs` is [jecs](https://github.com/Ukendio/jecs) **v1.0.15** (MIT), a fast entity

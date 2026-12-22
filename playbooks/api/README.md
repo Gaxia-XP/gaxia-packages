@@ -130,7 +130,8 @@ If something is not on these pages, it does not exist — do not guess names.
 | Package | Boot | What it is |
 |---|---|---|
 | [Input](Input.md) |  | Keybinds for keyboard, mouse and gamepad, with rebinding. |
-| [Camera](Camera.md) |  | Camera shake and FOV tweens. |
+| [Camera](Camera.md) |  | Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom. |
+| [Pointer](Pointer.md) |  | Tap, drag and pinch/wheel zoom for mouse and touch, with grabbers. |
 | [Sound](Sound.md) |  | Pooled sound playback with a 3-bus mixer. |
 | [Effects](Effects.md) |  | Pooled particle / beam / trail bursts. |
 | [Dialog](Dialog.md) |  | Branching NPC dialog with typewriter text and choices. |

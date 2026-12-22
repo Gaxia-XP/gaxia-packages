@@ -6,8 +6,8 @@
 
 - Package: `Placement` · Category: Gameplay & world
 - Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
-- Installing it also installs: [Data](Data.md)
-- Check it is installed: `GaxiaServer.IsInstalled("Placement")` on the server
+- Installing it also installs: [Data](Data.md), [Pointer](Pointer.md)
+- Check it is installed: `GaxiaServer.IsInstalled("Placement")` on the server; `Gaxia.IsInstalled("PlacementRules")` on the client
 
 ## `GaxiaServer.Placement`
 
@@ -29,24 +29,41 @@ local Placement = GaxiaServer.Placement
   World position → integer cell coords.
 - `Placement.CellToWorld(plot: Plot, gx: number, gz: number, footprint: Vector2?): Vector3`
   Cell coords → world position at the CENTRE of the footprint.
+- `Placement.AssignArea(player: Player, name: string, area: Area): ()`
+  Give a player a named area. Before the player's first Rebuild this session it fires nothing (call Rebuild after the areas are assigned). Once Rebuild has run, or when RemoveArea took the name away this session, it fires OnPlace for each saved placement in the area, so the game spawns them (an island sold last session and bought again after Rebuild). Assigning a name the player already has (to resize it) only replaces the area and fires nothing. Does nothing after the player left.
+- `Placement.RemoveArea(player: Player, name: string): ()`
+  Take an area away from a player. Its saved placements stay saved but are hidden: OnRemove fires for each with reason "area", and GetPlacements, Rebuild and CanPlace leave them out until the area is assigned again.
+- `Placement.GetAreas(player: Player): { [string]: Area }`
+  The player's assigned areas by name (empty when none).
 - `Placement.AssignPlot(player: Player, plot: Plot): ()`
+  Give a player the "Main" area as an unturned plot whose cell (0,0) corner is plot.Origin.
 - `Placement.GetPlot(player: Player): Plot?`
+  The player's "Main" area as a plot (Origin is the area's corner position), or nil when it is not assigned.
 - `Placement.DefineObject(objectId: string, def: ObjectDef): ()`
-- `Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?): (boolean, string)`
-- `Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?): (string?, string?)`
+  Define an object type: its Footprint in cells, and optionally the Areas and Zones it may use.
+- `Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)`
+  Whether the object can stand at a cell of an area (default "Main"): (true, "ok") or (false, reason). The reasons are PlacementRules.Check's. `ignoreId` skips that placement's own cells (used by Move).
+- `Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?): (string?, string?)`
+  Record a new placement in an area (default "Main") after CanPlace allows it: returns (id, nil) or (nil, reason). Fires OnPlace. After the player left: (nil, "no area").
+- `Placement.Move(player: Player, id: string, gx: number, gz: number, rot: number?, area: string?): (boolean, string?)`
+  Move a placement to another cell, keeping its id. `rot` and `area` default to the placement's current ones. Returns (true, nil) after one save and OnMove(player, placement, previous), or (false, reason) with nothing changed: "unknown id", "no area" (the placement is hidden, or the player left), or a CanPlace reason.
 - `Placement.Remove(player: Player, placementId: string): boolean`
+  Delete a placement (hidden ones too). Returns false for an unknown id or after the player left. Fires OnRemove(player, placement, "removed").
 - `Placement.GetPlacements(player: Player): { Placement }`
+  The player's saved placements in assigned areas (hidden ones are left out); each has its `area`.
 - `Placement.Rebuild(player: Player): number`
-  Replay every saved placement through OnPlace (call on join after data loads; the same OnPlace handler that spawns live placements rebuilds the base).
+  Replay every saved placement in assigned areas through OnPlace (call on join after data loads and the areas are assigned; the same OnPlace handler that spawns live placements rebuilds the base). It also writes the player's state container, which is empty if the areas were assigned before the data loaded. Every call fires OnPlace again for every visible placement (clear old models first or skip ids already spawned). After it ran, AssignArea fires OnPlace for the new area's saved placements. Returns 0 after the player left.
 
 ### Signals
 
 Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
 
 - `Placement.OnPlace` — `Signal<Player, Placement>`
-  (player, placement) after Place recorded it; Rebuild replays every saved placement through it
-- `Placement.OnRemove` — `Signal<Player, Placement>`
-  (player, placement) after Remove deleted it
+  (player, placement) after Place recorded it; Rebuild replays every visible saved placement through it, and AssignArea replays a name's saved placements once Rebuild has run or after RemoveArea took the name away
+- `Placement.OnRemove` — `Signal<Player, Placement, string>`
+  (player, placement, reason) after Remove deleted it (reason "removed"), or when RemoveArea hid it (reason "area")
+- `Placement.OnMove` — `Signal<Player, Placement, Placement>`
+  (player, placement, previous) after Move changed a placement's cell, rotation or area; the id stays the same
 
 ### Types
 
@@ -54,6 +71,127 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
 export type Plot = { Origin: Vector3, Cells: Vector2, CellSize: number }
-export type ObjectDef = { Footprint: Vector2 }
-export type Placement = { id: string, objectId: string, gx: number, gz: number, rot: number }
+export type Rect = PlacementRules.Rect
+export type Area = PlacementRules.Area
+export type ObjectDef = PlacementRules.ObjectDef
+export type Placement = PlacementRules.Placement
+```
+
+## `Gaxia.PlacementRules`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/PlacementRules.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local PlacementRules = Gaxia.PlacementRules
+-- or, to get its types in your own ModuleScript: local PlacementRules = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.PlacementRules)
+```
+
+### Functions
+
+- `PlacementRules.Footprint(def: ObjectDef?, rot: number): (number, number)`
+  Footprint width and depth in cells for a rotation: 90 and 270 swap them; no definition means 1x1.
+- `PlacementRules.Check(state: RulesState, objectId: string, area: string, gx: number, gz: number, rot: number, ignoreId: string?): (boolean, string)`
+  Whether an object can stand at a cell: returns (true, "ok") or (false, reason). Reasons are tested in this order: "bad rotation", "no area", "unknown object", "area not allowed", "out of bounds", "outside zone", "overlap". Overlap counts only placements in the same area and skips `ignoreId` (used to move a placement).
+- `PlacementRules.CellToWorld(area: Area, gx: number, gz: number, fw: number, fd: number, rot: number): CFrame`
+  Footprint centre of a placement in the world. The yaw is the area's yaw plus `rot` degrees. `fw`, `fd` are the already rotated footprint (from Footprint).
+- `PlacementRules.WorldToCell(area: Area, worldPos: Vector3): (number, number)`
+  World position to the integer cell that holds it (the area's yaw is undone first).
+
+### Fields
+
+- `PlacementRules.MAIN = "Main"`
+  Name of the default area (saved records without an area read as this one)
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type Rect = { X: number, Z: number, W: number, D: number }
+export type Area = { CFrame: CFrame, Cells: Vector2, CellSize: number, Zones: { [string]: { Rect } }? }
+export type ObjectDef = { Footprint: Vector2, Areas: { string }?, Zones: { string }? }
+export type Placement = { id: string, objectId: string, gx: number, gz: number, rot: number, area: string }
+export type RulesState = { areas: { [string]: Area }, objects: { [string]: ObjectDef }, placements: { Placement } }
+```
+
+## `Gaxia.Placement`
+
+- Runs: **client only (LocalScript / client ModuleScript)**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/PlacementClient.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local Placement = Gaxia.Placement
+```
+
+### Functions
+
+- `Placement.GetAreas(): { [string]: Area }`
+  The local player's assigned areas by name, as the server replicated them (empty until they arrive).
+- `Placement.GetPlacements(): { Placement }`
+  The local player's placements in assigned areas, as the server replicated them; each has its `area`.
+- `Placement.CanPlace(objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)`
+  Whether the object can stand at a cell of an area (default "Main"), by the same PlacementRules.Check the server runs on the same data: (true, "ok") or (false, reason). `ignoreId` skips that placement's cells.
+- `Ghost.new(opts: GhostOptions): Ghost`
+  Starts a ghost (Gaxia.Placement.Ghost.new). With MoveId it starts at that placement (its object, area, cell and rotation) and ignores the placement's own cells. Validity is PlacementRules.Check, then ExtraCheck (whose reason counts only when the rules pass). It follows Hover, moves to a tapped cell, and a drag that starts on it (Pointer grabber "PlacementGhost") moves it with the pointer; FromPress takes the press in progress.
+- `Ghost:Rotate(): ()`
+  Turns the ghost 90° (0 → 90 → 180 → 270 → 0) at its cell.
+- `Ghost:SetCell(area: string, gx: number, gz: number): ()`
+  Puts the ghost at a cell of an area (any cell: an invalid one shows red with its reason).
+- `Ghost:Get(): (string, number, number, number, boolean, string)`
+  The ghost's area, cell, rotation, whether it is valid there, and the reason ("ok" when valid).
+- `Ghost:Destroy(): ()`
+  Removes the ghost's part or model, its pointer grabber and its connections.
+
+### Signals
+
+Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
+
+- `Placement.Changed` — `Signal<()>`
+  () — the local player's areas, placements or the object defs changed (also once when each container arrives)
+
+### Fields
+
+- `Placement.Ghost = (Ghost :: any) :: { new: (opts: GhostOptions) -> Ghost }`
+  The ghost class: Gaxia.Placement.Ghost.new(opts)
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type Area = PlacementRules.Area
+export type Placement = PlacementRules.Placement
+export type GhostOptions = {
+    ObjectId   : string?, -- the object to place (taken from the placement when MoveId is set)
+    Area       : string?, -- the area to start in (default: the first allowed area by name)
+    Rot        : number?, -- 0, 90, 180 or 270 (default 0)
+    MoveId     : string?, -- move this placement: start at its cell and ignore its own cells
+    Size       : Vector3?, -- box size in studs, before rotation (default: footprint × CellSize, 1 high)
+    Model      : Model?, -- show a clone of this model instead of a box
+    FromPress  : boolean?, -- take the press in progress (Pointer.Claim), so the current drag moves the ghost
+    ExtraCheck : ((string, number, number, number) -> (boolean, string?))?, -- (area, gx, gz, rot): the game's own rule
+}
+export type Ghost = {
+    -- (area, gx, gz, rot, valid, reason) — whenever one of them changes
+    Changed : Signal.Signal<string, number, number, number, boolean, string>,
+    Rotate  : (self: Ghost) -> (),
+    SetCell : (self: Ghost, area: string, gx: number, gz: number) -> (),
+    Get     : (self: Ghost) -> (string, number, number, number, boolean, string),
+    Destroy : (self: Ghost) -> (),
+}
+export type PlacementClientType = {
+    GetAreas      : () -> { [string]: Area },
+    GetPlacements : () -> { Placement },
+    -- () — the local player's areas, placements or the object defs changed
+    Changed       : Signal.Signal<()>,
+    CanPlace      : (objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?) -> (boolean, string),
+    Ghost         : { new: (opts: GhostOptions) -> Ghost },
+}
 ```

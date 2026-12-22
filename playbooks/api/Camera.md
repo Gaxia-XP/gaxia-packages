@@ -2,7 +2,7 @@
 
 # Camera
 
-> Camera shake and FOV tweens.
+> Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom.
 
 - Package: `Camera` · Category: Client systems
 - Starts at server boot: only when picked; otherwise the first time game code uses it
@@ -30,25 +30,96 @@ local Camera = Gaxia.Camera
   Tween-based FOV change. Cancels any prior in-flight tween so a fast pair of calls (e.g. ADS in → ADS out) doesn't blend at half-way and look mushy.
 - `Camera.ResetFOV(duration: number?): ()`
   Convenience wrapper; same tween path so it cancels in-flight changes cleanly.
+- `Camera.StartRig(config: RigConfig): ()`
+  Starts the fixed-angle camera rig: saves the camera's CameraType and FieldOfView, sets Scriptable and drives the camera every frame. Zoom is in studs, or factors of the ViewWidth distance when ViewWidth is set. With the Pointer package (UsePointer, default on) drags with no owner pan and pinch/wheel zooms. A rig already running is stopped first. Errors (camera unchanged) when Zoom.Min > Zoom.Max.
+- `Camera.StopRig(): ()`
+  Stops the rig, disconnects it from the Pointer and restores the saved CameraType and FieldOfView.
+- `Camera.IsRigRunning(): boolean`
+  True while the rig runs.
+- `Camera.Pan(screenDelta: Vector2): ()`
+  Moves the focus by a screen drag in pixels, along the yawed ground axes, so the ground follows the finger; then clamps it to Bounds. Does nothing while the rig is stopped or the viewport has no height.
+- `Camera.SetFocus(v: Vector3): ()`
+  Sets the focus (clamped to Bounds). With Follow set, the next frame overrides it.
+- `Camera.GetFocus(): Vector3`
+  The focus the rig moves to (before smoothing).
+- `Camera.SetZoom(z: number): ()`
+  Sets the zoom, clamped to Zoom.Min..Max: studs, or a factor with ViewWidth. Does nothing while the rig is stopped.
+- `Camera.GetZoom(): number`
+  The zoom in its own unit: studs, or a factor with ViewWidth.
 
 ### Fields
 
 - `Camera.OnShakeStarted = OnShakeStarted`
 - `Camera.OnShakeEnded = OnShakeEnded`
+- `Camera.RigChanged = RigChanged`
 
 ### Types
 
 Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
+export type RigConfig = {
+    Pitch      : number, -- degrees down from horizontal (0 = side view)
+    Yaw        : number, -- degrees about the Y axis
+    Fov        : number?, -- default 40
+    Focus      : Vector3?, -- start point (default 0,0,0)
+    Follow     : (BasePart | () -> Vector3)?, -- overrides Focus each frame
+    Bounds     : ({ Min: Vector3, Max: Vector3 } | (Vector3) -> Vector3)?,
+    Zoom       : { Min: number, Max: number, Start: number }, -- studs, or factors with ViewWidth
+    ViewWidth  : number?, -- studs across the screen at zoom 1
+    Smoothing  : number?, -- 0 = none; else the rate of 1 - exp(-rate·dt)
+    UsePointer : boolean?, -- default true when the Pointer package is installed
+}
 export type CameraControllerType = {
     Shake          : (intensity: number, duration: number) -> (), -- intensity in degrees
     SetFOV         : (fov: number, duration: number?) -> (),
     ResetFOV       : (duration: number?) -> (),
     GetCamera      : () -> Camera,
+    StartRig       : (config: RigConfig) -> (),
+    StopRig        : () -> (),
+    IsRigRunning   : () -> boolean,
+    Pan            : (screenDelta: Vector2) -> (),
+    SetFocus       : (v: Vector3) -> (),
+    GetFocus       : () -> Vector3,
+    SetZoom        : (z: number) -> (),
+    GetZoom        : () -> number,
     -- (intensity, duration)
     OnShakeStarted : Signal.Signal<number, number>,
     -- () — the current shake decayed to zero
     OnShakeEnded   : Signal.Signal<()>,
+    -- (focus, distance in studs) — at most once per frame, only when the rig moved
+    RigChanged     : Signal.Signal<Vector3, number>,
 }
+```
+
+## `Gaxia.CameraRigMath`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/CameraRigMath.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local CameraRigMath = Gaxia.CameraRigMath
+-- or, to get its types in your own ModuleScript: local CameraRigMath = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.CameraRigMath)
+```
+
+### Functions
+
+- `CameraRigMath.BaseDistance(viewWidth: number, fovDeg: number, aspect: number): number`
+  The camera distance at which viewWidth studs fit across the screen, for a vertical field of view fovDeg (degrees) and a screen aspect (width / height).
+- `CameraRigMath.PanStuds(screenDelta: Vector2, distance: number, fovDeg: number, viewportY: number, pitchDeg: number): Vector2`
+  Turns a screen drag (pixels) into a ground move in studs, so the ground follows the finger. X is along the camera's right, Y is forward along the ground. Forward is 0 when pitchDeg < 1.
+- `CameraRigMath.Clamp(focus: Vector3, bounds: Bounds): Vector3`
+  Clamps the focus's X and Z into bounds and keeps its Y. Equal Min and Max on one axis pins it.
+- `CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: number, distance: number): CFrame`
+  The camera CFrame distance studs from focus, looking at it: pitchDeg degrees down from horizontal (0 = side view, 90 = straight down), turned yawDeg degrees about the Y axis.
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type Bounds = { Min: Vector3, Max: Vector3 }
 ```
