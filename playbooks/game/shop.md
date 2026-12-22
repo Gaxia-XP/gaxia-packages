@@ -190,7 +190,7 @@ It gives every tester at least 500 Coins on each Play, only in Studio, so you ca
 - To add an item: one more `Shop.RegisterItem("Id", { name = "...", cost = 100, currency = "Coins", grant = giveItem("Id", 1) })`. The frame grows by itself. The item's `id` is the first argument (you can leave `id` out of the table).
 - To sell for Gems: `currency = "Gems"`. To give something other than an item, write your own `grant` and call `error("...")` when it fails (the Coins come back).
 - To need a level: add `levelReq = 5`. Players gain levels from `GaxiaServer.Level.AddXP(player, 50)` ([progression](progression.md)).
-- To need a game pass: add `gamePassReq = 123456789`. A pass bought in this server counts at once (see [robux-purchases](robux-purchases.md)).
+- To need a game pass: add `gamePassReq = 123456789`. A pass bought in this server counts once Roblox confirms it. A free trial of the pass also opens the item, and what `grant` gave stays after the trial ends (see [robux-purchases](robux-purchases.md)).
 - To sell an item for Robux: `Shop.RegisterItem("GemPack", { name = "100 Gems", devProductId = <your product id> })`, with no `grant`. The button shows `Robux` and `Shop.Purchase` opens the Robux window (it returns `false, "prompted_robux"`). `Monetization.RegisterProduct` gives the reward when Roblox sends the receipt ([robux-purchases](robux-purchases.md)).
 - To hide the shop behind a button: add these lines at the end of `CoinShopUI`, above the `print`:
   ```lua

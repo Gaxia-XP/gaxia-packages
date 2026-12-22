@@ -726,6 +726,36 @@ end
 function harness.autoBuy(on)
 	H.options.autoBuy = on ~= false
 end
+-- A free trial of a game pass, as Roblox runs it: starting it fires PromptGamePassPurchaseFinished
+-- with wasPurchased = true and the pass is Active but not Owned; ending it fires no event.
+local function passKey(p, id)
+	return tostring(playerByName(p).props.UserId) .. ":" .. tostring(id)
+end
+local function passPromptFinished(p, id)
+	I.fire(I.service("MarketplaceService"), "PromptGamePassPurchaseFinished", playerByName(p), id, true)
+end
+function harness.passTrial(p, id, on)
+	H.trialPasses = H.trialPasses or {}
+	H.trialPasses[passKey(p, id)] = on or nil
+	if on then
+		passPromptFinished(p, id)
+	end
+end
+-- The player buys a game pass. With a delay, ownership calls still give the old answer for
+-- that many seconds after the event.
+function harness.buyPass(p, id, delay)
+	local key = passKey(p, id)
+	local function record()
+		H.ownedPasses = H.ownedPasses or {}
+		H.ownedPasses[key] = true
+	end
+	if delay then
+		H.afterDelay(delay, record)
+	else
+		record()
+	end
+	passPromptFinished(p, id)
+end
 -- From now on every DataStore call works ("ok") or errors ("fail"), like --datastore.
 function harness.dataStore(mode)
 	assert(mode == "ok" or mode == "fail", 'harness.dataStore(mode): mode is "ok" or "fail"')

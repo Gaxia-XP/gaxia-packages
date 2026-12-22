@@ -15,10 +15,13 @@
 --     Gaxia.Economy.Add(player, "Gems", 100)
 --   end)
 --   Gaxia.Monetization.PromptProduct(player, 123456)
---   if Gaxia.Monetization.OwnsGamePass(player, 9999) then ... end
+--   if Gaxia.Monetization.OwnsGamePass(player, 9999) then ... end              -- bought or on a free trial
+--   if Gaxia.Monetization.HasPurchasedGamePass(player, 9999) then ... end      -- bought: safe for permanent rewards
 --   Gaxia.Monetization.OnGamePassPurchased:Connect(function(player, passId) ... end)
+--   Gaxia.Monetization.OnGamePassTrialStarted:Connect(function(player, passId) ... end)
 -- ─────────────────────────────────────────────────────────────
 local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
 local Players            = game:GetService("Players")
 local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 
@@ -61,16 +64,26 @@ local Monetization = {}
 
 -- (player, productId, receiptInfo) after a product's grant succeeded and was recorded
 Monetization.OnPurchase = Signal.new() :: Signal.Signal<Player, number, ReceiptInfo>
--- (player, gamePassId) when a player buys a game pass in this server
--- (MarketplaceService.PromptGamePassPurchaseFinished with wasPurchased = true).
--- OwnsGamePass returns true for that pass from then on.
+-- (player, gamePassId) when a player buys a game pass in this server, after Roblox confirms
+-- the purchase (GetPassOwnershipAsync Owned). Starting a free trial does not fire it.
 Monetization.OnGamePassPurchased = Signal.new() :: Signal.Signal<Player, number>
+-- (player, gamePassId) when a player starts a free trial of a game pass in this server. Give
+-- temporary perks only, and check OwnsGamePass again when they are used: a trial ends without
+-- any event.
+Monetization.OnGamePassTrialStarted = Signal.new() :: Signal.Signal<Player, number>
 
 local productGrants : { [number]: GrantFn } = {}
 -- PurchaseIds whose grant is running, and those recorded but not confirmed as saved yet.
 local granting : { [string]: boolean } = {}
 local unconfirmed : { [string]: boolean } = {}
+-- Confirmed purchases only. A free trial ends without an event, so access that is not a
+-- purchase is asked for again every time.
 local gamePassCache : { [Player]: { [number]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+-- What each signal already reported, so one pass is announced once. A later prompt for a pass
+-- whose trial was announced is a purchase.
+local announced : { [Player]: { [number]: "trial" | "bought" } } = {}
+-- Seconds between asks when a finished prompt does not show in the ownership answer yet.
+local PASS_CONFIRM_DELAYS : { number } = { 1, 2, 4, 8 }
 
 -- ── Public API ──
 
@@ -89,48 +102,96 @@ function Monetization.PromptGamePass(player: Player, gamePassId: number): ()
 	MarketplaceService:PromptGamePassPurchase(player, gamePassId)
 end
 
-local function setCachedOwnership(player: Player, gamePassId: number, owns: boolean): ()
+-- Ask Roblox about a pass: Owned = bought, Active = bought or on a free trial. nil when the
+-- check fails. Yields unless the purchase is already cached.
+local function cachePurchase(player: Player, gamePassId: number): ()
 	local pc = gamePassCache[player]
 	if pc == nil then
 		pc = {}
 		gamePassCache[player] = pc
 	end
-	pc[gamePassId] = owns
+	pc[gamePassId] = true
 end
 
--- Does the player own the game pass? Yields the first time for each (player, pass)
--- (UserOwnsGamePassAsync); the answer is then cached for the session. A failed Roblox
--- check returns false and is NOT cached, so the next call asks Roblox again. A pass
--- bought in this server (PromptGamePassPurchaseFinished) counts as owned at once.
--- Refunds or revokes during the session are only seen after the player rejoins.
-function Monetization.OwnsGamePass(player: Player, gamePassId: number): boolean
+local function passOwnership(player: Player, gamePassId: number): (boolean?, boolean?)
 	local cached = gamePassCache[player]
-	if cached and cached[gamePassId] ~= nil then
-		return cached[gamePassId]
+	if cached and cached[gamePassId] then
+		return true, true
 	end
-	local ok, owns = pcall(function(): boolean
-		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, gamePassId)
+	local ok, info = pcall(function(): any
+		return (MarketplaceService :: any):GetPassOwnershipAsync(player, gamePassId)
 	end)
-	-- A purchase that finished while this call yielded wins over the older answer
-	-- (and over a failed check).
-	local now = gamePassCache[player]
-	if now and now[gamePassId] == true then
-		return true
+	if not ok or typeof(info) ~= "table" then
+		return nil, nil
 	end
-	if not ok then
-		return false -- Roblox check failed: do not cache, retry on the next call
+	if info.Owned == true then
+		cachePurchase(player, gamePassId)
+		return true, true
 	end
-	local result = owns == true
-	setCachedOwnership(player, gamePassId, result)
-	return result
+	return false, info.Active == true
 end
 
+-- Can the player use the game pass now (bought, or on a free trial)? Call it every time access
+-- matters: a trial ends without any event. Only a purchase is cached; otherwise it yields on
+-- GetPassOwnershipAsync. A failed Roblox check returns false. Do not give a permanent reward
+-- on this answer: use HasPurchasedGamePass. Refunds or revokes of a purchase are only seen
+-- after the player rejoins.
+function Monetization.OwnsGamePass(player: Player, gamePassId: number): boolean
+	local _, active = passOwnership(player, gamePassId)
+	return active == true
+end
+
+-- Did the player buy the game pass? False during a free trial. Check this before a permanent
+-- reward (saved items, currency). Yields unless the purchase is already cached; a failed
+-- Roblox check returns false.
+function Monetization.HasPurchasedGamePass(player: Player, gamePassId: number): boolean
+	local owned = passOwnership(player, gamePassId)
+	return owned == true
+end
+
+-- The prompt also reports success when a free trial starts, so ask what really happened.
 local function onGamePassPurchaseFinished(player: Player, gamePassId: number, wasPurchased: boolean): ()
 	if not wasPurchased then
 		return
 	end
-	setCachedOwnership(player, gamePassId, true)
-	Monetization.OnGamePassPurchased:Fire(player, gamePassId)
+	for attempt = 1, #PASS_CONFIRM_DELAYS + 1 do
+		local owned, active = passOwnership(player, gamePassId)
+		if not player.Parent then
+			return
+		end
+		-- Studio's test purchases are never recorded: take the prompt's word there.
+		if owned == false and not active and RunService:IsStudio() then
+			cachePurchase(player, gamePassId)
+			owned = true
+		end
+		local seen = announced[player]
+		if seen == nil then
+			seen = {}
+			announced[player] = seen
+		end
+		if owned then
+			if seen[gamePassId] ~= "bought" then
+				seen[gamePassId] = "bought"
+				Monetization.OnGamePassPurchased:Fire(player, gamePassId)
+			end
+			return
+		end
+		-- Keep asking after a trial: a purchase made during a trial that started in another
+		-- server looks like a trial until Roblox's answer catches up.
+		if active and not seen[gamePassId] then
+			seen[gamePassId] = "trial"
+			Monetization.OnGamePassTrialStarted:Fire(player, gamePassId)
+		end
+		local delay = PASS_CONFIRM_DELAYS[attempt]
+		if delay then
+			task.wait(delay)
+		end
+	end
+	local seen = announced[player]
+	if seen and seen[gamePassId] then
+		return
+	end
+	warn(`[Monetization] game pass {gamePassId} for {player.Name}: the prompt finished but Roblox does not report a purchase or trial`)
 end
 
 -- ── ProcessReceipt (idempotent) ──
@@ -238,7 +299,7 @@ end
 Monetization.HandleReceipt = handleReceipt
 
 -- Init installs the single allowed ProcessReceipt callback (last writer wins) and
--- listens to PromptGamePassPurchaseFinished (OnGamePassPurchased / OwnsGamePass). List
+-- listens to PromptGamePassPurchaseFinished (OnGamePassPurchased / OnGamePassTrialStarted). List
 -- "Monetization" in Features when the game sells Developer Products so it is bound at
 -- boot; otherwise it binds the first time the game touches Gaxia.Monetization or calls
 -- one of its functions (e.g. RegisterProduct) — NOT when the module is merely
@@ -252,6 +313,9 @@ Lifecycle.Define(Monetization, {
 	Init = function()
 		MarketplaceService.ProcessReceipt = handleReceipt
 		MarketplaceService.PromptGamePassPurchaseFinished:Connect(onGamePassPurchaseFinished)
+		Players.PlayerRemoving:Connect(function(player: Player)
+			announced[player] = nil
+		end)
 	end,
 })
 

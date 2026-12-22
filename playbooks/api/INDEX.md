@@ -221,8 +221,10 @@ GaxiaServer.Monetization.RegisterProduct(productId: number, grantFn: GrantFn): (
 GaxiaServer.Monetization.PromptProduct(player: Player, productId: number): ()   → Monetization.md
 GaxiaServer.Monetization.PromptGamePass(player: Player, gamePassId: number): ()   → Monetization.md
 GaxiaServer.Monetization.OwnsGamePass(player: Player, gamePassId: number): boolean   → Monetization.md
+GaxiaServer.Monetization.HasPurchasedGamePass(player: Player, gamePassId: number): boolean   → Monetization.md
 GaxiaServer.Monetization.OnPurchase : Signal<Player, number, ReceiptInfo>   → Monetization.md
 GaxiaServer.Monetization.OnGamePassPurchased : Signal<Player, number>   → Monetization.md
+GaxiaServer.Monetization.OnGamePassTrialStarted : Signal<Player, number>   → Monetization.md
 GaxiaServer.Trade.Request(from: Player, to: Player): (string?, string?)   → Trade.md
 GaxiaServer.Trade.GetActiveTrade(player: Player): string?   → Trade.md
 GaxiaServer.Trade.GetTrade(tradeId: string): Trade?   → Trade.md

@@ -1,0 +1,7 @@
+{
+  "description": "(zy) ragdoll on an Avatar Joint Upgrade rig: AnimationConstraints go limp except the root, and recover",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Ragdoll] ok" }]
+}

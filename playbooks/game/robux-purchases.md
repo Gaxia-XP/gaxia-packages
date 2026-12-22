@@ -15,6 +15,7 @@ How it works:
 - `grantFn` must error when it could not give the reward (`assert(Economy.Add(...))`), also when the player left while it waited for something.
 - If the player left, the data is not loaded, or `grantFn` errors, the purchase is not lost. Roblox retries later (for example when the player rejoins).
 - Game passes have no receipt. Check `Monetization.OwnsGamePass` on join, and apply the perk right after a purchase with `Monetization.OnGamePassPurchased`.
+- A pass can have a **free trial** (Creator Hub → Monetization → Shop → Free Trials). `OwnsGamePass` is `true` while it runs and `Monetization.OnGamePassTrialStarted` fires when it starts. It ends **without any event**. Give a permanent reward (saved item, currency) only when `Monetization.HasPurchasedGamePass` is `true`. A test purchase in Studio is never recorded by Roblox: there `Monetization` takes the finished prompt as a purchase, until you stop Play.
 
 ## Step 1 — Create the product and the pass on Roblox
 
@@ -58,7 +59,7 @@ Monetization.OnPurchase:Connect(function(player: Player, productId: number)
 	print(`[RobuxStore] {player.Name} bought product {productId}, Gems now {Economy.Get(player, "Gems")}`)
 end)
 
--- ── Game passes: apply the perk on join and right after a purchase ──
+-- ── Game passes: apply the perk on join, and right after a purchase or a trial start ──
 local function applyVip(player: Player)
 	if player:GetAttribute("VIP") == true then
 		return
@@ -74,8 +75,15 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
--- Fires when a player buys a game pass in this server. OwnsGamePass is true for it from now on.
+-- Fires when a player buys a game pass in this server.
 Monetization.OnGamePassPurchased:Connect(function(player: Player, gamePassId: number)
+	if gamePassId == GAME_PASSES.VIP then
+		applyVip(player)
+	end
+end)
+
+-- Fires when a player starts a free trial. Temporary perks only: save nothing here.
+Monetization.OnGamePassTrialStarted:Connect(function(player: Player, gamePassId: number)
 	if gamePassId == GAME_PASSES.VIP then
 		applyVip(player)
 	end
@@ -91,7 +99,7 @@ Net.OnServer("RobuxBuy", function(player: Player, name: any)
 	if productId and productId ~= 0 then
 		Monetization.PromptProduct(player, productId)
 	elseif gamePassId and gamePassId ~= 0 then
-		if name == "VIP" and player:GetAttribute("VIP") == true then
+		if Monetization.HasPurchasedGamePass(player, gamePassId) then -- a trial player can still buy
 			print(`[RobuxStore] {player.Name} already owns VIP`)
 			return
 		end
@@ -183,9 +191,10 @@ What it does: two buttons ask the server to open the Robux window. The VIP butto
 | `grantFn` saves to your own DataStore | Change the player's data (`Economy`, `Item`, `Data.Set`) | The receipt record is saved in the same profile, so both save together. |
 | `RegisterProduct` inside `PlayerAdded` or after `task.wait` | At the top level of `RobuxStore` | Until it is registered, receipts for it wait (they are retried later). |
 | Client sends a product ID or "give me Gems" | Client sends a name; the server looks up the ID | A cheater can send any value. |
-| Perk applied only after `OwnsGamePass` on join | Also connect `Monetization.OnGamePassPurchased` | The join check runs once. Without the signal the perk waits until the next join. |
-| Other scripts call `Monetization.OwnsGamePass` for VIP | They read `player:GetAttribute("VIP") == true` | The first `OwnsGamePass` call for a pass waits for Roblox (and returns `false` when that check fails, then asks again next time). The attribute is instant. |
-| `MarketplaceService.PromptGamePassPurchaseFinished:Connect(...)` | `Monetization.OnGamePassPurchased:Connect(...)` | Monetization already listens: it marks the pass as owned (`OwnsGamePass` returns `true`) and then fires the signal. |
+| Perk applied only after `OwnsGamePass` on join | Also connect `Monetization.OnGamePassPurchased` and `OnGamePassTrialStarted` | The join check runs once. Without the signals the perk waits until the next join. |
+| Permanent reward after `OwnsGamePass` returns `true` | Check `Monetization.HasPurchasedGamePass` | `OwnsGamePass` is also `true` on a free trial, and the reward would stay after it ends. |
+| Other scripts call `Monetization.OwnsGamePass` for VIP in a fast loop | They read `player:GetAttribute("VIP") == true` | `OwnsGamePass` asks Roblox (and waits) until the player has bought the pass. The attribute is instant, but it stays `true` after a trial ends: call `OwnsGamePass` where that matters. |
+| `MarketplaceService.PromptGamePassPurchaseFinished:Connect(...)` | `Monetization.OnGamePassPurchased:Connect(...)` | That event also reports success when a free trial starts. Monetization asks Roblox what happened and fires the right signal. |
 | VIP perk saved in player data | Check the pass on every join | Passes can be refunded or removed; the pass is the truth. |
 
 ## Change it
