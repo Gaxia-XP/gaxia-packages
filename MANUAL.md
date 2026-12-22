@@ -128,7 +128,7 @@ ReplicatedStorage/
 │   ├── (init.lua = ตัว ModuleScript นี้) ← Master Loader
 │   ├── Features                 ← client modules ที่โหลดตอน spawn
 │   ├── Shared/                  ← shared modules
-│   │   ├── Signal, Maid, Janitor, Trove, Promise
+│   │   ├── Signal, Trove, Promise
 │   │   ├── TweenUtil, Raycaster, Spring
 │   │   ├── Logger, Symbol, Constants, CentralManager, Observers
 │   │   └── Util/                ← 6 utility modules
@@ -410,74 +410,7 @@ mySignal:Destroy()
 
 **ใช้ตอนไหน:** สร้าง event ของตัวเอง — เช่น `OnEnemyKilled`, `OnQuestComplete`
 
-### 5.2 Maid — Cleanup tracker (LIFO) · ⚠️ DEPRECATED
-
-> **เลิกใช้แล้ว** — framework ใช้ **Trove** (§5.4) แทนทั้งหมด Maid ยังอยู่เพื่อให้โค้ดเกมเดิมไม่พัง
-> (require แล้วจะขึ้น warn) และจะถูกลบในเวอร์ชันถัดไป
->
-> | Maid | Trove |
-> |---|---|
-> | `Maid.new()` | `Trove.new()` |
-> | `maid:GiveTask(x)` | `trove:Add(x)` |
-> | `maid:GiveTask(sig:Connect(fn))` | `trove:Connect(sig, fn)` |
-> | `maid:GiveBindToRenderStep(name, prio, fn)` | `trove:BindToRenderStep(name, prio, fn)` |
-> | `maid:DoCleaning()` | `trove:Clean()` |
-> | `maid:Destroy()` | `trove:Destroy()` (เรียกซ้ำได้ ไม่ error) |
-
-```lua
-local Maid = Gaxia.Maid
-local maid = Maid.new()
-
--- รับ task ได้หลายแบบ
-maid:GiveTask(part)                                    -- Instance → :Destroy()
-maid:GiveTask(connection)                              -- RBXScriptConnection → :Disconnect()
-maid:GiveTask(function() print("cleanup!") end)        -- function → call()
-maid:GiveTask(someTable)                               -- table with :Destroy → :Destroy()
-
--- Client-only: bind to render step
-maid:GiveBindToRenderStep("MyLoop", Enum.RenderPriority.Camera.Value, function(dt)
-    -- runs every frame
-end)
--- เลิก loop อัตโนมัติเมื่อ maid:DoCleaning()
-
--- เคลียร์ทั้งหมด (reverse order — LIFO)
-maid:DoCleaning()
--- หรือ
-maid:Destroy()
-```
-
-**ใช้ตอนไหน:** ป้องกัน memory leak — ผูก task ทั้งหมดที่ต้อง cleanup ของ object เดียวกัน
-
-### 5.3 Janitor — เหมือน Maid แต่มี named index · ⚠️ DEPRECATED
-
-> **เลิกใช้แล้ว** — ใช้ **Trove** (§5.4) แทน Janitor ยังอยู่เพื่อให้โค้ดเกมเดิมไม่พัง (เรียก `Gaxia.Janitor` ครั้งแรกจะขึ้น warn)
-> และจะถูกลบในเวอร์ชันถัดไป · ต้องการ named index ใช้ `trove:Remove(obj)` / เก็บ reference เองแทน
-
-```lua
-local Janitor = Gaxia.Janitor
-local jan = Janitor.new()
-
--- เพิ่ม + ตั้งชื่อ index
-jan:Add(part, nil, "MainPart")          -- ใช้ default :Destroy()
-jan:Add(connection, nil, "MainConn")    -- auto-detect connection → :Disconnect()
-jan:Add(myObj, "CustomCleanup", "OBJ")  -- เรียก myObj:CustomCleanup()
-
--- ลบ + cleanup task เฉพาะ index
-jan:Remove("MainPart")
-
--- ดึง object คืน (ไม่ cleanup)
-local part = jan:Get("MainPart")
-
--- เคลียร์ทั้งหมด
-jan:Cleanup()
-
--- Auto-cleanup ตอน Instance ถูก :Destroy() (เช่น Character)
-jan:LinkToInstance(player.Character)
-```
-
-**ใช้ตอนไหน:** ต้องการอ้างอิง / replace task ที่ track อยู่ — เหมาะกับ per-player state
-
-### 5.4 Trove — Sleitnick style modern cleanup
+### 5.2 Trove — Sleitnick style modern cleanup
 
 ```lua
 local Trove = Gaxia.Trove
@@ -516,7 +449,7 @@ trove:Destroy()
 - function ที่ `:Add()` ไว้จะถูกเรียกผ่าน `task.spawn`
 - `:Destroy()` = `:Clean()` เรียกซ้ำได้ และใช้ trove ต่อได้หลัง clean
 
-### 5.5 Promise — Async pattern
+### 5.3 Promise — Async pattern
 
 ```lua
 local Promise = Gaxia.Promise
@@ -573,7 +506,7 @@ Promise.race({p1, p2})
 
 **ใช้ตอนไหน:** Async operations — API calls, timed sequences, parallel work
 
-### 5.6 TweenUtil — Tween shortcuts
+### 5.4 TweenUtil — Tween shortcuts
 
 ```lua
 local TweenUtil = Gaxia.TweenUtil
@@ -605,7 +538,7 @@ TweenUtil.Chain({
 })
 ```
 
-### 5.7 Raycaster — Builder pattern
+### 5.5 Raycaster — Builder pattern
 
 ```lua
 local Raycaster = Gaxia.Raycaster
@@ -631,7 +564,7 @@ local result = ray:CastFromMouse(500)
 local result = Raycaster.Quick(origin, direction, {character})
 ```
 
-### 5.8 Spring — Critically-damped physics spring
+### 5.6 Spring — Critically-damped physics spring
 
 ```lua
 local Spring = Gaxia.Spring
@@ -654,7 +587,7 @@ spring:Impulse(Vector3.new(0, 50, 0))
 
 **ใช้ตอนไหน:** Camera shake, UI bounce animations, smooth physics-like motion
 
-### 5.9 Logger — Leveled logging
+### 5.7 Logger — Leveled logging
 
 ```lua
 local Logger = Gaxia.Logger
@@ -678,7 +611,7 @@ combatLog:Info("Hit {} for {} dmg", target.Name, dmg)
 -- → [INFO 12:34:56] [Combat] Hit Bob for 50 dmg
 ```
 
-### 5.10 Symbol — Reference-equality unique IDs
+### 5.8 Symbol — Reference-equality unique IDs
 
 ```lua
 local Symbol = Gaxia.Symbol
@@ -694,7 +627,7 @@ local SECRET = Symbol("secret")
 myObj[SECRET] = "hidden value"  -- ไม่มีใครเดา key ได้
 ```
 
-### 5.11 Constants — Frozen config values
+### 5.9 Constants — Frozen config values
 
 ```lua
 local C = Gaxia.Constants
@@ -724,7 +657,7 @@ C.MAX_PLAYERS = 100  -- error!
 - `CHARACTER_LOAD_TIMEOUT` = 10
 - `MAX_PLAYERS` = 50
 
-### 5.12 Observers — lifecycle observers
+### 5.10 Observers — lifecycle observers
 
 `Gaxia.Observers` คือ API ตรงของ `sleitnick/observers@1.0.0` และ callback
 สามารถคืน cleanup function ซึ่งจะถูกรันเมื่อ instance/player/tag นั้นออกจาก scope
@@ -748,7 +681,7 @@ API upstream ที่มี: `observeTag`, `observeAttribute`, `observeProperty
 `observePlayer`, `observeCharacter`, `observeLocalCharacter` และ
 `observeInstanceHandle`
 
-### 5.13 Central — named priority scheduler
+### 5.11 Central — named priority scheduler
 
 ใช้เมื่อมี periodic jobs หลายตัวที่ต้องมีชื่อ, priority และ lifecycle ร่วมกัน:
 
@@ -766,7 +699,7 @@ handle:Resume()
 handle:Cancel() -- หรือ Gaxia.Central:Cancel("round-timer")
 ```
 
-### 5.14 Net — C2S RPC gateway
+### 5.12 Net — C2S RPC gateway
 
 สร้าง client-to-server endpoint ใหม่ผ่าน definition API เท่านั้น. `NetService`
 เป็นเจ้าของ connection, rate/concurrency gate, bounded payload validation,
@@ -3520,10 +3453,8 @@ Orchestrator จะ auto-discover เมื่อโหลด
 **Q: ต้องใช้ทุก service / detector ไหม?**
 A: ไม่ — ลบโมดูลที่ไม่ใช้ออกจาก Studio ได้ Master Loader ใช้ FindFirstChild → ไม่ error ถ้าหาย
 
-**Q: ทำไมมี Maid + Janitor + Trove (3 ตัว)? ควรใช้ตัวไหน?**
-A: ใช้ **Trove** — เป็นตัวมาตรฐานที่ framework ใช้เอง (และ `Component` ก็ใช้ Trove ข้างใน)
-- **Maid** — deprecated แล้ว เหลือไว้ให้โค้ดเก่าไม่พัง ดูตารางเทียบ API ใน §5.2
-- **Janitor** — deprecated แล้วเช่นกัน (ขึ้น warn เมื่อเรียกใช้) — ย้ายไป Trove
+**Q: `Gaxia.Maid` / `Gaxia.Janitor` หายไปไหน?**
+A: ถูกลบแล้ว ใช้ **Trove** (§5.2) แทน — เป็นตัวมาตรฐานที่ framework ใช้เอง (และ `Component` ก็ใช้ Trove ข้างใน) ตารางเทียบ API อยู่ใน CHANGELOG.md หัวข้อ "Removed — Maid and Janitor"
 
 **Q: ทำไม Gaxia.UI ใช้ใน server ไม่ได้?**
 A: UI controllers access `Players.LocalPlayer` ที่ server เป็น nil → crash UI proxies จึงสร้างเฉพาะ client side. Server ใช้ `GaxiaServer.Shared.Util` ก็พอสำหรับ utility

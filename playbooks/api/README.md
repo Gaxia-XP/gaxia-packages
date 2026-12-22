@@ -189,11 +189,3 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Bench](Bench.md) |  | Microbenchmarks. |
 | [TestRunner](TestRunner.md) |  | Minimal in-game test framework. |
 | [MockPlayer](MockPlayer.md) |  | Fake Player objects for tests. |
-
-### Deprecated
-
-| Package | Boot | What it is |
-|---|---|---|
-| [Maid](Maid.md) |  | Deprecated: use Trove (always installed). |
-| [Janitor](Janitor.md) |  | Deprecated: use Trove (always installed). |
-| [ComponentLegacy](ComponentLegacy.md) |  | Deprecated: use Component. |
