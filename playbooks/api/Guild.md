@@ -24,15 +24,18 @@ local Guild = GaxiaServer.Guild
 ### Functions
 
 - `Guild.Create(leader: any, name: string, tag: string): (boolean, string)`
-  Creates a guild with `leader` as Owner. Returns (true, guildId) or (false, why): "invalid leader", "data not loaded", "already in a guild", "bad name", "name too short", "tag too short", "lock busy", "save failed".
+  Creates a guild with `leader` as Owner. Returns (true, guildId) or (false, why): "invalid leader", "data not loaded", "already in a guild", "bad name", "name too short", "tag too short", "name not allowed", "tag not allowed" (the text filter changed it), "text filter unavailable", "wait <n> seconds", "lock busy", "save failed". Yields.
 - `Guild.GetGuild(player: any): GuildData?`
+  The player's guild, safe to show: Name, Tag and Description are filtered ("###" while the text filter is unavailable). A copy: changing it changes nothing. May yield.
 - `Guild.GetById(guildId: string): GuildData?`
+  Like GetGuild, by guild id. With no player in the server the text is "###" (Roblox filters only for a player who is there).
 - `Guild.GetMembers(guildId: string): { GuildMemberEntry }`
 - `Guild.IsMember(player: any, guildId: string?): boolean`
 - `Guild.RoleOf(player: any): GuildRole?`
 - `Guild.Invite(officer: any, targetUserId: number): (boolean, string?)`
   Officer or Owner invites `targetUserId`. (false, why) on "invalid actor", "data not loaded", "invalid target", "officer required", "guild full", ...
 - `Guild.GetPendingInvites(player: any): { GuildPendingInvite }`
+  The player's open invites, safe to show (`name` is filtered). May yield.
 - `Guild.AcceptInvite(player: any, guildId: string): (boolean, string?)`
   Joins `guildId` from a pending invite. (false, why) on "invalid player", "data not loaded", "no such invite", "already in a guild", "guild full", ...
 - `Guild.DeclineInvite(player: any, guildId: string): (boolean, string?)`
@@ -43,6 +46,7 @@ local Guild = GaxiaServer.Guild
 - `Guild.Leave(player: any): (boolean, string?)`
 - `Guild.Disband(player: any): (boolean, string?)`
 - `Guild.SetDescription(actor: any, text: string): (boolean, string?)`
+  Officer or Owner. Saves the filtered text (blocked words become "#"). (false, why) on "officer required", "text filter unavailable", "wait <n> seconds", ... Yields.
 - `Guild.VaultGetContents(player: any): { [string]: number }`
 - `Guild.VaultGetUsed(player: any): number`
 - `Guild.VaultGetCapacity(_player: any): number`

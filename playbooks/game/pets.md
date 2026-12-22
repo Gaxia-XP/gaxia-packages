@@ -11,6 +11,7 @@ How it works:
 - The Pet package has **8 built-in pets** and **one built-in egg**, `BasicEgg` (table below). Add your own pets with `Pet.RegisterPet` and your own eggs with `Pet.RegisterEgg` in a server Script (Step 1). Do not edit `PetService` (Update replaces it). Pets are **stats only**: no 3D pet follows the player. Owned and equipped pets are saved in the player's data.
 - The pet panel is built in. Press **P** to open it (after Step 2). It shows the pets, the Coin multiplier and a **Buy Egg** button (it buys `BasicEgg`). Clicking a pet equips or unequips it. The server checks every click.
 - Every Pet function you call on the server (`GrantPet`, `BuyEgg`, `Equip`, `Unequip`, `RemovePet`) refreshes the panel by itself, and `BuyEgg` also shows the player the hatch toast.
+- **Eggs are paid random items** when players can get the egg's currency with Robux (a Coin pack counts). Roblox then has two rules. (1) Some players may not buy them: `BuyEgg` asks Roblox and answers `not available in your region`, without taking Coins. (2) Every chance must be visible **before** the player buys: the panel shows them under the Buy button, and an egg in the world needs a sign (Step 3). If Robux can never buy the currency, see *Change it*.
 - Multiplier = 1 + the bonus of every equipped pet. One Cat equipped → x1.05. It boosts only the currency `Coins`, which every player's data has.
 - The Pet package never gives Coins. **Quest** rewards and **Idle** payouts in `Coins` use the multiplier by themselves (see `QuestSystem` and `IdleService` in the source). Your own Coin rewards must multiply by `Pet.GetCoinMultiplier(player)` (Step 1).
 
@@ -162,6 +163,30 @@ egg.Color = Color3.fromRGB(255, 200, 80)
 egg.Position = Vector3.new(-24, 2.5, 0) -- 24 studs from the middle of the Baseplate, toward -X
 egg.Anchored = true
 egg.Parent = Workspace
+
+-- The chance of every pet, on a sign above the egg (Roblox requires it for eggs that Robux can buy).
+-- PetSetup registers the egg when the server starts: give it up to 10 seconds.
+local deadline = os.clock() + 10
+while Pet.GetOddsText("GoldenEgg") == "" and os.clock() < deadline do
+	task.wait()
+end
+local oddsText = Pet.GetOddsText("GoldenEgg")
+assert(oddsText ~= "", "EggStand: no egg is registered as GoldenEgg (PetSetup, Step 1)")
+local sign = Instance.new("BillboardGui")
+sign.Size = UDim2.fromOffset(260, 90)
+sign.StudsOffset = Vector3.new(0, 5, 0)
+sign.MaxDistance = 60
+sign.Parent = egg
+local signLabel = Instance.new("TextLabel")
+signLabel.Size = UDim2.fromScale(1, 1)
+signLabel.BackgroundColor3 = Color3.fromRGB(30, 32, 40)
+signLabel.BackgroundTransparency = 0.2
+signLabel.TextColor3 = Color3.fromRGB(235, 238, 245)
+signLabel.TextSize = 14
+signLabel.TextWrapped = true
+signLabel.Text = `Golden Egg: {oddsText}`
+signLabel.Parent = sign
+
 local function onEggUsed(player: Player)
 	if not Data.IsLoaded(player) then
 		return
@@ -180,14 +205,14 @@ assert(handle, "EggStand: could not put a prompt on the egg")
 print("[EggStand] ready")
 ```
 
-What it does: holding **E** at the golden egg buys one `GoldenEgg` for 250 Coins. The player sees the same toast as the panel's **Buy Egg** button.
+What it does: a sign above the egg shows every chance. Holding **E** at the golden egg buys one `GoldenEgg` for 250 Coins. The player sees the same toast as the panel's **Buy Egg** button.
 
 ## Check that it works
 
 1. Press **Play** in Studio. Output shows `[PetSetup] ready`, `[PetPanel] ready`, `[EggStand] ready`, and no red errors.
 2. Output shows `[PetSetup] <YourName> got pet_Cat (u_1)`, then `[PetSetup] <YourName> owns 1 pet(s), Coins x1.05` (only the first time; later it shows the saved pets).
 3. After 10 seconds Output shows `[PetSetup] <YourName> +21 Coins, now 21`.
-4. Press **P** (or click **Pets**). The panel shows `Coin Multiplier: x1.05`, `Equipped 1/3` and the Cat with `✓ Equipped`. Wait until a `[PetSetup] ... Coins` line says `now 100` or more (about 50 seconds the first time): enough for one egg. To skip the wait, add the Script `StudioTestCoins` from [currency-and-leaderstats, Studio test Coins](currency-and-leaderstats.md#studio-test-coins-used-by-other-playbooks) and press **Play** again: you start with at least 500 Coins, so the numbers in 3 are 500 higher.
+4. Press **P** (or click **Pets**). The panel shows `Coin Multiplier: x1.05`, `Equipped 1/3` the chances (`Chances per egg: Cat 39.604%, ...`) and the Cat with `✓ Equipped`. Wait until a `[PetSetup] ... Coins` line says `now 100` or more (about 50 seconds the first time): enough for one egg. To skip the wait, add the Script `StudioTestCoins` from [currency-and-leaderstats, Studio test Coins](currency-and-leaderstats.md#studio-test-coins-used-by-other-playbooks) and press **Play** again: you start with at least 500 Coins, so the numbers in 3 are 500 higher.
 5. Open the panel and click **Buy Egg (100 Coins)**. A toast says `Egg Hatched! You got <Pet>!` and Output shows `[PetSetup] <YourName> got pet_<Name> (u_2)`. Click the new pet: Output shows `[PetSetup] <YourName> has 2 pet(s) equipped, Coins x...`.
 6. Walk to the golden egg (24 studs from the middle of the Baseplate, toward -X) and hold **E**. Output shows `[EggStand] <YourName>: failed: not enough Coins` and a `Hatch Failed` toast (you spent them in 5), or `hatched pet_Fox`, `pet_Panda` or `pet_Unicorn` once you have 250 Coins. The open panel shows the new pet at once.
 
@@ -200,11 +225,15 @@ What it does: holding **E** at the golden egg buys one `GoldenEgg` for 250 Coins
 | A new pet or egg added by editing `PetService` | `Pet.RegisterPet` / `Pet.RegisterEgg` in your Script | Install / Update replaces `PetService`, and your pets are lost. |
 | `Economy.Add(player, "Coins", 20)` and expecting pets to help | `math.floor(20 * Pet.GetCoinMultiplier(player))` | Pets only boost Quest and Idle Coins by themselves. Your rewards must multiply. |
 | `Net.FireClient(player, "PetHatch", ...)` / `"PetSync"` after `Pet.BuyEgg` | Only `Pet.BuyEgg` (Step 3) | `BuyEgg`, `GrantPet`, `Equip`, `Unequip` and `RemovePet` refresh the panel and send the toast themselves. |
+| An egg in the world with no chances on it | The sign from Step 3 (`Pet.GetOddsText`) | Roblox requires the chance of every result before a paid random item is bought. |
+| `Pets.PaidEggs` set to `false` while a Robux product gives Coins | Leave it `true` | Players in some countries may not buy random items with Robux, also not through a currency. |
 | Equipping a 4th pet | Unequip one first, or raise `Pets.MaxEquipSlots` | `Pet.Equip` returns `false, "all slots full"`. |
 
 ## Change it
 
 - Egg price or equip slots: change `EConfig.Set("Pets.EggCost", 100)` (minimum 1) or `EConfig.Set("Pets.MaxEquipSlots", 3)` in `PetSetup`. The panel shows the new numbers.
+- Robux can **never** buy the egg's currency (no developer product, no game pass that gives it): `EConfig.Set("Pets.PaidEggs", false)` in `PetSetup` lets every player buy eggs. For one egg only: `paid = false` (or `true`) in its `RegisterEgg`. When you later sell the currency for Robux, remove it.
+- Your own chests with `GaxiaServer.Loot`: before you take the payment, `local ok, why = Loot.CanBuyPaidRandom(player)`; on the sign, `Loot.DescribeOdds("Chest", player)`.
 - An exact multiplier: bonuses **add**, they do not multiply. `Pet.GetCoinMultiplier(player)` = 1 + the `coinBonus` of every equipped pet, and at most `Pets.MaxEquipSlots` (default 3) pets are equipped. So `coinBonus = 1` on one equipped pet is x2; three equipped Unicorns (`coinBonus = 0.5`) are 1 + 0.5 + 0.5 + 0.5 = x2.5. The highest a player can reach is 1 + `MaxEquipSlots` × the biggest `coinBonus`: for a cap of exactly x3, use `EConfig.Set("Pets.MaxEquipSlots", 2)` and give the best pet `coinBonus = 1` (the built-in `pet_Dragon` already has 1). Lowering `MaxEquipSlots` does not unequip anything: a player who already saved more equipped pets keeps them (and their bonus) until they unequip, so set the cap before players join.
 - Give a pet as a reward (quest, code, Robux): `Pet.GrantPet(player, "pet_Dragon")` on the server. It returns the new pet's uid, or `nil`.
 - Take a pet away (sell, trade): `Pet.RemovePet(player, uid)` removes that pet; `Pet.RemovePet(player, "pet_Cat")` removes one Cat (an unequipped one first). It returns `true, uid` or `false` and the reason (`"not owned"`).

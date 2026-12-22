@@ -1,0 +1,7 @@
+{
+  "description": "(zz) paid random items: a player whom PolicyService restricts cannot buy an egg and pays nothing, an unknown answer refuses too, earned-only eggs stay open, and the odds are the real ones",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[PaidRandom] ok" }]
+}

@@ -5,7 +5,9 @@
 -- Purpose:  Client UI for the stat-boost pet system (server: Gaxia.Pet).
 --           Shows owned pets in a grid, lets the player buy an egg and
 --           equip/unequip up to N pets, and displays the live Coins
---           multiplier. State is server-authoritative: every action fires a
+--           multiplier. The chance of every pet in the egg stands under the Buy
+--           button (Roblox requires it for paid random items), and the button is
+--           off for a player who may not buy those. State is server-authoritative: every action fires a
 --           remote and the panel rebuilds from the server's PetSync snapshot
 --           (the client never decides ownership or the multiplier itself). The
 --           server also pushes PetSync / PetHatch when game code changes pets
@@ -62,6 +64,7 @@ local panel      : Frame? = nil
 local multLabel  : TextLabel? = nil
 local equipLabel : TextLabel? = nil
 local buyButton  : TextButton? = nil
+local oddsLabel  : TextLabel? = nil
 local grid       : Frame? = nil
 local lastHatchKey  : string? = nil
 local lastHatchTime : number = -math.huge
@@ -70,13 +73,14 @@ local lastHatchTime : number = -math.huge
 
 -- The egg the Buy button buys: BasicEgg when the server sells it in the panel,
 -- else the first egg id (sorted) in snapshot.eggs. Older servers send no `eggs`.
-local function panelEgg(): (string?, number?, string?)
+-- The last two values: the egg's chances as text, and whether this player may not buy it.
+local function panelEgg(): (string?, number?, string?, string?, boolean?)
 	if not snapshot then
-		return nil, nil, nil
+		return nil, nil, nil, nil, nil
 	end
 	local eggs = snapshot.eggs
 	if typeof(eggs) ~= "table" then
-		return DEFAULT_EGG, tonumber(snapshot.eggCost), "Coins"
+		return DEFAULT_EGG, tonumber(snapshot.eggCost), "Coins", nil, nil
 	end
 	local id: string? = if eggs[DEFAULT_EGG] then DEFAULT_EGG else nil
 	if not id then
@@ -88,10 +92,10 @@ local function panelEgg(): (string?, number?, string?)
 		id = ids[1]
 	end
 	if not id then
-		return nil, nil, nil
+		return nil, nil, nil, nil, nil
 	end
 	local info = eggs[id]
-	return id, tonumber(info.cost), tostring(info.currency or "Coins")
+	return id, tonumber(info.cost), tostring(info.currency or "Coins"), info.odds, info.blocked == true
 end
 
 local function rarityColor(rarity: string?): Color3
@@ -197,11 +201,20 @@ local function rebuild(): ()
 		equipLabel.Text = `Equipped {#snapshot.equipped}/{snapshot.slots or 0}`
 	end
 	if buyButton then
-		local eggId, cost, currency = panelEgg()
+		local eggId, cost, currency, odds, blocked = panelEgg()
 		buyButton.Visible = eggId ~= nil
-		buyButton.Text = if eggId == DEFAULT_EGG
+		buyButton.Active = not blocked
+		buyButton.AutoButtonColor = not blocked
+		buyButton.BackgroundColor3 = if blocked then RARITY_COLOR.common else RARITY_COLOR.rare
+		buyButton.Text = if blocked
+			then "Not in your region"
+			elseif eggId == DEFAULT_EGG
 			then `Buy Egg ({cost or 0} {currency})`
 			else `Buy {eggId} ({cost or 0} {currency})`
+		if oddsLabel then
+			oddsLabel.Visible = typeof(odds) == "string" and odds ~= ""
+			oddsLabel.Text = `Chances per egg: {odds or ""}`
+		end
 	end
 
 	if not grid then
@@ -256,7 +269,7 @@ function PetController.Close(): ()
 	if panel then
 		panel:Destroy()
 	end
-	panel, multLabel, equipLabel, buyButton, grid = nil, nil, nil, nil, nil
+	panel, multLabel, equipLabel, buyButton, oddsLabel, grid = nil, nil, nil, nil, nil, nil
 end
 
 function PetController.Open(): ()
@@ -290,7 +303,7 @@ function PetController.Open(): ()
 		content = frame
 	end
 
-	-- Stack: info bar → grid (vertical list).
+	-- Stack: info bar → chances → grid (vertical list).
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Vertical
 	list.SortOrder = Enum.SortOrder.LayoutOrder
@@ -339,6 +352,7 @@ function PetController.Open(): ()
 	bb.BackgroundColor3 = RARITY_COLOR.rare
 	bb.BorderSizePixel = 0
 	bb.Selectable = false
+	bb.Visible = false -- until the price and the chances are here (rebuild)
 	bb.Text = "Buy Egg"
 	bb.TextColor3 = NEUTRAL_TEXT
 	bb.Font = Enum.Font.GothamBold
@@ -349,14 +363,34 @@ function PetController.Open(): ()
 	bb.Parent = info
 	buyButton = bb
 	bb.Activated:Connect(function()
-		local eggId = panelEgg()
-		Net.Client.Fire("PetBuyEgg", { egg = eggId or DEFAULT_EGG })
+		local eggId, _, _, _, blocked = panelEgg()
+		if not eggId or blocked then
+			return
+		end
+		Net.Client.Fire("PetBuyEgg", { egg = eggId })
 	end)
+
+	-- The chance of every pet in the egg, always visible next to the Buy button.
+	local ol = Instance.new("TextLabel")
+	ol.Name = "EggOdds"
+	ol.LayoutOrder = 2
+	ol.BackgroundTransparency = 1
+	ol.AutomaticSize = Enum.AutomaticSize.Y
+	ol.Size = UDim2.new(1, 0, 0, 0)
+	ol.Visible = false
+	ol.Text = ""
+	ol.TextColor3 = MUTED_TEXT
+	ol.Font = Enum.Font.Gotham
+	ol.TextSize = 14
+	ol.TextWrapped = true
+	ol.TextXAlignment = Enum.TextXAlignment.Left
+	ol.Parent = content
+	oddsLabel = ol
 
 	-- Grid of owned pets.
 	local g = Instance.new("Frame")
 	g.Name = "PetGrid"
-	g.LayoutOrder = 2
+	g.LayoutOrder = 3
 	g.BackgroundTransparency = 1
 	g.AutomaticSize = Enum.AutomaticSize.Y
 	g.Size = UDim2.new(1, 0, 0, 0)
