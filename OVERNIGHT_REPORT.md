@@ -1,7 +1,7 @@
 # Overnight Report — fix the four medium bugs in gaxia-packages
 Status: SUCCESS · ✅0 merged · ⏸1 parked (PR 21) · ❌0 tests fail (local)
 2026-12-22 · branch: fix/medium-input-bugs (6d9cb8c, on master 63f1a7c) · session: 20261222-233140-261112153
-Shutdown: pending
+Shutdown: handed to 20261222-232908-2879311160 20261222-232923-113383641 20261222-233352-2307026122 20261222-233925-2053412979
 
 ## Scope
 "แก้บั๊กระดับกลางทั้ง 4 ข้อ" (fix all four medium bugs)
