@@ -8,7 +8,8 @@
 
 How it works (the scripts make their own Sword and Zombies, so they work in an empty Baseplate):
 
-- **The server decides every hit.** The client only says "I swung". The server checks that the player is alive, holds the real Sword and is not swinging too fast. Then it finds the closest Zombie within 8 studs and takes 20 health.
+- **The server decides every hit.** The client only says "I swung". The server checks that the player is alive, holds the real Sword and is not swinging too fast. Then it waits until the blade arrives, finds the closest Zombie within 8 studs and takes 20 health.
+- **Damage counts when the weapon reaches the target, never when the attack starts.** An attack first winds up and swings (`SWING_HIT_AT`, `ATTACK_HIT_AT`). The server waits that long and only then checks who is in reach, so whoever stepped away in time is not hit.
 - Each Zombie has its own `Trove`. Its body, its `Died` connection and its brain loop go into it. When the Zombie dies, `trove:Destroy()` removes all of them at once.
 - An enemy hit on a player first calls `GaxiaServer.AntiCheat.Combat.RegisterDamage`. Without it, the AntiCheat treats every health drop as a cheat (reason `Combat`).
 
@@ -33,6 +34,7 @@ local Cooldown = GaxiaServer.Cooldown
 
 local SWORD_DAMAGE = 20 -- damage per hit. The server decides it, never the client.
 local SWING_COOLDOWN = 0.5 -- seconds between two swings of one player
+local SWING_HIT_AT = 0.2 -- seconds from the click until the blade is down on the target: Roblox's slash animation
 local HIT_RANGE = 8 -- studs from the player's body to the enemy's body
 
 -- Gives the player a Sword in the Backpack. Tool.Create makes a Tool the AntiCheat accepts.
@@ -71,7 +73,22 @@ local function findClosestEnemy(position: Vector3): (Model?, Humanoid?)
 	return bestEnemy, bestHumanoid
 end
 
--- The client only says "I swung". The server checks everything and picks the enemy.
+-- The blade has arrived: only now pick the enemy and deal the damage.
+local function landSwing(player: Player, character: Model, humanoid: Humanoid, root: BasePart, sword: Tool)
+	if player.Character ~= character or humanoid.Health <= 0 or sword.Parent ~= character then
+		return -- died, respawned or put the Sword away during the swing: nothing is hit
+	end
+	local enemy, enemyHumanoid = findClosestEnemy(root.Position)
+	if enemy == nil or enemyHumanoid == nil then
+		print(`[CombatSword] {player.Name} swung and missed`)
+		return
+	end
+	enemy:SetAttribute("LastHitUserId", player.UserId) -- EnemyNPCs reads it to pay the killer
+	enemyHumanoid:TakeDamage(SWORD_DAMAGE)
+	print(`[CombatSword] {player.Name} hit {enemy.Name}: {enemyHumanoid.Health} HP left`)
+end
+
+-- The client only says "I swung". The server checks everything, times the swing and picks the enemy.
 Net.OnServer("SwordSwing", function(player: Player)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -86,14 +103,7 @@ Net.OnServer("SwordSwing", function(player: Player)
 	if not Cooldown.ConsumePlayer(player, "SwordSwing", SWING_COOLDOWN) then
 		return -- swinging too fast
 	end
-	local enemy, enemyHumanoid = findClosestEnemy(root.Position)
-	if enemy == nil or enemyHumanoid == nil then
-		print(`[CombatSword] {player.Name} swung and missed`)
-		return
-	end
-	enemy:SetAttribute("LastHitUserId", player.UserId) -- EnemyNPCs reads it to pay the killer
-	enemyHumanoid:TakeDamage(SWORD_DAMAGE)
-	print(`[CombatSword] {player.Name} hit {enemy.Name}: {enemyHumanoid.Health} HP left`)
+	task.delay(SWING_HIT_AT, landSwing, player, character, humanoid, root, sword)
 end, { rate = 4, burst = 8 }) -- room above 2 swings a second: a fast honest clicker is never flagged
 
 local function onPlayerAdded(player: Player)
@@ -115,7 +125,7 @@ end
 print("[CombatSword] ready")
 ```
 
-What it does: on every spawn the player gets a Sword made by `Tool.Create` (the AntiCheat `Backpack` detector accepts it). Each `SwordSwing` is checked on the server. A hit writes the player's `UserId` on the Zombie, so Step 2 knows who killed it.
+What it does: on every spawn the player gets a Sword made by `Tool.Create` (the AntiCheat `Backpack` detector accepts it). Each `SwordSwing` is checked on the server. The damage comes 0.2 seconds later, when the blade is down, and goes to the enemy that is in reach at that moment. A hit writes the player's `UserId` on the Zombie, so Step 2 knows who killed it.
 
 ## Step 2 — Spawn Zombies that chase, attack, die and come back
 
@@ -139,9 +149,10 @@ local Combat = if GaxiaServer.IsInstalled("AntiCheat") then GaxiaServer.AntiChea
 local ENEMY_HEALTH = 60
 local ENEMY_SPEED = 10 -- players walk at 16, so they can run away
 local CHASE_RANGE = 60 -- studs: enemies chase players closer than this
-local ATTACK_RANGE = 5 -- studs: enemies hit players closer than this
+local ATTACK_RANGE = 5 -- studs: enemies attack players closer than this
+local ATTACK_HIT_AT = 0.6 -- seconds from the start of an attack until it reaches the player: time to step away
 local ATTACK_DAMAGE = 10
-local ATTACK_COOLDOWN = 1 -- seconds between two hits of one enemy
+local ATTACK_COOLDOWN = 1 -- seconds between two attacks of one enemy
 local HURT_GAP = 0.5 -- seconds: a player takes at most one enemy hit in this time
 local KILL_REWARD = 10 -- Coins for the player who killed the enemy
 local RESPAWN_SECONDS = 5
@@ -217,7 +228,27 @@ local function hurtPlayer(player: Player, humanoid: Humanoid)
 	print(`[EnemyNPCs] a Zombie hit {player.Name}: {humanoid.Health} HP left`)
 end
 
--- The enemy's brain: walk to the nearest player and hit them when close. Stops when the enemy dies.
+-- One attack: the body turns red while it winds up, and the hit lands ATTACK_HIT_AT seconds later, only on a
+-- player who is still in reach. Yields.
+local function attack(humanoid: Humanoid, root: BasePart, player: Player, playerHumanoid: Humanoid, playerRoot: BasePart)
+	local color = root.Color
+	root.Color = Color3.fromRGB(200, 60, 60)
+	task.wait(ATTACK_HIT_AT)
+	root.Color = color
+	if player.Parent ~= Players or player.Character ~= playerHumanoid.Parent then
+		return -- the player left or respawned
+	end
+	if humanoid.Health <= 0 or playerHumanoid.Health <= 0 then
+		return -- the enemy or the player died during the wind-up
+	end
+	if (playerRoot.Position - root.Position).Magnitude <= ATTACK_RANGE then
+		hurtPlayer(player, playerHumanoid)
+	else
+		print(`[EnemyNPCs] a Zombie missed {player.Name}`)
+	end
+end
+
+-- The enemy's brain: walk to the nearest player and attack them when close. Stops when the enemy dies.
 local function runBrain(humanoid: Humanoid, root: BasePart)
 	local lastAttack = 0
 	while humanoid.Health > 0 and root.Parent ~= nil do
@@ -226,7 +257,7 @@ local function runBrain(humanoid: Humanoid, root: BasePart)
 			humanoid:MoveTo(playerRoot.Position)
 			if distance <= ATTACK_RANGE and os.clock() - lastAttack >= ATTACK_COOLDOWN then
 				lastAttack = os.clock()
-				hurtPlayer(player, playerHumanoid)
+				attack(humanoid, root, player, playerHumanoid, playerRoot)
 			end
 		else
 			humanoid:MoveTo(root.Position) -- nobody near: stand still
@@ -282,7 +313,7 @@ end
 print("[EnemyNPCs] ready")
 ```
 
-What it does: 3 Zombies stand 40 studs from the middle of the Baseplate, toward -Z. Every 0.2 seconds each one walks to the nearest player within 60 studs and hits them when closer than 5 studs. On death the killer gets 10 Coins, the body goes away after 1 second, and a new Zombie spawns 5 seconds later at the same place.
+What it does: 3 Zombies stand 40 studs from the middle of the Baseplate, toward -Z. Every 0.2 seconds each one walks to the nearest player within 60 studs and attacks when closer than 5 studs: it turns red, and 0.6 seconds later it hits the player if they are still that close. On death the killer gets 10 Coins, the body goes away after 1 second, and a new Zombie spawns 5 seconds later at the same place.
 
 ## Step 3 — Send a swing when the player clicks
 
@@ -299,11 +330,16 @@ local player = Players.LocalPlayer
 local SWING_COOLDOWN = 0.5 -- the same as in CombatSword
 local lastSwing = 0
 
-local function onSwordActivated()
+local function onSwordActivated(sword: Tool)
 	if os.clock() - lastSwing < SWING_COOLDOWN then
 		return -- too soon: the server would ignore it, and many requests get flagged RemoteRate
 	end
 	lastSwing = os.clock()
+	-- Roblox's own character animations play the slash for this value, then remove it
+	local slash = Instance.new("StringValue")
+	slash.Name = "toolanim"
+	slash.Value = "Slash"
+	slash.Parent = sword
 	-- Send only "I swung". No target, no damage: the server decides both.
 	Net.FireServer("SwordSwing")
 	print("[SwordInput] swing")
@@ -313,7 +349,9 @@ end
 local function onChildAdded(child: Instance)
 	if child:IsA("Tool") and child.Name == "Sword" and not child:GetAttribute("SwordInputHooked") then
 		child:SetAttribute("SwordInputHooked", true)
-		child.Activated:Connect(onSwordActivated)
+		child.Activated:Connect(function()
+			onSwordActivated(child)
+		end)
 	end
 end
 
@@ -329,16 +367,16 @@ end
 print("[SwordInput] ready")
 ```
 
-What it does: `Activated` fires on every click while the player holds the Sword. The script sends at most one swing every 0.5 seconds. The server does the rest.
+What it does: `Activated` fires on every click while the player holds the Sword. The script plays the slash and sends at most one swing every 0.5 seconds. The server does the rest.
 
 ## Check that it works
 
 1. Press **Play** in Studio. Output shows `[CombatSword] ready`, `[EnemyNPCs] ready` and `[SwordInput] ready`, and no red errors.
 2. Output shows `[EnemyNPCs] spawned a Zombie at ...` three times, then `[CombatSword] gave a Sword to <YourName>`.
 3. Three green Zombies walk toward you. Press **1** to hold the Sword.
-4. Stand next to a Zombie and click. Output shows `[SwordInput] swing` and `[CombatSword] <YourName> hit Zombie: 40 HP left`. Click far from every Zombie: `[CombatSword] <YourName> swung and missed`.
+4. Stand next to a Zombie and click. Output shows `[SwordInput] swing` and `[CombatSword] <YourName> hit Zombie: 40 HP left`. The health drops when the blade comes down, not on the click. Click far from every Zombie: `[CombatSword] <YourName> swung and missed`.
 5. Hit the same Zombie 3 times. Output shows `[EnemyNPCs] <YourName> killed a Zombie: +10 Coins, now 10` (more if you already had Coins). About 5 seconds later: `[EnemyNPCs] spawned a Zombie at ...`.
-6. Let a Zombie touch you. Output shows `[EnemyNPCs] a Zombie hit <YourName>: 90 HP left`. For the first 10 seconds after you spawn, the Baseplate's spawn shield (a ForceField) blocks the damage: the number stays at `100`.
+6. Let a Zombie come close. It turns red, then Output shows `[EnemyNPCs] a Zombie hit <YourName>: 90 HP left`. Step away while it is red: `[EnemyNPCs] a Zombie missed <YourName>`, and no health is lost. For the first 10 seconds after you spawn, the Baseplate's spawn shield (a ForceField) blocks the damage: the number stays at `100`.
 7. Click as fast as you can for 5 seconds. Output shows `[SwordInput] swing` about twice a second, not on every click.
 8. If AntiCheat is installed: Output has **no** yellow `[AntiCheat]` line with `Combat` or `RemoteRate:SwordSwing` in it.
 
@@ -348,7 +386,9 @@ What it does: `Activated` fires on every click while the player holds the Sword.
 |---|---|---|
 | The client sends `"SwordSwing", zombie, 20` (a target or damage) | The client sends only `"SwordSwing"` | A cheater can send any target and any damage. The server finds the target and knows the damage. |
 | `Net.FireServer("SwordSwing")` on every click | Skip clicks within `SWING_COOLDOWN` on the client (`lastSwing`) | Fast clicks go over the remote's `rate`. AntiCheat flags `RemoteRate:SwordSwing`, then takes HARD action. |
-| `sword.Handle.Touched` deals the damage | The distance check in `SwordSwing` | Touched misses fast swings and can be faked. The server checks the real distance. |
+| `TakeDamage` as soon as the click or the attack range is seen | Wait `SWING_HIT_AT` / `ATTACK_HIT_AT`, then check the reach again and deal the damage | The enemy would lose health while the arm is still going up, and nobody could step away. |
+| Picking the target when the swing starts | Pick it when the blade arrives (`landSwing`) | The target may have walked away, or another enemy may have stepped in. |
+| `sword.Handle.Touched` deals the damage | The distance check in `landSwing` | Touched misses fast swings and can be faked. The server checks the real distance. |
 | `humanoid:TakeDamage(10)` on a player alone | `Combat.RegisterDamage(humanoid, 10)` right before it | AntiCheat flags every health drop it was not told about (reason `Combat`). With `AntiCheat.Enforce` on it kicks the player. |
 | Two hits on one player in the same moment | One hit at most every `HURT_GAP` seconds (`hurtPlayer`) | `RegisterDamage` remembers only the last amount. A second drop in the same moment is flagged `Combat`. |
 | `Instance.new("Tool")` or a Tool from the Toolbox put in the Backpack | `Tool.Create("Sword", ...)` | Untracked Tools are flagged `Backpack` (and destroyed once enforcing is on). |
@@ -360,6 +400,8 @@ What it does: `Activated` fires on every click while the player holds the Sword.
 
 - More Zombies, or other places: add or change the `Vector3` values in `SPAWN_POINTS` (`y = 4` stands on the Baseplate).
 - Harder or easier: change `ENEMY_HEALTH`, `ENEMY_SPEED`, `ATTACK_DAMAGE`, `ATTACK_COOLDOWN` (EnemyNPCs) or `SWORD_DAMAGE`, `HIT_RANGE`, `SWING_COOLDOWN` (CombatSword). Bigger reward: `KILL_REWARD`.
+- Your own attack animation: set `SWING_HIT_AT` or `ATTACK_HIT_AT` to the moment the weapon touches the target in it (its `Hit` marker), divided by the speed you play it at. Keep `SWING_HIT_AT` below `SWING_COOLDOWN`. For Zombies, play it at the start of `attack` in place of the red color: `GaxiaServer.Anim.Play(...)` ([effects-and-feel](effects-and-feel.md)).
+- Arrows, bullets, thrown bombs: the same rule. The damage lands after the flight time the player sees.
 - Your own enemy model: put a Model named `Zombie` in **ServerStorage**. It needs a part named `HumanoidRootPart` and a `Humanoid`. Every part must be unanchored and welded to `HumanoidRootPart` (select the model, uncheck **Anchored**). In `buildEnemy`, replace the lines from `local model = Instance.new("Model")` to `humanoid.HipHeight = 2` with:
   ```lua
   -- fragment
@@ -369,6 +411,7 @@ What it does: `Activated` fires on every click while the player holds the Sword.
   local root, humanoid = model:FindFirstChild("HumanoidRootPart") :: BasePart, model:FindFirstChildOfClass("Humanoid") :: Humanoid
   model:PivotTo(CFrame.new(position))
   ```
+  A normal rig's `HumanoidRootPart` is invisible, so the red wind-up does not show on it: play an attack animation in `attack` instead (the point above).
 - Enemies that walk around walls: the optional `AI` package follows a target with pathfinding (`GaxiaServer.AI.Follow`, see [API: AI](../api/AI.md)).
 - Only owners get the Sword: give it from saved items instead ([items-and-inventory](items-and-inventory.md), Step 3).
 - Show Coins on the leaderboard: [currency-and-leaderstats](currency-and-leaderstats.md). Swing sounds and hit effects: [effects-and-feel](effects-and-feel.md).
