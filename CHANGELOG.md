@@ -34,6 +34,13 @@ this framework uses a single rolling version until a public release cut.
 - `Loot.Roll`: an item listed twice with `Pity` counts one miss per roll (it counted two), and when two pity items are
   due on the same roll the most overdue one drops first. Tables with one pity item behave as before.
 
+### Changed — melee damage in the combat playbook lands when the weapon reaches the target
+
+- `playbooks/game/combat-and-npcs.md`: the Sword and the Zombies dealt their damage as soon as the attack
+  started. The server now waits for the wind-up and the swing (`SWING_HIT_AT`, `ATTACK_HIT_AT`), then checks
+  the reach again: whoever stepped away, or an attacker who died or put the Sword away, changes the result.
+  The Sword plays Roblox's slash and a Zombie turns red before it hits. No package changed.
+
 ### Fixed — ragdoll works on Avatar Joint Upgrade characters
 
 - `Ragdoll.Enable` looked only for `Motor6D`. On an Avatar Joint Upgrade rig (`AnimationConstraint` joints;
