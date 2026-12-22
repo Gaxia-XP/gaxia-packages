@@ -40,8 +40,7 @@ const SHARED = 'src/ReplicatedStorage/__GaxPkgs'
 const EXEMPT = [
   /\/(Packages|ServerPackages)\//, // Wally-installed libraries (Observers, ProfileStore)
   /\/Shared\/(Promise|Signal|Trove|Spring)\.lua$/,
-  /\/Shared\/(Janitor|Component)\//,
-  /\/Shared\/(Maid|ComponentLegacy)\.lua$/,
+  /\/Shared\/Component\//,
 ]
 // Lib modules that are framework utilities, not services (no Define required).
 const LIB_UTILITIES = new Set(['ServiceLifecycle', 'EffectiveConfig'])
@@ -59,7 +58,7 @@ const DYNAMIC_ALLOW = [
   [/\/Client\/CameraController\.lua$/, /^pointerModule$/], // Client/Pointer when its optional package is installed
 ]
 // Never required at the top of a Lib/AntiCheat module (side effects or deprecated).
-const KEEP_LAZY = /(ProfileStore|PerformanceMonitor|Maid|Janitor|ComponentLegacy|ReplicatedState)$/
+const KEEP_LAZY = /(ProfileStore|PerformanceMonitor|ReplicatedState)$/
 // Calls allowed at module top level (pure: they create values, not effects).
 const PURE_GLOBAL_CALLS = new Set(['require', 'setmetatable', 'typeof', 'type', 'tostring', 'tonumber', 'select', 'newproxy', 'assert'])
 const PURE_NAMESPACES = new Set(['table', 'math', 'string', 'utf8', 'buffer', 'bit32', 'Vector3', 'Vector2', 'CFrame', 'Color3',

@@ -993,20 +993,4 @@ Gaxia.TestRunner.Expect(actual: any): Expectation   → TestRunner.md
 Gaxia.TestRunner.Suite(name: string, build: (suite: Suite) -> ()): Result   → TestRunner.md
 Gaxia.TestRunner.RunAll(suites: { (suite: Suite) -> () }): { Result }   → TestRunner.md
 Gaxia.MockPlayer.new(opts: MockPlayerOpts?): MockPlayerObj   → MockPlayer.md
-Gaxia.Maid.new(): Maid   → Maid.md
-Gaxia.Maid:GiveTask(task: Task): Task   → Maid.md
-Gaxia.Maid:GiveBindToRenderStep(name: string, priority: number, fn: (dt: number) -> ()): ()   → Maid.md
-Gaxia.Maid:DoCleaning(): ()   → Maid.md
-Gaxia.Maid:Destroy(): ()   → Maid.md
-Gaxia.Janitor.new(): Janitor   → Janitor.md
-Gaxia.Janitor.Is(object: any): boolean   → Janitor.md
-Gaxia.Janitor:AddObject<T, A...>(constructor: {new: (A...) -> T}, methodName: BooleanOrString?, index: any?, ...: A...): T   → Janitor.md
-Gaxia.Janitor:AddPromise<T...>(promiseObject: Promise<T...>, index: unknown?): Promise<T...>   → Janitor.md
-Private:RemoveNoClean(index: any): Janitor   → Janitor.md
-Gaxia.Janitor:RemoveList(...: any): Janitor   → Janitor.md
-Gaxia.Janitor:RemoveListNoClean(...: any): Janitor   → Janitor.md
-Gaxia.Janitor:GetAll(): {[any]: any}   → Janitor.md
-Gaxia.Janitor:Destroy(): ()   → Janitor.md
-Gaxia.Janitor:LinkToInstances(...: Instance): Janitor   → Janitor.md
-Gaxia.ComponentLegacy.Bind(tag: string, handlers: Handlers): Binding   → ComponentLegacy.md
 ```

@@ -716,26 +716,6 @@ local Packages: Types.PackageManifest = {
 			Replicated = { "Shared/MockPlayer" },
 			Requires = {},
 		},
-
-		-- ── Deprecated ───────────────────────────────────────
-		{
-			Name = "Maid", Category = "Deprecated",
-			Description = "Deprecated: use Trove (always installed).",
-			Replicated = { "Shared/Maid" },
-			Requires = {},
-		},
-		{
-			Name = "Janitor", Category = "Deprecated",
-			Description = "Deprecated: use Trove (always installed).",
-			Replicated = { "Shared/Janitor" },
-			Requires = { "Promise" },
-		},
-		{
-			Name = "ComponentLegacy", Category = "Deprecated",
-			Description = "Deprecated: use Component.",
-			Replicated = { "Shared/ComponentLegacy" },
-			Requires = {},
-		},
 	},
 }
 

@@ -182,7 +182,7 @@ Keep the `: PlaytimeConfig` annotation on the local: it types GaxiaServer.Config
 | The module body only defines things: requires, constants, tables, `Signal.new()`, functions. No `:Connect`, `Instance.new`, `task.spawn` or loops at the top level. [R4] | Requiring a service must never start it. |
 | Every `require` is at the top, with a static path: `require(script.Parent.X)`, `require(Shared.Signal)`. Never inside a function, never through `WaitForChild` or a variable. [R3, R6] | `packages.mjs` reads requires to build each package's `Requires`. |
 | Never require a loader (`__GaxPkgs`, `__GaxPkgs_Server`) and never `require(...) :: any`. [R1, R2] | Require the module you use, typed. |
-| Never require `ProfileService`, `PerformanceMonitor`, `Maid`, `Janitor`, `ComponentLegacy` or `ReplicatedState` at the top of a Lib module. Use `Trove` instead of Maid or Janitor. [R7] | They have side effects or are deprecated. |
+| Never require `ProfileService`, `PerformanceMonitor` or `ReplicatedState` at the top of a Lib module. [R7] | They have side effects. |
 | `Lifecycle.Define(...)` is the last statement before `return`, and every Lib service has one. [R5, R11] | Define wraps every function defined above it. |
 | `Name` is in `Types.ServiceName`, `LIB_KEY_MAP` and `GaxiaServerPackage`. [R9] | The scaffold did this. |
 | `Needs` lists only modules whose Init must run before yours. Each one is a top-level required local. [R10] | A service you only call later starts by itself on its first call. |

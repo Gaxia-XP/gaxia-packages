@@ -65,7 +65,7 @@ To add a server service, follow [add a service](add-a-service.md). To add a dete
 | R4 | A module body only defines things (requires, constants, tables, `Signal.new()`, functions). Connections, instances, threads and loops go in `Init` / `Start`. |
 | R5 | `Lifecycle.Define(...)` is the last statement before `return`. Detectors never call Define. |
 | R6 | No `require` inside a function (a few deliberate lazy loads are allow-listed in the tool). |
-| R7 | Never require `ProfileService`, `PerformanceMonitor`, `Maid`, `Janitor`, `ComponentLegacy` or `ReplicatedState` at the top of a Lib/AntiCheat module. |
+| R7 | Never require `ProfileService`, `PerformanceMonitor` or `ReplicatedState` at the top of a Lib/AntiCheat module. |
 | R8 | Index typed Config sections directly: `Config.Vault.DefaultCapacity`, never `(Config.Vault or {})`. |
 | R9 | `Types.ServiceName`, the `Name` in each `Lifecycle.Define(...)`, `LIB_KEY_MAP` and the `GaxiaServerPackage` fields list the same keys. |
 | R10 | Each entry of `Needs` is a module required at the top of the file. List only modules whose Init must run first. |

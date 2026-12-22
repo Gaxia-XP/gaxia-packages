@@ -8,6 +8,30 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Removed — Maid and Janitor
+
+- **Breaking for games that still use them:** `Gaxia.Maid` and `Gaxia.Janitor` are gone, with their packages
+  (`Maid`, `Janitor`), the files `Shared/Maid.lua` and `Shared/Janitor/`, and their API pages. Both were
+  deprecated in favour of `Trove` (always installed); the framework itself no longer used either. After this
+  update, `Gaxia.Maid` and `Gaxia.Janitor` are `nil` and `require(...__GaxPkgs.Shared.Maid)` errors.
+- Move game code to `Gaxia.Trove`: `Maid.new` / `Janitor.new` → `Trove.new`; `maid:GiveTask(x)` /
+  `jan:Add(x)` → `trove:Add(x)`; `maid:GiveTask(sig:Connect(fn))` → `trove:Connect(sig, fn)`;
+  `maid:GiveBindToRenderStep(name, prio, fn)` → `trove:BindToRenderStep(name, prio, fn)`;
+  `maid:DoCleaning()` / `jan:Cleanup()` → `trove:Clean()`; `:Destroy()` → `trove:Destroy()`. Janitor's named
+  indexes have no Trove equivalent: keep the object in a variable and call `trove:Remove(obj)`. Trove does not
+  clean in LIFO order (MANUAL §5.2).
+- Games get this change only after the Gaxia bundle of gaxia-rbx-tools is rebuilt and installed.
+
+### Removed — ComponentLegacy
+
+- **Breaking for games that still use it:** `Gaxia.ComponentLegacy` is gone, with its package (`ComponentLegacy`),
+  the file `Shared/ComponentLegacy.lua` and its API page. It was deprecated in favour of `Gaxia.Component`
+  (sleitnick/Component); nothing in the framework used it. After this update `Gaxia.ComponentLegacy` is `nil`.
+- Move game code to `Gaxia.Component`: a `ComponentLegacy.Bind(tag, { Added, Removed })` becomes
+  `Component.new({ Tag = tag })` with the `Added` work in `:Start()` and the `Removed` work in `:Stop()`; the
+  instance is `self.Instance` and per-instance state goes on `self`. See playbooks/api/Component.md.
+- Games get this change only after the Gaxia bundle of gaxia-rbx-tools is rebuilt and installed.
+
 ### Added — camera rig, `Pointer`, and Placement areas, zones, Move and a client side
 
 - New package `Pointer` (`Gaxia.Pointer`, client): `Tap`, `DragStart`, `Drag`, `DragEnd`, `Zoom` (wheel and pinch) and
