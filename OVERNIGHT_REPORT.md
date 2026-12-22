@@ -1,7 +1,7 @@
 # Overnight Report — verify the relayed gaxia-packages bug report
 Status: SUCCESS · ✅0 merged · ⏸0 parked · ❌0 tests fail (no code changed)
 2026-12-22 · checked: upstream/master 63f1a7c · session: 20261222-232859-407513720
-Shutdown: pending
+Shutdown: handed to 20261222-232908-2879311160 20261222-232923-113383641
 
 ## Scope
 Verify a bug report relayed from another session, then ship-it-and-shutdown. No fixes were asked for.
