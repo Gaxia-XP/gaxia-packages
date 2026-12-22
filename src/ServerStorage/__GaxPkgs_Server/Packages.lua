@@ -250,7 +250,8 @@ local Packages: Types.PackageManifest = {
 			Name = "Placement", Category = "Gameplay & world", Boot = true,
 			Description = "Grid building placement for tycoons, base builders and farms.",
 			Server = { "Lib/PlacementService" },
-			Requires = { "Data" },
+			Replicated = { "Shared/PlacementRules", "Client/PlacementClient" },
+			Requires = { "Data", "Pointer" },
 		},
 		{
 			Name = "Visit", Category = "Gameplay & world", Boot = true,
@@ -413,8 +414,14 @@ local Packages: Types.PackageManifest = {
 		},
 		{
 			Name = "Camera", Category = "Client systems",
-			Description = "Camera shake and FOV tweens.",
-			Replicated = { "Client/CameraController" },
+			Description = "Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom.",
+			Replicated = { "Client/CameraController", "Shared/CameraRigMath" },
+			Requires = {},
+		},
+		{
+			Name = "Pointer", Category = "Client systems",
+			Description = "Tap, drag and pinch/wheel zoom for mouse and touch, with grabbers.",
+			Replicated = { "Client/Pointer", "Shared/PointerGestures" },
 			Requires = {},
 		},
 		{

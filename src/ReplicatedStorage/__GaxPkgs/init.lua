@@ -67,6 +67,9 @@ export type GaxiaPackage = {
 	GuiCodec   : typeof(require(script.Shared.GuiCodec)),
 	Round      : typeof(require(script.Shared.Round)),
 	Jecs       : typeof(require(script.Shared.Jecs)),
+	PlacementRules  : typeof(require(script.Shared.PlacementRules)),
+	PointerGestures : typeof(require(script.Shared.PointerGestures)),
+	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
 
 	-- ── Shared/Util ──
 	Util : {
@@ -117,6 +120,8 @@ export type GaxiaPackage = {
 	Tooltip  : typeof(require(script.Client.TooltipSystem)),
 	Cutscene : typeof(require(script.Client.CutsceneSystem)),
 	Prompt   : typeof(require(script.Client.PromptManager)),
+	Pointer  : typeof(require(script.Client.Pointer)),
+	Placement : typeof(require(script.Client.PlacementClient)),
 
 	-- ── Convenience helpers ──
 	Tween : (instance: Instance, info: TweenInfo, props: { [string]: any }) -> Tween,
@@ -145,6 +150,8 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Tooltip      = "TooltipSystem",
 	Cutscene     = "CutsceneSystem",
 	Prompt       = "PromptManager",
+	Pointer      = "Pointer",
+	Placement    = "PlacementClient",
 }
 
 -- Maps short shared-side keys to their full ModuleScript names. Lets callers

@@ -1,0 +1,9 @@
+{
+  "description": "(camera-rig) CameraRigMath (base distance, pan studs, clamp, look-at) and the live rig: Scriptable at the zoom distance, pan clamped to Bounds, zoom clamped, ViewWidth framing, shake while running, StopRig restores the camera",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Rig] ok", "world": "client:Player1" }],
+  "notPrints": ["[Rig] FAIL"]
+}

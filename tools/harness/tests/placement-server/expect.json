@@ -1,0 +1,6 @@
+{
+  "description": "(placement-server) old saves load as Main and Rebuild fires them once, Move keeps the id and a failed Move changes nothing, RemoveArea hides placements and keeps them saved, and the Placement_<UserId> state container follows every change and is removed on leave; Rebuild writes the container when AssignPlot ran before the data loaded",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[PlacementServer] ok" }]
+}

@@ -372,16 +372,34 @@ GaxiaServer.Interaction.Register(target: Instance, config: InteractionConfig): H
 GaxiaServer.Placement.SnapToGrid(worldPos: Vector3, cellSize: number, origin: Vector3?): Vector3   → Placement.md
 GaxiaServer.Placement.WorldToCell(plot: Plot, worldPos: Vector3): (number, number)   → Placement.md
 GaxiaServer.Placement.CellToWorld(plot: Plot, gx: number, gz: number, footprint: Vector2?): Vector3   → Placement.md
+GaxiaServer.Placement.AssignArea(player: Player, name: string, area: Area): ()   → Placement.md
+GaxiaServer.Placement.RemoveArea(player: Player, name: string): ()   → Placement.md
+GaxiaServer.Placement.GetAreas(player: Player): { [string]: Area }   → Placement.md
 GaxiaServer.Placement.AssignPlot(player: Player, plot: Plot): ()   → Placement.md
 GaxiaServer.Placement.GetPlot(player: Player): Plot?   → Placement.md
 GaxiaServer.Placement.DefineObject(objectId: string, def: ObjectDef): ()   → Placement.md
-GaxiaServer.Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?): (boolean, string)   → Placement.md
-GaxiaServer.Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?): (string?, string?)   → Placement.md
+GaxiaServer.Placement.CanPlace(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)   → Placement.md
+GaxiaServer.Placement.Place(player: Player, objectId: string, gx: number, gz: number, rot: number?, area: string?): (string?, string?)   → Placement.md
+GaxiaServer.Placement.Move(player: Player, id: string, gx: number, gz: number, rot: number?, area: string?): (boolean, string?)   → Placement.md
 GaxiaServer.Placement.Remove(player: Player, placementId: string): boolean   → Placement.md
 GaxiaServer.Placement.GetPlacements(player: Player): { Placement }   → Placement.md
 GaxiaServer.Placement.Rebuild(player: Player): number   → Placement.md
 GaxiaServer.Placement.OnPlace : Signal<Player, Placement>   → Placement.md
-GaxiaServer.Placement.OnRemove : Signal<Player, Placement>   → Placement.md
+GaxiaServer.Placement.OnRemove : Signal<Player, Placement, string>   → Placement.md
+GaxiaServer.Placement.OnMove : Signal<Player, Placement, Placement>   → Placement.md
+Gaxia.PlacementRules.Footprint(def: ObjectDef?, rot: number): (number, number)   → Placement.md
+Gaxia.PlacementRules.Check(state: RulesState, objectId: string, area: string, gx: number, gz: number, rot: number, ignoreId: string?): (boolean, string)   → Placement.md
+Gaxia.PlacementRules.CellToWorld(area: Area, gx: number, gz: number, fw: number, fd: number, rot: number): CFrame   → Placement.md
+Gaxia.PlacementRules.WorldToCell(area: Area, worldPos: Vector3): (number, number)   → Placement.md
+Gaxia.Placement.GetAreas(): { [string]: Area }   → Placement.md
+Gaxia.Placement.GetPlacements(): { Placement }   → Placement.md
+Gaxia.Placement.CanPlace(objectId: string, gx: number, gz: number, rot: number?, area: string?, ignoreId: string?): (boolean, string)   → Placement.md
+Ghost.new(opts: GhostOptions): Ghost   → Placement.md
+Ghost:Rotate(): ()   → Placement.md
+Ghost:SetCell(area: string, gx: number, gz: number): ()   → Placement.md
+Ghost:Get(): (string, number, number, number, boolean, string)   → Placement.md
+Ghost:Destroy(): ()   → Placement.md
+Gaxia.Placement.Changed : Signal<()>   → Placement.md
 GaxiaServer.Visit.Start(visitor: Player, hostUserId: number): boolean   → Visit.md
 GaxiaServer.Visit.End(visitor: Player): ()   → Visit.md
 GaxiaServer.Visit.IsVisiting(visitor: Player): boolean   → Visit.md
@@ -636,6 +654,33 @@ Gaxia.Camera.GetCamera(): Camera   → Camera.md
 Gaxia.Camera.Shake(intensity: number, duration: number): ()   → Camera.md
 Gaxia.Camera.SetFOV(fov: number, duration: number?): ()   → Camera.md
 Gaxia.Camera.ResetFOV(duration: number?): ()   → Camera.md
+Gaxia.Camera.StartRig(config: RigConfig): ()   → Camera.md
+Gaxia.Camera.StopRig(): ()   → Camera.md
+Gaxia.Camera.IsRigRunning(): boolean   → Camera.md
+Gaxia.Camera.Pan(screenDelta: Vector2): ()   → Camera.md
+Gaxia.Camera.SetFocus(v: Vector3): ()   → Camera.md
+Gaxia.Camera.GetFocus(): Vector3   → Camera.md
+Gaxia.Camera.SetZoom(z: number): ()   → Camera.md
+Gaxia.Camera.GetZoom(): number   → Camera.md
+Gaxia.CameraRigMath.BaseDistance(viewWidth: number, fovDeg: number, aspect: number): number   → Camera.md
+Gaxia.CameraRigMath.PanStuds(screenDelta: Vector2, distance: number, fovDeg: number, viewportY: number, pitchDeg: number): Vector2   → Camera.md
+Gaxia.CameraRigMath.Clamp(focus: Vector3, bounds: Bounds): Vector3   → Camera.md
+Gaxia.CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: number, distance: number): CFrame   → Camera.md
+Gaxia.Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()   → Pointer.md
+Gaxia.Pointer.Claim(name: string): ()   → Pointer.md
+Gaxia.Pointer.Configure(opts: PointerOptions): ()   → Pointer.md
+Gaxia.Pointer.SetEnabled(on: boolean): ()   → Pointer.md
+Gaxia.Pointer.IsEnabled(): boolean   → Pointer.md
+Gaxia.Pointer.ToWorldPlane(screenPos: Vector2, y: number): Vector3?   → Pointer.md
+Gaxia.Pointer.Raycast(screenPos: Vector2, params: RaycastParams?): RaycastResult?   → Pointer.md
+Gaxia.PointerGestures.new(dragPixels: number, tapSeconds: number): Tracker   → Pointer.md
+Tracker.SetLimits(self: Tracker, dragPixels: number, tapSeconds: number): ()   → Pointer.md
+Tracker.Begin(self: Tracker, pos: Vector2, t: number, owner: string?): { GestureEvent }   → Pointer.md
+Tracker.Move(self: Tracker, pos: Vector2, t: number): { GestureEvent }   → Pointer.md
+Tracker.End(self: Tracker, pos: Vector2, t: number): { GestureEvent }   → Pointer.md
+Tracker.Claim(self: Tracker, owner: string, pos: Vector2): { GestureEvent }   → Pointer.md
+Tracker.CancelForPinch(self: Tracker): { GestureEvent }   → Pointer.md
+Tracker.SetFingers(self: Tracker, n: number): ()   → Pointer.md
 Gaxia.Sound.Preload(soundIds: { string }): ()   → Sound.md
 Gaxia.Sound.Play(soundId: string, props: SoundProps?): Sound   → Sound.md
 Gaxia.Sound.PlayOnce(soundId: string, props: SoundProps?): ()   → Sound.md

@@ -1,0 +1,13 @@
+{
+  "description": "(placement-client) Gaxia.Placement on the client: GetAreas/GetPlacements match the server (a yawed area with zones), Changed fires after a Place, client CanPlace agrees with server CanPlace on every cell of both areas for three objects at rot 0 and 90 ([Agree]), and the ghost: outside zone, valid, Rotate, MoveId ignores its own cells, ExtraCheck reason, Hover and owned Drag move it, Destroy removes its part",
+  "players": 1,
+  "seconds": 8,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    { "contains": "[ClientView] ok", "world": "client:Player1" },
+    { "contains": "[Agree] ok", "world": "client:Player1" },
+    { "contains": "[Ghost] ok", "world": "client:Player1" }
+  ],
+  "notPrints": ["FAIL"]
+}

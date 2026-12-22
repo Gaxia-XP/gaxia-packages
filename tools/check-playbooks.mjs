@@ -217,7 +217,7 @@ function typeCheck(file, placed, dir, v2) {
     // errors: <abs> [game/...](l,c): TypeError: msg     lints: <rel>(l,c): Lint: msg
     const m = /^(.+?\.lua)(?: \[[^\]]*\])?\((\d+),(\d+)\): (\w+): (.*)$/.exec(line)
     if (!m) continue
-    const target = path.resolve(dir, m[1])
+    const target = path.resolve(dir, m[1]).replace(/^[a-z]:/, (d) => d.toUpperCase()) // luau-lsp prints c:\ on Windows
     const b = placed.find((x) => x.abs === target)
     if (!b) continue
     const mdLine = b.start + 1 + Number(m[2]) - 1 - b.offset
