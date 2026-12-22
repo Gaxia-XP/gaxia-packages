@@ -97,7 +97,8 @@ function LevelSystem.GetXPToNext(player: Player): number
 end
 
 function LevelSystem.AddXP(player: Player, amount: number): ()
-	if amount == nil or amount <= 0 then return end
+	-- NaN fails both comparisons; NaN or inf would never leave the level-up loop below.
+	if amount == nil or not (amount > 0 and amount < math.huge) then return end
 	local prof = ensureFields(player)
 	if not prof then return end -- profile not loaded — silent no-op
 	prof.Experience = prof.Experience + amount

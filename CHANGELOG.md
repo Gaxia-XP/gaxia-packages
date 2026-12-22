@@ -8,6 +8,17 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Fixed — bad counts, full caps and long shields
+
+- `Inventory.Remove` refuses a `count` below 1 or NaN. Before, a negative count added to the stack and
+  NaN removed all of it.
+- A trade that would take an item or a currency over its cap (`Inventory.MaxItemCount`,
+  `Economy.MaxBalance`) is now refused before anything moves (`Confirm` returns "A has no room" or
+  "B has no room"). Before, it succeeded and the excess was destroyed.
+- New `Item.GetMaxItemCount()`.
+- `Level.AddXP` ignores NaN and infinite amounts. Before, it looped forever.
+- `Raid.Resolve` no longer replaces a longer shield on the defender with the shorter revenge shield.
+
 ### Fixed — ragdoll works on Avatar Joint Upgrade characters
 
 - `Ragdoll.Enable` looked only for `Motor6D`. On an Avatar Joint Upgrade rig (`AnimationConstraint` joints;

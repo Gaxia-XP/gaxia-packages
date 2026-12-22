@@ -27,7 +27,7 @@ local Inventory = GaxiaServer.Inventory
 - `Inventory.Add(player: Player, itemId: string, opts: AddOpts?): (string?, string?)`
   Add an item: returns the instance id (a new one, or the stack's), or nil and "data not loaded" while the player's data is not loaded (nothing is added).
 - `Inventory.Remove(player: Player, instanceId: string, count: number?): boolean`
-  Remove a whole instance, or `count` from a stack. False when there is no such instance or the player's data is not loaded.
+  Remove a whole instance, or `count` from a stack. False when there is no such instance, `count` is below 1 or NaN, or the player's data is not loaded.
 - `Inventory.Get(player: Player, instanceId: string): Instance_?`
 - `Inventory.List(player: Player): { Instance_ }`
 - `Inventory.GetByItemId(player: Player, itemId: string): { Instance_ }`

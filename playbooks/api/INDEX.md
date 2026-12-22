@@ -183,6 +183,7 @@ GaxiaServer.Economy.Transfer(from: Player, to: Player, currency: string, amount:
 GaxiaServer.Economy.GetMaxTransaction(): number   → Economy.md
 GaxiaServer.Economy.GetMaxBalance(): number   → Economy.md
 GaxiaServer.Economy.OnTransaction : Signal<Player, string, number, number, TransactionKind>   → Economy.md
+GaxiaServer.Item.GetMaxItemCount(): number   → Item.md
 GaxiaServer.Item.Give(player: Player, itemId: string, count: number?): (boolean, number?)   → Item.md
 GaxiaServer.Item.Remove(player: Player, itemId: string, count: number?): boolean   → Item.md
 GaxiaServer.Item.Has(player: Player, itemId: string, count: number?): boolean   → Item.md
