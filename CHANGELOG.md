@@ -8,6 +8,15 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Fixed — money lost at a full balance, negative trade removals
+
+- `Economy.Transfer` into a balance that would pass `Economy.MaxBalance` now returns `false` and moves
+  nothing. Before, it returned `true`, took the money from the sender and dropped the excess.
+- `Raid.Resolve` steals no more than the attacker can hold (`loot` is that amount, possibly 0). Before,
+  the defender lost the full loot and what did not fit was destroyed.
+- `Trade.RemoveItem` and `Trade.RemoveCurrency` refuse a count below 1 or NaN. Before, a negative count
+  raised the offer and NaN removed all of it.
+
 ### Fixed — bad counts, full caps and long shields
 
 - `Inventory.Remove` refuses a `count` below 1 or NaN. Before, a negative count added to the stack and

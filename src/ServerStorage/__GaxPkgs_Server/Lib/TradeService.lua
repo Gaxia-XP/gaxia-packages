@@ -108,11 +108,15 @@ function TradeService.AddItem(player: Player, tradeId: string, itemId: string, c
 	return true, "ok"
 end
 
--- Takes count of itemId off the player's side (all of it when count is nil). Any change un-confirms BOTH sides (IsConfirmed is false again): both players must Confirm again after it.
+-- Takes count of itemId off the player's side (all of it when count is nil; refused below 1 or NaN). Any change un-confirms BOTH sides (IsConfirmed is false again): both players must Confirm again after it.
 function TradeService.RemoveItem(player: Player, tradeId: string, itemId: string, count: number?): (boolean, string)
 	local trade, offer = sideOf(tradeId, player)
 	if not trade or not offer or not offer.items[itemId] then
 		return false, "not offered"
+	end
+	-- A negative count would raise the offer, and NaN would take all of it.
+	if count ~= nil and not (type(count) == "number" and count >= 1) then
+		return false, "bad count"
 	end
 	if count and count < offer.items[itemId] then
 		offer.items[itemId] -= math.floor(count)
@@ -136,11 +140,15 @@ function TradeService.AddCurrency(player: Player, tradeId: string, currency: str
 	return true, "ok"
 end
 
--- Takes amount of currency off the player's side (all of it when amount is nil). Any change un-confirms BOTH sides (IsConfirmed is false again): both players must Confirm again after it.
+-- Takes amount of currency off the player's side (all of it when amount is nil; refused below 1 or NaN). Any change un-confirms BOTH sides (IsConfirmed is false again): both players must Confirm again after it.
 function TradeService.RemoveCurrency(player: Player, tradeId: string, currency: string, amount: number?): (boolean, string)
 	local trade, offer = sideOf(tradeId, player)
 	if not trade or not offer or not offer.currencies[currency] then
 		return false, "not offered"
+	end
+	-- A negative amount would raise the offer, and NaN would take all of it.
+	if amount ~= nil and not (type(amount) == "number" and amount >= 1) then
+		return false, "bad amount"
 	end
 	if amount and amount < offer.currencies[currency] then
 		offer.currencies[currency] -= math.floor(amount)

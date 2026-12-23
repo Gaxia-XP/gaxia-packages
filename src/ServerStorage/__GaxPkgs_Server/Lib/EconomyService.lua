@@ -235,14 +235,18 @@ function EconomyService.Set(player: Player, currency: string, amount: number): b
 	return ok
 end
 
--- Atomic transfer between two players. Spend from sender first; only credit
--- recipient if Spend succeeded so failure can't duplicate currency.
+-- Atomic transfer between two players.
+-- Returns false and moves nothing when the sender is short, or the amount would take the
+-- recipient over Economy.MaxBalance.
 function EconomyService.Transfer(from: Player, to: Player, currency: string, amount: number): boolean
 	if not checkTarget("Transfer", from, currency, 1) then return false end
 	if not checkTarget("Transfer", to, currency, 1) then return false end
 	if from == to then return false end
 	local amt = checkAmount("Transfer", amount, 1)
 	if not amt then return false end
+	-- Add stops at the cap and still reports success, so what would not fit is refused before the debit.
+	local held = readBalance("Transfer", to, currency, 1)
+	if not held or held + amt > maxBalance() then return false end
 	if not EconomyService.Spend(from, currency, amt) then return false end
 	if not EconomyService.Add(to, currency, amt) then
 		-- Recipient credit failed (e.g. profile not loaded) — refund sender to keep totals conserved.

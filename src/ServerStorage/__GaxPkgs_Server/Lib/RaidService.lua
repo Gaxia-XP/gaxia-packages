@@ -198,6 +198,8 @@ function RaidService.Resolve(raidId: string, success: boolean): (boolean, RaidSu
 			raidGet("LootFraction"),
 			raidGet("MaxLoot")
 		), EconomyService.GetMaxTransaction()) -- Economy refuses amounts above its per-call limit
+		-- Add stops at Economy.MaxBalance, so steal no more than the attacker can hold.
+		cap = math.min(cap, math.floor(EconomyService.GetMaxBalance() - EconomyService.Get(attacker, currency)))
 		if cap > 0 then
 			-- Debit defender first; only keep it if the attacker credit lands.
 			-- NOTE: deliberately NO pet Coins multiplier here — raid loot is a

@@ -32,7 +32,7 @@ local Economy = GaxiaServer.Economy
 - `Economy.Set(player: Player, currency: string, amount: number): boolean`
   Admin override: sets an exact balance (a whole number from 0 to Economy.MaxBalance; skips the MaxTransaction limit). Any other amount is refused with a warning. Also repairs a corrupt (NaN/inf) saved balance, with a warning.
 - `Economy.Transfer(from: Player, to: Player, currency: string, amount: number): boolean`
-  Atomic transfer between two players. Spend from sender first; only credit recipient if Spend succeeded so failure can't duplicate currency.
+  Atomic transfer between two players. Returns false and moves nothing when the sender is short, or the amount would take the recipient over Economy.MaxBalance.
 - `Economy.GetMaxTransaction(): number`
   The largest amount one Add / Spend / Transfer accepts right now (Config Economy.MaxTransaction, or its runtime override).
 - `Economy.GetMaxBalance(): number`

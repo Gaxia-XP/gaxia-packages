@@ -188,7 +188,7 @@ Check it: press **Play**. Output shows `[StudioTestCoins] ready (Studio only)`, 
 - To show Gems too: change `{ "Coins" }` to `{ "Coins", "Gems" }`. Any new name works the same way.
 - To reward on touch, a timer or a quest instead: call `Economy.Add(player, "Coins", amount)` from that server code. Step 1 keeps the leaderboard right.
 - To set an exact balance (admin, reset): `Economy.Set(player, "Coins", 0)`. It skips the per-call limit; the amount must be a whole number from 0 to `MaxBalance` (anything else is refused with a warning).
-- To send Coins from one player to another: `Economy.Transfer(fromPlayer, toPlayer, "Coins", 100)`. It returns `false` and changes nothing if the sender cannot pay.
+- To send Coins from one player to another: `Economy.Transfer(fromPlayer, toPlayer, "Coins", 100)`. It returns `false` and changes nothing if the sender cannot pay, or the receiver would go over `Economy.MaxBalance`.
 - To log every change: `Economy.OnTransaction:Connect(function(player, currency, delta, newBalance, kind) ... end)`. `kind` is `"add"`, `"spend"`, `"set"` or `"transfer"`. A transfer fires `"spend"`/`"add"` first, then `"transfer"` for each player.
 - Limits: `Economy.MaxTransaction` (1,000,000 per call: a bigger `Add` / `Spend` / `Transfer` is refused, read it with `Economy.GetMaxTransaction()`) and `Economy.MaxBalance` (1,000,000,000; `Add` stops there, `Economy.GetMaxBalance()`). Change them at server start with `GaxiaServer.EConfig.Set("Economy.MaxTransaction", 5000000)`: see [config-and-flags](config-and-flags.md).
 - To show Coins in your own screen UI: [show-values-on-screen](show-values-on-screen.md).
