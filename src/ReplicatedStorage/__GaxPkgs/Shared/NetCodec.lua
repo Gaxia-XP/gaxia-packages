@@ -41,6 +41,9 @@ local TAG_VECTOR3: number = 10
 local TAG_BUFFER: number = 11
 local TAG_REF: number = 12
 
+-- The Decode error of an `instancesOnly` message whose Instance the receiver cannot see.
+NetCodec.MISSING_INSTANCE = "instance not visible to the receiver"
+
 -- Encode limits (the old obfuscator's): deeper or larger values error.
 local MAX_DEPTH: number = 32
 local MAX_NODES: number = 4096
@@ -57,6 +60,8 @@ export type DecodeLimits = {
 	maxTotalStringBytes: number?,
 	maxBufferBytes: number?,
 	allowRefs: boolean?, -- false: a message with refs is malformed (client → server)
+	-- Every ref a value uses must be an Instance; one that arrived nil errors with MISSING_INSTANCE.
+	instancesOnly: boolean?,
 }
 
 export type EncodeOptions = {
@@ -482,7 +487,15 @@ function NetCodec.Decode(
 				error("invalid ref", 0)
 			end
 			-- An Instance the receiver cannot see arrives as nil.
-			return refAt(messageRefs, index)
+			local value = refAt(messageRefs, index)
+			if limits and limits.instancesOnly then
+				if value == nil then
+					error(NetCodec.MISSING_INSTANCE, 0)
+				elseif typeof(value) ~= "Instance" then
+					error("ref is not an Instance", 0)
+				end
+			end
+			return value
 		end
 		error("unknown value tag", 0)
 	end

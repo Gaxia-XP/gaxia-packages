@@ -34,6 +34,11 @@ local NetCodec = Gaxia.NetCodec
 - `NetCodec.UnpackBatch(packed: any, packedRefs: any): { BatchRecord }`
   Splits a batch from PackBatch back into records, in order. Errors on a malformed batch (the server built it, so that means a bug or tampering).
 
+### Fields
+
+- `NetCodec.MISSING_INSTANCE = "instance not visible to the receiver"`
+  The Decode error of an `instancesOnly` message whose Instance the receiver cannot see.
+
 ### Types
 
 Exported types (use them in annotations: `local x: Module.TypeName`).
@@ -47,6 +52,8 @@ export type DecodeLimits = {
     maxTotalStringBytes: number?,
     maxBufferBytes: number?,
     allowRefs: boolean?, -- false: a message with refs is malformed (client → server)
+    -- Every ref a value uses must be an Instance; one that arrived nil errors with MISSING_INSTANCE.
+    instancesOnly: boolean?,
 }
 export type EncodeOptions = {
     key: number?, -- mask with this key (requires `nonce`)

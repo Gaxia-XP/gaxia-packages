@@ -112,7 +112,7 @@ Gaxia.NetProtocol.IsValidRequestId(value: any): boolean   → Core.NetProtocol.m
 Gaxia.NetProtocol.NewRequestCache(capacity: number?, ttlSeconds: number?): RequestCache   → Core.NetProtocol.md
 Gaxia.NetProtocol.GetCached(cache: RequestCache, requestId: string, now: number?): any   → Core.NetProtocol.md
 Gaxia.NetProtocol.PutCached(cache: RequestCache, requestId: string, value: any, now: number?): ()   → Core.NetProtocol.md
-Gaxia.NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)   → Core.NetProtocol.md
+Gaxia.NetProtocol.ValidatePayload(value: any, budgetName: string?, allowInstances: boolean?): (boolean, string?)   → Core.NetProtocol.md
 Gaxia.NetCodec.Encode(args: { [any]: any }, options: EncodeOptions?): (buffer, { any }?)   → Core.NetCodec.md
 Gaxia.NetCodec.MaxBytes(limits: DecodeLimits): number   → Core.NetCodec.md
 Gaxia.NetCodec.RefsBytes(list: { any }?): number   → Core.NetCodec.md

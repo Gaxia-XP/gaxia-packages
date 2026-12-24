@@ -82,6 +82,8 @@ export type RemoteOpts = {
 	reject: ((code: string) -> ...any)?,
 	-- Internal (definition API): exact positional argument count.
 	argumentCount: number?,
+	-- Internal (definition API): accept Instances from the client.
+	allowInstances: boolean?,
 	-- Net.DeclareEvent only: send this event through an UnreliableRemoteEvent
 	-- (no resend, no order, may be dropped). For effects that are fine to lose.
 	-- A message over about 900 bytes (counting the Roblox values it carries)
@@ -109,6 +111,13 @@ export type RpcContext = {
 -- checks server-side context (permission, ownership, state). A `mutation`
 -- endpoint must have `validate` and `concurrency = 1`; repeated request ids
 -- within 30 s run its handler once.
+-- By default a payload that carries any Roblox value is refused. With
+-- `allowInstances = true` it may carry Instances (as values, not table keys);
+-- `validate` is then required, because a client can send any Instance it can
+-- see: check that this player may use this one. An Instance the server has just
+-- destroyed usually still arrives, with Parent = nil: check in `handler` that it is
+-- still in place. A request whose Instance the server cannot see (one made on the
+-- client) is refused with code "SCHEMA" and raises no AntiCheat flag.
 export type RpcDefinition = {
 	schema: (payload: any) -> (boolean, ...any), -- a Gaxia.Guard check fits
 	handler: (context: RpcContext, payload: any) -> ...any,
@@ -118,6 +127,7 @@ export type RpcDefinition = {
 	burst: number?,
 	budget: string?,
 	concurrency: number?,
+	allowInstances: boolean?,
 }
 
 -- What Net.Client.Invoke returns: `{ ok = true, data = ... }` or `{ ok = false, code = "..." }`
@@ -387,10 +397,12 @@ local function validArgumentList(decoded: any): boolean
 end
 
 -- Server: decodes a client message (masked with the player's transport key,
--- with a nonce, no refs) against the endpoint's payload budget, refusing an
--- oversized buffer before reading it. Returns (ok, args, nonce).
-local function decodeInbound(key: number, name: string, data: any, refs: any, budgetName: string?): (boolean, { any }?, number?)
-	local budget = NetProtocol.GetBudget(budgetName)
+-- with a nonce, refs only for `allowInstances`) against the endpoint's payload
+-- budget, refusing an oversized buffer before reading it. Returns (ok, args,
+-- nonce), or (false, nil, nil, code) for a refusal that is not the client's fault.
+local function decodeInbound(key: number, name: string, data: any, refs: any, opts: RemoteOpts?): (boolean, { any }?, number?, string?)
+	local budget = NetProtocol.GetBudget(opts and opts.budget)
+	local allowInstances = opts ~= nil and opts.allowInstances == true
 	local limits: NetCodec.DecodeLimits = {
 		maxDepth = budget.maxDepth,
 		maxNodes = budget.maxNodes,
@@ -398,16 +410,20 @@ local function decodeInbound(key: number, name: string, data: any, refs: any, bu
 		maxStringBytes = budget.maxStringBytes,
 		maxTotalStringBytes = budget.maxTotalStringBytes,
 		maxBufferBytes = budget.maxBufferBytes,
-		allowRefs = false,
+		allowRefs = allowInstances,
+		instancesOnly = allowInstances,
 	}
 	if typeof(data) ~= "buffer" or buffer.len(data) > NetCodec.MaxBytes(limits) then
-		return false, nil, nil
+		return false, nil, nil, nil
 	end
 	local ok, decoded, nonce = pcall(NetCodec.Decode, data, refs, deriveTransportKey(key, name), limits)
-	if not ok or typeof(decoded) ~= "table" or not validArgumentList(decoded) then
-		return false, nil, nil
+	if not ok and (decoded :: any) == NetCodec.MISSING_INSTANCE then
+		return false, nil, nil, NetProtocol.Code.SCHEMA
 	end
-	return true, decoded, nonce
+	if not ok or typeof(decoded) ~= "table" or not validArgumentList(decoded) then
+		return false, nil, nil, nil
+	end
+	return true, decoded, nonce, nil
 end
 
 -- Client: decodes a server message (not masked).
@@ -548,12 +564,17 @@ local function validateInbound(player: Player, name: string, scope: Registration
 		rejectInbound(player, name, category, if category == "GlobalRate" then "GLOBAL_RATE" else "RPC_RATE")
 		return nil, NetProtocol.Code.RATE_LIMITED
 	end
-	local decoded, args, nonce = decodeInbound(getServerSessionKey(player), name, data, refs, opts and opts.budget)
+	local decoded, args, nonce, blameless = decodeInbound(getServerSessionKey(player), name, data, refs, opts)
+	if blameless then
+		-- Not proof of cheating: a LocalScript may have made the Instance.
+		recordRejected(name, blameless)
+		return nil, blameless
+	end
 	if not decoded or not args then
 		rejectInbound(player, name, "Malformed", NetProtocol.Code.MALFORMED)
 		return nil, NetProtocol.Code.MALFORMED
 	end
-	local structurallyValid, structureCode = NetProtocol.ValidatePayload(args, opts and opts.budget)
+	local structurallyValid, structureCode = NetProtocol.ValidatePayload(args, opts and opts.budget, opts and opts.allowInstances)
 	if not structurallyValid then
 		local code = structureCode or NetProtocol.Code.BUDGET
 		rejectInbound(player, name, STRUCTURE_CATEGORY[code] or "Budget", code)
@@ -810,6 +831,9 @@ local function assertDefinition(name: string, definition: RpcDefinition, kind: "
 		assert(typeof(definition.validate) == "function", `[NetService] mutation RPC '{name}' requires context validation`)
 		assert(definition.concurrency == 1, `[NetService] mutation RPC '{name}' must use concurrency = 1`)
 	end
+	if definition.allowInstances then
+		assert(typeof(definition.validate) == "function", `[NetService] RPC '{name}' with allowInstances requires validate`)
+	end
 	assert(NetProtocol.IsBudgetName(definition.budget or "small"), `[NetService] RPC '{name}' uses an unknown budget profile`)
 	if definition.rate ~= nil then
 		assert(isPositiveFinite(definition.rate), `[NetService] RPC '{name}' rate must be positive and finite`)
@@ -845,6 +869,7 @@ local function definitionOpts(definition: RpcDefinition): RemoteOpts
 		budget = definition.budget or "small",
 		concurrency = definition.concurrency,
 		argumentCount = 1,
+		allowInstances = definition.allowInstances == true,
 		validators = {
 			function(value: any): boolean
 				return requestEnvelope(value) and definition.schema(value.payload)
@@ -1346,8 +1371,9 @@ end
 
 -- Server: register client → server event `name`. The payload must pass
 -- `definition.schema`, then `definition.validate` (if any), before `handler`
--- runs. Errors on a duplicate name, a missing schema/handler, or a mutation
--- endpoint without `validate` / with `concurrency ~= 1`.
+-- runs. Errors on a duplicate name, a missing schema/handler, a mutation
+-- endpoint without `validate` / with `concurrency ~= 1`, or `allowInstances`
+-- without `validate`.
 function Net.Server.RegisterEvent(name: string, definition: RpcDefinition): RegistrationHandle
 	assert(IS_SERVER, "Net.Server.RegisterEvent is server-only")
 	local state = assertDefinition(name, definition, "event")
