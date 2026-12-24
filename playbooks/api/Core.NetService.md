@@ -42,7 +42,7 @@ local Net = Gaxia.Net
 - `Net.InvokeServer(name: string, ...: any): ...any`
   Returns whatever the server's OnInvoke handler returned (all values); nil when the server rejected the request or its handler errored.
 - `Net.Server.RegisterEvent(name: string, definition: RpcDefinition): RegistrationHandle`
-  Server: register client → server event `name`. The payload must pass `definition.schema`, then `definition.validate` (if any), before `handler` runs. Errors on a duplicate name, a missing schema/handler, or a mutation endpoint without `validate` / with `concurrency ~= 1`.
+  Server: register client → server event `name`. The payload must pass `definition.schema`, then `definition.validate` (if any), before `handler` runs. Errors on a duplicate name, a missing schema/handler, a mutation endpoint without `validate` / with `concurrency ~= 1`, or `allowInstances` without `validate`.
 - `Net.Server.RegisterFunction(name: string, definition: RpcDefinition): RegistrationHandle`
   Server: register client → server function `name`. The client's Net.Client.Invoke gets `{ ok = true, data = handler(...) }`, or `{ ok = false, code = ... }` when a gate rejects or the handler errors.
 - `Net.Client.Fire(name: string, payload: any, requestId: string?): ()`
@@ -81,6 +81,8 @@ export type RemoteOpts = {
     reject: ((code: string) -> ...any)?,
     -- Internal (definition API): exact positional argument count.
     argumentCount: number?,
+    -- Internal (definition API): accept Instances from the client.
+    allowInstances: boolean?,
     -- Net.DeclareEvent only: send this event through an UnreliableRemoteEvent
     -- (no resend, no order, may be dropped). For effects that are fine to lose.
     -- A message over about 900 bytes (counting the Roblox values it carries)
@@ -102,6 +104,7 @@ export type RpcDefinition = {
     burst: number?,
     budget: string?,
     concurrency: number?,
+    allowInstances: boolean?,
 }
 export type RpcResult = { [string]: any }
 export type RegistrationHandle = {

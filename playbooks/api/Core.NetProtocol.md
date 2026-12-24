@@ -37,8 +37,8 @@ local NetProtocol = Gaxia.NetProtocol
   The value cached for `requestId`, or nil when absent or expired.
 - `NetProtocol.PutCached(cache: RequestCache, requestId: string, value: any, now: number?): ()`
   Caches `value` for `requestId`; the oldest entry goes when the cache is full.
-- `NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)`
-  (ok, code?) — checks a decoded payload against budget `budgetName` before endpoint-specific schema validators; `code` is a NetProtocol.Code on failure. Validates the decoded payload before endpoint-specific schema validators. Tables are expected to come from NetCodec.Decode, which reconstructs plain tables; native values are rejected by default so an endpoint must not accidentally accept a client-controlled Instance or object reference.
+- `NetProtocol.ValidatePayload(value: any, budgetName: string?, allowInstances: boolean?): (boolean, string?)`
+  (ok, code?) — checks a decoded payload against budget `budgetName` before endpoint-specific schema validators; `code` is a NetProtocol.Code on failure. Validates the decoded payload before endpoint-specific schema validators. Tables are expected to come from NetCodec.Decode, which reconstructs plain tables; native values are rejected by default so an endpoint must not accidentally accept a client-controlled Instance or object reference. `allowInstances` accepts Instances as values (never as table keys).
 
 ### Fields
 

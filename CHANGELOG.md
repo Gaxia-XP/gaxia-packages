@@ -8,6 +8,15 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — Instances from the client, per endpoint
+
+- `Net.Server.RegisterEvent` and `RegisterFunction` take `allowInstances = true`: the payload may then carry
+  Instances (a ProximityPrompt, a model the player clicked). `validate` is required with it. Other Roblox values
+  (CFrame, Color3, ...) are still refused, and every endpoint without the option refuses Instances as before.
+- A request whose Instance the server cannot see (one made on the client) gets code `"SCHEMA"`, never reaches the
+  handler and raises no AntiCheat flag. One the server has just destroyed usually still arrives, with `Parent = nil`:
+  check in the handler that it is still in place.
+
 ### Fixed — money lost at a full balance, negative trade removals
 
 - `Economy.Transfer` into a balance that would pass `Economy.MaxBalance` now returns `false` and moves

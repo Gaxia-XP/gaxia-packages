@@ -246,7 +246,8 @@ end
 -- Tables are expected to come from NetCodec.Decode, which reconstructs
 -- plain tables; native values are rejected by default so an endpoint must not
 -- accidentally accept a client-controlled Instance or object reference.
-function NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean, string?)
+-- `allowInstances` accepts Instances as values (never as table keys).
+function NetProtocol.ValidatePayload(value: any, budgetName: string?, allowInstances: boolean?): (boolean, string?)
 	local budget = NetProtocol.GetBudget(budgetName)
 	local nodes = 0
 	local entries = 0
@@ -294,6 +295,9 @@ function NetProtocol.ValidatePayload(value: any, budgetName: string?): (boolean,
 				return true, nil
 			end
 			return false, NetProtocol.Code.BUDGET
+		end
+		if nodeType == "Instance" and allowInstances then
+			return true, nil
 		end
 		if nodeType ~= "table" then
 			return false, NetProtocol.Code.UNSUPPORTED_TYPE
