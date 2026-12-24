@@ -1,0 +1,8 @@
+{
+  "description": "(full-balance-and-trade-remove) Raid loot and Economy.Transfer destroy no money when the receiver is at or near MaxBalance; Trade.RemoveItem/RemoveCurrency refuse a count below 1 or NaN",
+  "players": 2,
+  "seconds": 8,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Money] ok" }]
+}
