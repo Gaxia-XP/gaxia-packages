@@ -38,17 +38,17 @@ local Net = Gaxia.Net
 - `Net.OnClient(name: string, handler: (...any) -> ()): RemoteEvent`
   Client: run `handler` for each server FireClient / FireAllClients of `name`. Waits (yields) until the server has created the remote; after 5 s it warns once, naming the remote. Messages sent before the handler was connected are delivered to it (the latest 64 per remote).
 - `Net.FireServer(name: string, ...: any): ()`
-  Client: fire `name` to the server's Net.OnServer handler.
+  Client: fire `name` to the server's Net.OnServer handler. Send numbers, strings, booleans, buffers and tables of them (string or number keys): with any other type (Vector3, CFrame, an Instance, ...) nothing is sent and a red error in Output names the remote and the type.
 - `Net.InvokeServer(name: string, ...: any): ...any`
-  Returns whatever the server's OnInvoke handler returned (all values); nil when the server rejected the request or its handler errored.
+  Returns whatever the server's OnInvoke handler returned (all values); nil when the server rejected the request, its handler errored, or nothing was sent because of a type Net.FireServer does not send either.
 - `Net.Server.RegisterEvent(name: string, definition: RpcDefinition): RegistrationHandle`
   Server: register client → server event `name`. The payload must pass `definition.schema`, then `definition.validate` (if any), before `handler` runs. Errors on a duplicate name, a missing schema/handler, a mutation endpoint without `validate` / with `concurrency ~= 1`, or `allowInstances` without `validate`.
 - `Net.Server.RegisterFunction(name: string, definition: RpcDefinition): RegistrationHandle`
   Server: register client → server function `name`. The client's Net.Client.Invoke gets `{ ok = true, data = handler(...) }`, or `{ ok = false, code = ... }` when a gate rejects or the handler errors.
 - `Net.Client.Fire(name: string, payload: any, requestId: string?): ()`
-  Client: fire definition-API event `name` with one payload table. Pass the same `requestId` to retry a mutation without running it twice.
+  Client: fire definition-API event `name` with one payload table. Pass the same `requestId` to retry a mutation without running it twice. The payload takes the types Net.FireServer takes, plus Instances with `allowInstances`.
 - `Net.Client.Invoke(name: string, payload: any, requestId: string?): RpcResult`
-  Client: invoke definition-API function `name`. Returns `{ ok = true, data = ... }` or `{ ok = false, code = ... }` (never errors on a server rejection).
+  Client: invoke definition-API function `name`. Returns `{ ok = true, data = ... }` or `{ ok = false, code = ... }` (never errors on a server rejection). Code "UNSUPPORTED_TYPE": nothing was sent, see Net.Client.Fire for the types.
 
 ### Fields
 

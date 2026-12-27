@@ -39,6 +39,8 @@ local NetProtocol = Gaxia.NetProtocol
   Caches `value` for `requestId`; the oldest entry goes when the cache is full.
 - `NetProtocol.ValidatePayload(value: any, budgetName: string?, allowInstances: boolean?): (boolean, string?)`
   (ok, code?) — checks a decoded payload against budget `budgetName` before endpoint-specific schema validators; `code` is a NetProtocol.Code on failure. Validates the decoded payload before endpoint-specific schema validators. Tables are expected to come from NetCodec.Decode, which reconstructs plain tables; native values are rejected by default so an endpoint must not accidentally accept a client-controlled Instance or object reference. `allowInstances` accepts Instances as values (never as table keys).
+- `NetProtocol.FindUnsupportedType(value: any, allowInstances: boolean?): (string?, string, boolean)`
+  (type, path, isKey) of the first value in `value` whose type ValidatePayload refuses, or nil. The sender's half of that check: it names what to fix before anything is sent. `path` leads to the value (`.path[2]`; "" is `value` itself); `isKey` = the type is that of a key of the table at `path`. `value` must have no cycles: NetCodec.Encode errors on those.
 
 ### Fields
 
