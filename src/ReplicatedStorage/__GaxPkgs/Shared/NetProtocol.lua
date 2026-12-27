@@ -343,4 +343,39 @@ function NetProtocol.ValidatePayload(value: any, budgetName: string?, allowInsta
 	return walk(value, 0)
 end
 
+-- (type, path, isKey) of the first value in `value` whose type ValidatePayload
+-- refuses, or nil. The sender's half of that check: it names what to fix before
+-- anything is sent. `path` leads to the value (`.path[2]`; "" is `value` itself);
+-- `isKey` = the type is that of a key of the table at `path`. `value` must have no
+-- cycles: NetCodec.Encode errors on those.
+function NetProtocol.FindUnsupportedType(value: any, allowInstances: boolean?): (string?, string, boolean)
+	local valueType = typeof(value)
+	if valueType == "table" then
+		-- Raw access only, like NetCodec.Encode: no metamethod code runs.
+		for key, child in next, value do
+			local keyType = typeof(key)
+			if keyType ~= "string" and keyType ~= "number" then
+				return keyType, "", true
+			end
+			local found, path, isKey = NetProtocol.FindUnsupportedType(child, allowInstances)
+			if found then
+				local isName = keyType == "string" and string.match(key, "^[%a_][%w_]*$") ~= nil
+				return found, (if isName then `.{key}` else `[{tostring(key)}]`) .. path, isKey
+			end
+		end
+		return nil, "", false
+	end
+	if
+		valueType == "nil"
+		or valueType == "boolean"
+		or valueType == "number"
+		or valueType == "string"
+		or valueType == "buffer"
+		or (valueType == "Instance" and allowInstances == true)
+	then
+		return nil, "", false
+	end
+	return valueType, "", false
+end
+
 return NetProtocol

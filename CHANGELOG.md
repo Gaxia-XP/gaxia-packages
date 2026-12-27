@@ -8,6 +8,20 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Fixed — a type the server refuses no longer vanishes in silence, or counts against the player
+
+- `Net.FireServer`, `Net.InvokeServer`, `Net.Client.Fire` and `Net.Client.Invoke` check the types before sending. For
+  a Vector3, CFrame, Color3, EnumItem, an Instance (without `allowInstances`) or a table key that is not a string or a
+  number, nothing is sent and Output shows a red error with your script's line, the remote, the type and where it is:
+  `Net.FireServer('Dash') was not sent: argument 2 has the type Vector3, ...`. At most one per remote and type every
+  10 seconds, and your script goes on. Before, the server dropped the whole message without a word and added a soft
+  AntiCheat flag (`RemoteUnsupportedType` or `RemoteMalformed`) to an honest player.
+- **What changes for games:** no message that arrived before is refused now, and none that was refused arrives. A red
+  error of this kind points at a message your game was already losing: send numbers instead (`v.X, v.Y, v.Z`).
+  `Net.Client.Invoke` answers `"UNSUPPORTED_TYPE"` for all of these types (it was `"MALFORMED"` for most). The server's
+  own checks are the same: a forged message with such a type is still refused and flagged.
+- Server → client messages are not affected: they carry every one of these types.
+
 ### Added — Instances from the client, per endpoint
 
 - `Net.Server.RegisterEvent` and `RegisterFunction` take `allowInstances = true`: the payload may then carry

@@ -1,0 +1,16 @@
+{
+  "description": "(net-unsupported-types) a client script that sends a type the server refuses (Vector3, CFrame, an Instance without allowInstances, a Vector3 as a table key) gets a red error naming the remote, the type, where it is and the script's line; the script goes on, nothing is sent and the player gets no AntiCheat flag; a forged packet is still refused and flagged",
+  "players": 1,
+  "seconds": 12,
+  "exit": 1,
+  "errorCount": 5,
+  "errors": [
+    { "contains": "Players.Player1.PlayerScripts.Sender:9", "world": "client:Player1" },
+    { "contains": "[NetService] Net.FireServer('Dash') was not sent: argument 2 has the type Vector3", "world": "client:Player1" },
+    { "contains": "[NetService] Net.InvokeServer('Place') was not sent: argument 1.at has the type CFrame", "world": "client:Player1" },
+    { "contains": "[NetService] Net.Client.Fire('Aim') was not sent: payload.path[2] has the type Vector3", "world": "client:Player1" },
+    { "contains": "[NetService] Net.Client.Invoke('Open') was not sent: payload.door has the type Instance", "world": "client:Player1" },
+    { "contains": "[NetService] Net.FireServer('Grid') was not sent: argument 1 has a table key of the type Vector3", "world": "client:Player1" }
+  ],
+  "prints": [{ "contains": "[NetTypes] ok" }]
+}

@@ -744,9 +744,15 @@ cache window. Gateway จะ reject payload ที่ malformed, เกิน bu
 replay, over-rate, busy หรือผิด schema ก่อนถึง handler แต่การ reject ไม่ใช่
 หลักฐานที่ทำให้ auto-ban.
 
+Client ส่งได้เฉพาะ number, string, boolean, buffer และ table ของค่าเหล่านี้ (key เป็น string หรือ
+number). ถ้าส่งชนิดอื่น เช่น Vector3, CFrame, Color3 หรือ Enum, Net จะไม่ส่งข้อความนั้น และขึ้น error สีแดง
+ใน Output พร้อมบรรทัดของสคริปต์ ชื่อ remote ชนิด และตำแหน่งของค่า (สคริปต์ทำงานต่อ และผู้เล่นไม่โดน
+AntiCheat flag); `Invoke` คืน code `"UNSUPPORTED_TYPE"`. ให้ส่งเป็นตัวเลขแทน เช่น `v.X, v.Y, v.Z`. ฝั่ง
+server → client ส่งได้ทุกชนิด.
+
 ปกติ payload จาก client มี Instance ไม่ได้. ถ้า endpoint ต้องรับ (เช่น ProximityPrompt หรือ
 model ที่ผู้เล่นแตะ) ให้ใส่ `allowInstances = true` ใน definition; ต้องมี `validate` ด้วย เพราะ
-client ส่ง Instance ใดก็ได้ที่มันมองเห็น. ค่าอื่นของ Roblox (CFrame, Color3 ฯลฯ) ยังถูก reject.
+client ส่ง Instance ใดก็ได้ที่มันมองเห็น. ค่าอื่นของ Roblox (CFrame, Color3 ฯลฯ) ยังส่งไม่ได้.
 Instance ที่ server มองไม่เห็น (สร้างฝั่ง client) ได้ code `"SCHEMA"` โดยไม่เกิด AntiCheat flag.
 Instance ที่ server เพิ่ง Destroy มักยังมาถึงโดยมี `Parent = nil` จึงต้องเช็กใน handler ว่ามันยังอยู่
 ที่เดิม. ตัวอย่างอยู่ใน `playbooks/start/04-client-server-communication.md`.

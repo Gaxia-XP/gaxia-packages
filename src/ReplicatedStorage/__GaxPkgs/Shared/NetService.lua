@@ -57,6 +57,8 @@ local GLOBAL_RATE: number = Constants.REMOTE_GLOBAL_RATE_LIMIT_DEFAULT or 60
 local GLOBAL_BURST: number = Constants.REMOTE_GLOBAL_RATE_BURST or 100
 local DEFAULT_CONCURRENCY: number = Constants.REMOTE_CONCURRENCY_DEFAULT or 4
 local HANDSHAKE_NAME: string = "_gxk"
+-- On the remote of an endpoint with `allowInstances`, so the client knows before it sends.
+local ALLOW_INSTANCES_ATTRIBUTE: string = "AllowInstances"
 local MAX_ARGUMENTS: number = 64
 
 -- ── Types ──
@@ -306,19 +308,26 @@ local function reportViolation(player: Player, reason: string, severity: "soft" 
 	end
 end
 
--- Warnings a client can trigger (a validator that errors on its input) are
--- throttled per remote so a spamming client cannot flood Output.
+-- Messages a client can trigger (a validator that errors on its input) and ones a
+-- script can repeat every frame are throttled per remote so they cannot flood Output.
 local WARN_INTERVAL: number = 10
 local lastWarn: { [string]: number } = {}
 
-local function throttledWarn(key: string, message: string): ()
+-- False when `key` was already announced in the last WARN_INTERVAL seconds.
+local function mayAnnounce(key: string): boolean
 	local now = os.clock()
 	local last = lastWarn[key]
 	if last and now - last < WARN_INTERVAL then
-		return
+		return false
 	end
 	lastWarn[key] = now
-	warn(message)
+	return true
+end
+
+local function throttledWarn(key: string, message: string): ()
+	if mayAnnounce(key) then
+		warn(message)
+	end
 end
 
 -- ── Internal helpers ──
@@ -540,7 +549,8 @@ local function release(player: Player, scope: RegistrationScope, name: string): 
 	metrics.inFlight = math.max(0, metrics.inFlight - 1)
 end
 
--- AntiCheat reason category for a NetProtocol structural rejection code.
+-- AntiCheat reason category for a NetProtocol structural rejection code. A type the
+-- server refuses is evidence too: Net's own client never sends one (see refusedToSend).
 local STRUCTURE_CATEGORY: { [string]: string } = {
 	[NetProtocol.Code.BUDGET] = "Budget",
 	[NetProtocol.Code.INVALID_NUMBER] = "InvalidNumber",
@@ -631,7 +641,9 @@ end
 
 -- Get-or-create remote of the requested class under Net folder. On the client
 -- this waits up to 10s for replication; on the server it creates immediately.
-local function getOrCreate(className: string, name: string): Instance
+-- `allowInstances` (server, a registration): marks the remote as taking Instances
+-- or not; set before a new remote is parented, so clients never see it unmarked.
+local function getOrCreate(className: string, name: string, allowInstances: boolean?): Instance
 	if name == HANDSHAKE_NAME then
 		assert(className == "RemoteFunction", `[NetService] RPC '{HANDSHAKE_NAME}' is reserved for the session handshake`)
 	end
@@ -643,11 +655,17 @@ local function getOrCreate(className: string, name: string): Instance
 			existing.ClassName == className,
 			`[NetService] '{name}' is a {existing.ClassName}, expected {className} (changing remote kind is not supported)`
 		)
+		if allowInstances ~= nil then
+			existing:SetAttribute(ALLOW_INSTANCES_ATTRIBUTE, if allowInstances then true else nil)
+		end
 		return existing
 	end
 	if IS_SERVER then
 		local inst = Instance.new(className)
 		inst.Name = instanceName
+		if allowInstances then
+			inst:SetAttribute(ALLOW_INSTANCES_ATTRIBUTE, true)
+		end
 		inst.Parent = folder
 		return inst
 	end
@@ -1132,7 +1150,7 @@ local function bindServerEvent(
 	state: RegistrationState,
 	label: string
 ): RemoteEvent
-	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
+	local re = getOrCreate("RemoteEvent", name, opts ~= nil and opts.allowInstances == true) :: RemoteEvent
 	state.connection = re.OnServerEvent:Connect(function(player: Player, data: any, refs: any)
 		if not state.active then
 			return
@@ -1167,7 +1185,7 @@ local function bindServerInvoke(
 	state: RegistrationState,
 	label: string
 ): RemoteFunction
-	local rf = getOrCreate("RemoteFunction", name) :: RemoteFunction
+	local rf = getOrCreate("RemoteFunction", name, opts ~= nil and opts.allowInstances == true) :: RemoteFunction
 	state.remoteFunction = rf
 	local clientGot = if opts and opts.reject then "an INTERNAL error" else "nil"
 	local function answer(player: Player, data: any, refs: any): (buffer, { [string]: any }?)
@@ -1322,6 +1340,58 @@ end
 
 -- ── Client API ──
 
+-- Client: true when the server would refuse `args` for a type in them; the caller
+-- then sends nothing. Checked here because the server cannot tell a developer's
+-- mistake from a forged message: it would drop it and flag an honest player. Says
+-- so in red with the stack of the calling script, on its own thread so that script goes on.
+local function refusedToSend(remote: Instance, name: string, caller: string, args: { any }): boolean
+	local allowInstances = remote:GetAttribute(ALLOW_INSTANCES_ATTRIBUTE) == true
+	for index = 1, (args :: any).n do
+		local found, path, isKey = NetProtocol.FindUnsupportedType(args[index], allowInstances)
+		if found then
+			if mayAnnounce(`send:{name}:{found}`) then
+				-- The definition API sends { requestId, payload }: name the caller's own table.
+				local isDefinition = string.sub(caller, 1, 11) == "Net.Client."
+				local where = if isDefinition then string.sub(path, 2) else `argument {index}{path}`
+				local fix = if isKey
+					then "Use string or number keys."
+					elseif found == "Instance"
+						then "Only an endpoint registered with Net.Server.RegisterEvent or RegisterFunction and allowInstances = true takes Instances."
+					else "Send it as numbers or strings (for a Vector3: v.X, v.Y, v.Z)."
+				local message =
+					`[NetService] {caller}('{name}') was not sent: {where} has {if isKey then "a table key of the type" else "the type"} {found}, which the server refuses from a client. {fix}`
+				task.spawn(error, `{message}\n{debug.traceback("Stack:", 3)}`, 0)
+			end
+			return true
+		end
+	end
+	return false
+end
+
+-- Client: sends an event, unless refusedToSend.
+local function sendEvent(name: string, caller: string, args: { any }): ()
+	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
+	local message, refs = encodeInbound(getClientSessionKey(), name, args)
+	if not refusedToSend(re, name, caller, args) then
+		re:FireServer(message, refs)
+	end
+end
+
+-- Client: sends an invoke and returns the packed answer; nil when refusedToSend.
+local function sendInvoke(name: string, caller: string, args: { any }): { any }?
+	local rf = getOrCreate("RemoteFunction", name) :: RemoteFunction
+	local message, messageRefs = encodeInbound(getClientSessionKey(), name, args)
+	if refusedToSend(rf, name, caller, args) then
+		return nil
+	end
+	local data, refs = rf:InvokeServer(message, messageRefs)
+	local decoded, answer = decodeOutbound(data, refs)
+	if not decoded or not answer then
+		error(`[NetService] Server returned a malformed payload for '{name}'`)
+	end
+	return answer
+end
+
 -- Client: run `handler` for each server FireClient / FireAllClients of `name`. Waits (yields) until the server has created the remote; after 5 s it warns once, naming the remote. Messages sent before the handler was connected are delivered to it (the latest 64 per remote).
 function Net.OnClient(name: string, handler: (...any) -> ()): RemoteEvent
 	assert(not IS_SERVER, "Net.OnClient is client-only")
@@ -1344,24 +1414,20 @@ function Net.OnClient(name: string, handler: (...any) -> ()): RemoteEvent
 	return re
 end
 
--- Client: fire `name` to the server's Net.OnServer handler.
+-- Client: fire `name` to the server's Net.OnServer handler. Send numbers, strings, booleans, buffers and tables of them (string or number keys): with any other type (Vector3, CFrame, an Instance, ...) nothing is sent and a red error in Output names the remote and the type.
 function Net.FireServer(name: string, ...: any): ()
 	assert(not IS_SERVER, "Net.FireServer is client-only")
-	local re = getOrCreate("RemoteEvent", name) :: RemoteEvent
-	re:FireServer(encodeInbound(getClientSessionKey(), name, table.pack(...)))
+	sendEvent(name, "Net.FireServer", table.pack(...))
 end
 
--- Returns whatever the server's OnInvoke handler returned (all values); nil when the server rejected the request or its handler errored.
+-- Returns whatever the server's OnInvoke handler returned (all values); nil when the server rejected the request, its handler errored, or nothing was sent because of a type Net.FireServer does not send either.
 function Net.InvokeServer(name: string, ...: any): ...any
 	assert(not IS_SERVER, "Net.InvokeServer is client-only")
-	local rf = getOrCreate("RemoteFunction", name) :: RemoteFunction
-	local key = getClientSessionKey()
-	local data, refs = rf:InvokeServer(encodeInbound(key, name, table.pack(...)))
-	local decoded, args = decodeOutbound(data, refs)
-	if not decoded or not args then
-		error(`[NetService] Server returned a malformed payload for '{name}'`)
+	local answer = sendInvoke(name, "Net.InvokeServer", table.pack(...))
+	if not answer then
+		return nil
 	end
-	return table.unpack(args, 1, (args :: any).n)
+	return table.unpack(answer, 1, (answer :: any).n)
 end
 
 -- ── Definition-based API ──
@@ -1460,21 +1526,27 @@ local function nextRequestId(): string
 end
 
 -- Client: fire definition-API event `name` with one payload table. Pass the
--- same `requestId` to retry a mutation without running it twice.
+-- same `requestId` to retry a mutation without running it twice. The payload
+-- takes the types Net.FireServer takes, plus Instances with `allowInstances`.
 function Net.Client.Fire(name: string, payload: any, requestId: string?): ()
 	assert(not IS_SERVER, "Net.Client.Fire is client-only")
 	local id = requestId or nextRequestId()
 	assert(NetProtocol.IsValidRequestId(id), "Net.Client.Fire received an invalid request id")
-	Net.FireServer(name, { requestId = id, payload = payload })
+	sendEvent(name, "Net.Client.Fire", table.pack({ requestId = id, payload = payload }))
 end
 
 -- Client: invoke definition-API function `name`. Returns `{ ok = true, data = ... }`
--- or `{ ok = false, code = ... }` (never errors on a server rejection).
+-- or `{ ok = false, code = ... }` (never errors on a server rejection). Code
+-- "UNSUPPORTED_TYPE": nothing was sent, see Net.Client.Fire for the types.
 function Net.Client.Invoke(name: string, payload: any, requestId: string?): RpcResult
 	assert(not IS_SERVER, "Net.Client.Invoke is client-only")
 	local id = requestId or nextRequestId()
 	assert(NetProtocol.IsValidRequestId(id), "Net.Client.Invoke received an invalid request id")
-	local result = Net.InvokeServer(name, { requestId = id, payload = payload })
+	local answer = sendInvoke(name, "Net.Client.Invoke", table.pack({ requestId = id, payload = payload }))
+	if not answer then
+		return { ok = false, code = NetProtocol.Code.UNSUPPORTED_TYPE }
+	end
+	local result: any = answer[1]
 	if typeof(result) ~= "table" or typeof(result.ok) ~= "boolean" then
 		return { ok = false, code = NetProtocol.Code.INTERNAL }
 	end

@@ -51,8 +51,8 @@ Net.OnInvoke("Report", function(_player, failures: { string })
 	if eventItem ~= item then
 		table.insert(failures, `event got {tostring(eventItem)}`)
 	end
-	if handled ~= 3 then
-		table.insert(failures, `handler ran {handled} times, expected 3`)
+	if handled ~= 4 then
+		table.insert(failures, `handler ran {handled} times, expected 4`)
 	end
 	-- One flag per refused message, except the two whose Instance was not visible.
 	local got = table.concat(flags, ",")
