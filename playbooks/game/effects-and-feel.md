@@ -168,7 +168,7 @@ What it does: the closer the player stands, the stronger the shake, FOV punch an
 
 ## Change it
 
-- Music for one player (crossfades, loops): `Gaxia.Sound.PlayMusic("rbxassetid://<id>", 2)`. Stop: `Gaxia.Sound.StopMusic(1)`. Volume: `Gaxia.Sound.SetCategoryVolume("music", 0.5)`. A click sound: `Gaxia.Sound.PlayOnce("rbxassetid://<id>", { category = "ui", volume = 0.6 })`.
+- Music for one player (crossfades, loops): `Gaxia.Sound.PlayMusic("rbxassetid://<id>", 2)`. With its own volume and speed: `Gaxia.Sound.PlayMusic("rbxassetid://<id>", 2, { volume = 0.4, PlaybackSpeed = 1.1 })`. Stop: `Gaxia.Sound.StopMusic(1)`. Volume: `Gaxia.Sound.SetCategoryVolume("music", 0.5)`. A click sound: `Gaxia.Sound.PlayOnce("rbxassetid://<id>", { category = "ui", volume = 0.6 })`.
 - Sparks only this player sees (package `Effects`). At the top of BoomFeel, make a template once (never parented). In the `OnClient` function, call `Gaxia.Effects.EmitParticle(sparks, CFrame.new(position), 30)`:
   ```lua
   -- fragment
@@ -203,7 +203,7 @@ What it does: the closer the player stands, the stronger the shake, FOV punch an
   humanoid:TakeDamage(20)
   ```
 - Smooth GUI motion: `TweenUtil.Play(frame, TweenUtil.Presets.Bounce, { Size = UDim2.fromOffset(200, 60) })` (presets: `Linear`, `Quick`, `Smooth`, `Bounce`). `Gaxia.Tween(frame, TweenInfo.new(0.3), { ... })` does the same with a real TweenInfo; this guide uses TweenUtil because it also takes `{ Time = 0.5 }` tables and presets. Menus: `Gaxia.UI.Motion` ([ui](ui.md)).
-- A value that follows a moving target smoothly (client, package `Spring`). Set `spring.Target = 0` when the goal changes:
+- A value that follows a moving target smoothly (client, package `Spring`). Set `spring.Target = 0` when the goal changes. To bounce past the target, use `Spring.Bouncy` ([dash-and-cartoon-effects](dash-and-cartoon-effects.md)):
   ```lua
   -- fragment
   local spring = Gaxia.Spring.new(1, 0.3) -- start value 1, smoothTime 0.3 seconds
@@ -216,4 +216,4 @@ What it does: the closer the player stands, the stronger the shake, FOV punch an
 
 - [API: VFX](../api/VFX.md) · [API: SFX](../api/SFX.md) · [API: Motion3D](../api/Motion3D.md) · [API: Anim](../api/Anim.md) · [API: Ragdoll](../api/Ragdoll.md)
 - [API: Camera](../api/Camera.md) · [API: Sound](../api/Sound.md) · [API: Effects](../api/Effects.md) · [API: TweenUtil](../api/TweenUtil.md) · [API: Spring](../api/Spring.md)
-- [Client ↔ server](../start/04-client-server-communication.md) · [Zones and interactions](zones-and-interactions.md) · [Troubleshooting](../troubleshooting.md)
+- [Dash, landing warnings and cartoon words](dash-and-cartoon-effects.md) · [Client ↔ server](../start/04-client-server-communication.md) · [Zones and interactions](zones-and-interactions.md) · [Troubleshooting](../troubleshooting.md)

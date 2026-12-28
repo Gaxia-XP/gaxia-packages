@@ -1,0 +1,9 @@
+{
+  "description": "(spring-bouncy) Spring.Bouncy overshoots by the amount its damping gives, settles, ends in the same place at any frame rate, takes vectors and refuses a CFrame; Spring.new keeps its fields",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Bouncy] ok", "world": "client:Player1" }],
+  "notPrints": ["[Bouncy] FAIL"]
+}

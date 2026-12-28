@@ -564,16 +564,14 @@ local result = ray:CastFromMouse(500)
 local result = Raycaster.Quick(origin, direction, {character})
 ```
 
-### 5.6 Spring — Critically-damped physics spring
+### 5.6 Spring — สปริงแบบนุ่ม และแบบเด้ง
 
 ```lua
 local Spring = Gaxia.Spring
 
--- รองรับ number / Vector2 / Vector3
-local spring = Spring.new(Vector3.zero)
+-- แบบนุ่ม: วิ่งเข้าเป้าแล้วหยุด ไม่เลยเป้า รองรับ number / Vector2 / Vector3 / CFrame
+local spring = Spring.new(Vector3.zero, 0.3)  -- ค่าเริ่มต้น, เวลาโดยประมาณกว่าจะถึงเป้า (วินาที)
 spring.Target = Vector3.new(0, 100, 0)
-spring.Speed = 10        -- เร็วแค่ไหน
-spring.Damper = 1        -- 1 = critical, <1 = overshoot
 
 -- รัน loop
 RunService.Heartbeat:Connect(function(dt)
@@ -583,9 +581,19 @@ end)
 
 -- กระแทกเพิ่ม
 spring:Impulse(Vector3.new(0, 50, 0))
+
+-- แบบเด้ง: เลยเป้าแล้วแกว่งกลับ รองรับ number / Vector2 / Vector3
+-- ความถี่ = แกว่งกี่รอบต่อวินาที, แรงหน่วง = 0.1 เด้งนาน, 0.4 เด้งไม่กี่ที, 1 ไม่เด้ง
+local squash = Spring.Bouncy(0, 3, 0.4)
+squash:Impulse(8)                -- โดนกระแทก
+local flat = squash:Update(dt)   -- เรียกทุกเฟรมเหมือนกัน
 ```
 
-**ใช้ตอนไหน:** Camera shake, UI bounce animations, smooth physics-like motion
+**ใช้ตอนไหน:** `Spring.new` = กล้องตามตัว, ค่าที่ไล่ตามเป้าแบบเนียน · `Spring.Bouncy` = ตัวยุบยืด, ของเด้งดึ๋ง, UI เด้งเข้า
+
+ของที่ใช้คู่กัน (ฝั่ง client): `Gaxia.Dash.Start()` พุ่งหลบแบบไม่กระดอนกำแพง, `Gaxia.Effects.ShowWord` คำลอย,
+`Gaxia.Effects.ShowLanding` วงเตือนจุดตก, `Gaxia.Sound.PlayMusic(id, fade, { volume, PlaybackSpeed })` เพลงที่ตั้งค่าแยกต่อเพลง
+ดูตัวอย่างเต็มใน [playbooks/game/dash-and-cartoon-effects.md](playbooks/game/dash-and-cartoon-effects.md)
 
 ### 5.7 Logger — Leveled logging
 

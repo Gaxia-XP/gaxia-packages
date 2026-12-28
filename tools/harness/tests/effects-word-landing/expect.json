@@ -1,0 +1,9 @@
+{
+  "description": "(effects-word-landing) ShowWord pops over a point, a part and an attachment and is gone after its time; ShowLanding closes in time, can be taken away early; ClearAll removes both",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[WordRing] ok", "world": "client:Player1" }],
+  "notPrints": ["[WordRing] FAIL"]
+}

@@ -426,14 +426,20 @@ local Packages: Types.PackageManifest = {
 		},
 		{
 			Name = "Sound", Category = "Client systems",
-			Description = "Pooled sound playback with a 3-bus mixer.",
+			Description = "Pooled sound playback with a 3-bus mixer, and crossfading music with its own volume and speed per track.",
 			Replicated = { "Client/SoundController" },
 			Requires = {},
 		},
 		{
 			Name = "Effects", Category = "Client systems",
-			Description = "Pooled particle / beam / trail bursts.",
+			Description = "Particle / beam / trail bursts, pop-up cartoon words and landing rings.",
 			Replicated = { "Client/EffectsController" },
+			Requires = {},
+		},
+		{
+			Name = "Dash", Category = "Client systems",
+			Description = "A quick dash for the player's character that slides along walls instead of bouncing off.",
+			Replicated = { "Client/DashController", "Shared/DashMath" },
 			Requires = {},
 		},
 		{
@@ -604,7 +610,7 @@ local Packages: Types.PackageManifest = {
 		},
 		{
 			Name = "Spring", Category = "Shared utilities",
-			Description = "Damped springs for smooth motion.",
+			Description = "Springs for smooth motion, with or without a bounce past the target.",
 			Replicated = { "Shared/Spring" },
 			Requires = {},
 		},

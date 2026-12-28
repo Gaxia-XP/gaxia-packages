@@ -696,13 +696,22 @@ Gaxia.Sound.PlayOnce(soundId: string, props: SoundProps?): ()   → Sound.md
 Gaxia.Sound.SetCategoryVolume(category: Category, volume: number): ()   → Sound.md
 Gaxia.Sound.GetCategoryVolume(category: Category): number   → Sound.md
 Gaxia.Sound.StopAll(category: Category?): ()   → Sound.md
-Gaxia.Sound.PlayMusic(soundId: string, fadeIn: number?): Sound   → Sound.md
+Gaxia.Sound.PlayMusic(soundId: string, fadeIn: number?, props: SoundProps?): Sound   → Sound.md
 Gaxia.Sound.StopMusic(fadeOut: number?): ()   → Sound.md
 Gaxia.Effects.EmitParticle(template: ParticleEmitter, atCFrame: CFrame, count: number?): ()   → Effects.md
 Gaxia.Effects.EmitBurst(template: Instance, atCFrame: CFrame, count: number?): number   → Effects.md
 Gaxia.Effects.SpawnBeam(template : Beam, fromAttachment : Attachment, toAttachment : Attachment, lifetime : number?): Beam   → Effects.md
 Gaxia.Effects.SpawnTrail(template : Trail, parent : BasePart, lifetime : number?): Trail   → Effects.md
+Gaxia.Effects.ShowWord(text: string, at: Vector3 | BasePart | Attachment, options: WordOptions?): ()   → Effects.md
+Gaxia.Effects.ShowLanding(at: Vector3 | CFrame, seconds: number, options: LandingOptions?): () -> ()   → Effects.md
 Gaxia.Effects.ClearAll(): ()   → Effects.md
+Gaxia.Dash.Start(direction: Vector3?, options: DashOptions?): boolean   → Dash.md
+Gaxia.Dash.Stop(): ()   → Dash.md
+Gaxia.Dash.IsDashing(): boolean   → Dash.md
+Gaxia.DashMath.LookAhead(speed: number): number   → Dash.md
+Gaxia.DashMath.WallNormal(normal: Vector3, maxSlopeDeg: number): Vector3?   → Dash.md
+Gaxia.DashMath.Limit(velocity: Vector3, wall: Wall): Vector3   → Dash.md
+Gaxia.DashMath.Slide(velocity: Vector3, findWall: (velocity: Vector3) -> Wall?): Vector3   → Dash.md
 Gaxia.Dialog.IsOpen(): boolean   → Dialog.md
 Gaxia.Dialog.Close(): ()   → Dialog.md
 Gaxia.Dialog.Show(config: DialogConfig): Promise<number>   → Dialog.md
@@ -930,6 +939,10 @@ Gaxia.Spring.new<T>(initial: T, smoothTime: number, maxSpeed: number?): Spring<T
 Gaxia.Spring.Update<T>(self: Spring<T>, dt: number): T   → Spring.md
 Gaxia.Spring.Impulse<T>(self: Spring<T>, velocity: T)   → Spring.md
 Gaxia.Spring.Reset<T>(self: Spring<T>, value: T)   → Spring.md
+Gaxia.Spring.Bouncy<T>(initial: T, frequency: number?, damping: number?): BouncySpring<T>   → Spring.md
+Bouncy.Update<T>(self: BouncySpring<T>, dt: number): T   → Spring.md
+Bouncy.Impulse<T>(self: BouncySpring<T>, velocity: T)   → Spring.md
+Bouncy.Reset<T>(self: BouncySpring<T>, value: T)   → Spring.md
 Gaxia.Raycaster.new(): Raycaster   → Raycaster.md
 Gaxia.Raycaster:Filter(instances: { Instance }): Raycaster   → Raycaster.md
 Gaxia.Raycaster:FilterType(kind: Enum.RaycastFilterType): Raycaster   → Raycaster.md

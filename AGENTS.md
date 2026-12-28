@@ -74,6 +74,7 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | pets / สัตว์เลี้ยง | [game/pets](playbooks/game/pets.md) |
 | friends, guilds, parties / เพื่อน, กิลด์, ปาร์ตี้ | [game/social](playbooks/game/social.md) |
 | effects, sounds, music, camera shake, tweens, animations, ragdoll, moving/spinning parts / เอฟเฟกต์, เสียง, ท่า, แพลตฟอร์มเลื่อน | [game/effects-and-feel](playbooks/game/effects-and-feel.md) |
+| dash / dodge, a ring that warns where something lands, floating words, bouncy wobble / พุ่งหลบ, วงเตือนจุดตก, คำลอย, เด้งดึ๋ง | [game/dash-and-cartoon-effects](playbooks/game/dash-and-cartoon-effects.md) |
 | events between scripts, cleanup, timers, promises / signal, cleanup | [game/signals-cleanup-and-timing](playbooks/game/signals-cleanup-and-timing.md) |
 | teleport between places, messages between servers / ข้ามเซิร์ฟเวอร์ | [game/multi-server](playbooks/game/multi-server.md) |
 | Discord webhooks, analytics / webhook, analytics | [game/webhooks-and-analytics](playbooks/game/webhooks-and-analytics.md) |

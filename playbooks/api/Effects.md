@@ -2,7 +2,7 @@
 
 # Effects
 
-> Pooled particle / beam / trail bursts.
+> Particle / beam / trail bursts, pop-up cartoon words and landing rings.
 
 - Package: `Effects` · Category: Client systems
 - Starts at server boot: only when picked; otherwise the first time game code uses it
@@ -31,6 +31,10 @@ local Effects = Gaxia.Effects
   Clone a beam template between two attachments. We re-parent the clone to the FROM attachment's parent so the Beam shows under a sensible owner; the Attachment0/1 properties point at the user-supplied endpoints. Returns the live Beam so callers can tween or mutate it before it auto-destroys.
 - `Effects.SpawnTrail(template : Trail, parent : BasePart, lifetime : number?): Trail`
   Trails need two attachments on a part to render. We assume the template already has them as children (typical authoring); we just parent the clone to the requested host part. If the template has no attachments the trail silently won't render — that's a template config issue, not our problem.
+- `Effects.ShowWord(text: string, at: Vector3 | BasePart | Attachment, options: WordOptions?): ()`
+  A cartoon word that pops up, floats and fades ("POW!", "+10", "แป้ก!"). Only this player sees it. `at` = a point in the world, or a BasePart / Attachment to follow: over a part (a character's Head) the word stands just above it. For a "!" that stays over a head, use { Rise = 0, Tilt = 0 }. Text a player wrote must be filtered by the server first (TextService).
+- `Effects.ShowLanding(at: Vector3 | CFrame, seconds: number, options: LandingOptions?): () -> ()`
+  A ring on the ground where something will land in `seconds`: an outer ring closes onto the circle and meets it at the moment of landing. Only this player sees it, and it hits nobody. `at` = the point on the ground, or a CFrame whose up axis points out of a slope. Returns a function that takes the ring away early (the attack was cancelled).
 - `Effects.ClearAll(): ()`
   Wipe every effect we've spawned. We swap the Trove before calling Clean so new spawns triggered from within cleanup callbacks attach to the FRESH trove instead of erroring on the one being cleaned.
 
@@ -40,11 +44,28 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
 export type EffectType = "Particle" | "Beam" | "Trail"
+export type WordOptions = {
+    Color       : Color3?, -- letters (default white)
+    StrokeColor : Color3?, -- outline (default near black)
+    Font        : Font?,   -- default Kanit ExtraBold, which has Thai letters
+    Size        : number?, -- height of the word in studs (default 3)
+    Time        : number?, -- seconds until it is gone (default 0.9)
+    Rise        : number?, -- studs it floats up in that time (default 2.5; 0 = stays in place)
+    Tilt        : number?, -- turned at random by up to this many degrees (default 12; 0 = straight)
+    AlwaysOnTop : boolean?, -- seen through walls and bodies (default true)
+}
+export type LandingOptions = {
+    Radius    : number?, -- studs; the ring closes to this circle (default 2)
+    Color     : Color3?, -- fill (default red)
+    EdgeColor : Color3?, -- outline (default cream)
+}
 export type EffectsControllerType = {
     EmitParticle : (template: ParticleEmitter, atCFrame: CFrame, count: number?) -> (),
     EmitBurst    : (template: Instance, atCFrame: CFrame, count: number?) -> number,
     SpawnBeam    : (template: Beam, fromAttachment: Attachment, toAttachment: Attachment, lifetime: number?) -> Beam,
     SpawnTrail   : (template: Trail, parent: BasePart, lifetime: number?) -> Trail,
+    ShowWord     : (text: string, at: Vector3 | BasePart | Attachment, options: WordOptions?) -> (),
+    ShowLanding  : (at: Vector3 | CFrame, seconds: number, options: LandingOptions?) -> (() -> ()),
     ClearAll     : () -> (),
 }
 ```

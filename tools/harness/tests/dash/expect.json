@@ -1,0 +1,9 @@
+{
+  "description": "(dash) DashMath slows before a wall, slides along it, stops in a corner and ignores ramps; the live dash pushes level at its speed for its time, cleans up, can be stopped and is refused without a body",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Dash] ok", "world": "client:Player1" }],
+  "notPrints": ["[Dash] FAIL"]
+}

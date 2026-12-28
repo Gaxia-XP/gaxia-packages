@@ -2,7 +2,7 @@
 
 # Spring
 
-> Damped springs for smooth motion.
+> Springs for smooth motion, with or without a bounce past the target.
 
 - Package: `Spring` · Category: Shared utilities
 - Starts at server boot: only when picked; otherwise the first time game code uses it
@@ -28,6 +28,12 @@ local Spring = Gaxia.Spring
 - `Spring.Update<T>(self: Spring<T>, dt: number): T`
 - `Spring.Impulse<T>(self: Spring<T>, velocity: T)`
 - `Spring.Reset<T>(self: Spring<T>, value: T)`
+- `Spring.Bouncy<T>(initial: T, frequency: number?, damping: number?): BouncySpring<T>`
+  A spring that overshoots its Target and swings back, for squash, wobble and pop-in. Spring.new never overshoots. frequency = swings per second (default 3), damping = how fast the swings die: 0.1 wobbles for long, 0.4 (default) bounces a few times, 1 does not overshoot. T is a number, Vector2 or Vector3 (not a CFrame). Then, like Spring.new: set Target, call Update(dt) every frame, kick it with Impulse(velocity), Reset(value).
+- `Bouncy.Update<T>(self: BouncySpring<T>, dt: number): T`
+  The exact solution of the spring for `dt`, not small steps: it stays stable at any frame rate, and one long frame ends where many short ones do.
+- `Bouncy.Impulse<T>(self: BouncySpring<T>, velocity: T)`
+- `Bouncy.Reset<T>(self: BouncySpring<T>, value: T)`
 
 ### Types
 
@@ -43,5 +49,15 @@ export type Spring<T> = typeof(setmetatable(
         MaxSpeed: number,
     },
     Spring
+))
+export type BouncySpring<T> = typeof(setmetatable(
+    {} :: {
+        Current: T,
+        Target: T,
+        Velocity: T,
+        Frequency: number, -- swings per second
+        Damping: number, -- 0 = never settles, 1 = no overshoot
+    },
+    Bouncy
 ))
 ```

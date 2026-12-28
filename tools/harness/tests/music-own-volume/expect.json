@@ -1,0 +1,9 @@
+{
+  "description": "(music-own-volume) PlayMusic takes a volume and speed per track under the music category volume, the crossfade ends on them, a reused Sound does not keep them, and the old calls play as before",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Music] ok", "world": "client:Player1" }],
+  "notPrints": ["[Music] FAIL"]
+}
