@@ -3,7 +3,9 @@
 -- Module:   EffectsController
 -- Location: ReplicatedStorage/__GaxPkgs/Client/EffectsController
 -- Purpose:  Spawn-pool for ParticleEmitter / Beam / Trail bursts
---           (EmitParticle: one emitter; EmitBurst: every emitter of a template).
+--           (EmitParticle: one emitter; EmitBurst: every emitter of a template),
+--           cartoon words that pop up and fade (ShowWord) and the ring that
+--           marks where something will land (ShowLanding).
 --           Game code typically wants to "play a hit-flash at this
 --           CFrame" without thinking about cleanup. This module
 --           owns a Trove of every spawned effect so a single
@@ -12,6 +14,7 @@
 -- ─────────────────────────────────────────────────────────────
 
 local RunService        = game:GetService("RunService")
+local TweenService      = game:GetService("TweenService")
 local Workspace         = game:GetService("Workspace")
 
 -- ── Dependencies ──
@@ -21,11 +24,30 @@ local Trove = require(script.Parent.Parent.Shared.Trove)
 
 export type EffectType = "Particle" | "Beam" | "Trail"
 
+export type WordOptions = {
+	Color       : Color3?, -- letters (default white)
+	StrokeColor : Color3?, -- outline (default near black)
+	Font        : Font?,   -- default Kanit ExtraBold, which has Thai letters
+	Size        : number?, -- height of the word in studs (default 3)
+	Time        : number?, -- seconds until it is gone (default 0.9)
+	Rise        : number?, -- studs it floats up in that time (default 2.5; 0 = stays in place)
+	Tilt        : number?, -- turned at random by up to this many degrees (default 12; 0 = straight)
+	AlwaysOnTop : boolean?, -- seen through walls and bodies (default true)
+}
+
+export type LandingOptions = {
+	Radius    : number?, -- studs; the ring closes to this circle (default 2)
+	Color     : Color3?, -- fill (default red)
+	EdgeColor : Color3?, -- outline (default cream)
+}
+
 export type EffectsControllerType = {
 	EmitParticle : (template: ParticleEmitter, atCFrame: CFrame, count: number?) -> (),
 	EmitBurst    : (template: Instance, atCFrame: CFrame, count: number?) -> number,
 	SpawnBeam    : (template: Beam, fromAttachment: Attachment, toAttachment: Attachment, lifetime: number?) -> Beam,
 	SpawnTrail   : (template: Trail, parent: BasePart, lifetime: number?) -> Trail,
+	ShowWord     : (text: string, at: Vector3 | BasePart | Attachment, options: WordOptions?) -> (),
+	ShowLanding  : (at: Vector3 | CFrame, seconds: number, options: LandingOptions?) -> (() -> ()),
 	ClearAll     : () -> (),
 }
 
@@ -41,6 +63,14 @@ local DEFAULT_PARTICLE_LIFETIME : number = 2  -- seconds; long enough for most s
 local DEFAULT_BEAM_LIFETIME     : number = 1
 local DEFAULT_TRAIL_LIFETIME    : number = 1
 local DEFAULT_EMIT_COUNT        : number = 10
+local WORD_FONT   : Font   = Font.new("rbxasset://fonts/families/Kanit.json", Enum.FontWeight.ExtraBold)
+local WORD_POP    : number = 0.22 -- seconds a word takes to pop to full size
+local WORD_WIDTH  : number = 0.7  -- box width per letter, in word heights (a wider box only stays empty)
+local RING_PIXELS : number = 512  -- canvas of the landing ring, whatever its size in studs
+local RING_EDGE   : number = 14   -- outline of the ring, in canvas pixels
+local RING_START  : number = 0.94 -- the closing ring, as a share of the canvas: its outline just fits
+local RING_END    : number = 0.6  -- the circle it closes to
+local RING_STAY   : number = 0.12 -- seconds the closed ring stays, so the hit is seen inside it
 
 -- ── State ──
 
@@ -72,16 +102,19 @@ local EffectsController = {}
 -- it expires it is also removed from the Trove, so the Trove only holds live
 -- effects (it used to keep every effect ever spawned until ClearAll). If ClearAll
 -- swapped the Trove meanwhile, the old Trove already destroyed it.
-local function scheduleDestroy(inst: Instance, lifetime: number): ()
+-- Returns the function that destroys it now; calling it again does nothing.
+local function scheduleDestroy(inst: Instance, lifetime: number): () -> ()
 	local trove = fxTrove
 	trove:Add(inst)
-	task.delay(lifetime, function()
+	local function destroy(): ()
 		if trove == fxTrove then
 			trove:Remove(inst) -- destroys it and forgets it
 		else
 			inst:Destroy()
 		end
-	end)
+	end
+	task.delay(lifetime, destroy)
+	return destroy
 end
 
 -- An invisible anchored Part at `atCFrame` that hosts emitters.
@@ -218,6 +251,109 @@ function EffectsController.SpawnTrail(
 	trail.Parent  = parent
 	scheduleDestroy(trail, life)
 	return trail
+end
+
+-- ── ShowWord ──
+-- A cartoon word that pops up, floats and fades ("POW!", "+10", "แป้ก!"). Only this player sees it.
+-- `at` = a point in the world, or a BasePart / Attachment to follow: over a part (a character's
+-- Head) the word stands just above it. For a "!" that stays over a head, use { Rise = 0, Tilt = 0 }.
+-- Text a player wrote must be filtered by the server first (TextService).
+function EffectsController.ShowWord(text: string, at: Vector3 | BasePart | Attachment, options: WordOptions?): ()
+	local o : WordOptions = options or {}
+	local size = o.Size or 3
+	local life = math.max(o.Time or 0.9, 0.1)
+	local tilt = o.Tilt or 12
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "FX_Word"
+	gui.AlwaysOnTop = o.AlwaysOnTop ~= false
+	gui.LightInfluence = 0
+	gui.Size = UDim2.fromScale(size * math.max(3, (utf8.len(text) or #text) * WORD_WIDTH), size)
+	local base = Vector3.zero
+	local holder : Instance = gui -- what is destroyed at the end
+	if typeof(at) == "Vector3" then
+		local host = makeHost("FX_Word", CFrame.new(at))
+		gui.Adornee = host
+		gui.Parent = host
+		holder = host
+	else
+		if at:IsA("BasePart") then
+			base = Vector3.new(0, at.Size.Y / 2 + size / 2, 0)
+		end
+		gui.Adornee = at
+		gui.Parent = hostFolder
+	end
+	gui.StudsOffsetWorldSpace = base
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.3, 0.3)
+	label.Rotation = (math.random() * 2 - 1) * tilt
+	label.FontFace = o.Font or WORD_FONT
+	label.TextScaled = true
+	label.Text = text
+	label.TextColor3 = o.Color or Color3.new(1, 1, 1)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = o.StrokeColor or Color3.fromRGB(43, 24, 32)
+	stroke.Parent = label
+	label.Parent = gui
+
+	local fade = TweenInfo.new(life / 3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, life * 2 / 3)
+	TweenService:Create(label, TweenInfo.new(math.min(WORD_POP, life / 3), Enum.EasingStyle.Back), { Size = UDim2.fromScale(1, 1) }):Play()
+	TweenService:Create(gui, TweenInfo.new(life), { StudsOffsetWorldSpace = base + Vector3.new(0, o.Rise or 2.5, 0) }):Play()
+	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+	scheduleDestroy(holder, life + 0.05)
+end
+
+-- A round frame in the middle of the ring's canvas.
+local function ringCircle(gui: SurfaceGui, scale: number, fill: Color3, transparency: number, edge: Color3): Frame
+	local circle = Instance.new("Frame")
+	circle.AnchorPoint = Vector2.new(0.5, 0.5)
+	circle.Position = UDim2.fromScale(0.5, 0.5)
+	circle.Size = UDim2.fromScale(scale, scale)
+	circle.BackgroundColor3 = fill
+	circle.BackgroundTransparency = transparency
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = circle
+	local line = Instance.new("UIStroke")
+	line.Thickness = RING_EDGE
+	line.Color = edge
+	line.Parent = circle
+	circle.Parent = gui
+	return circle
+end
+
+-- ── ShowLanding ──
+-- A ring on the ground where something will land in `seconds`: an outer ring closes onto the
+-- circle and meets it at the moment of landing. Only this player sees it, and it hits nobody.
+-- `at` = the point on the ground, or a CFrame whose up axis points out of a slope.
+-- Returns a function that takes the ring away early (the attack was cancelled).
+function EffectsController.ShowLanding(at: Vector3 | CFrame, seconds: number, options: LandingOptions?): () -> ()
+	local o : LandingOptions = options or {}
+	local fill = o.Color or Color3.fromRGB(235, 60, 50)
+	local edge = o.EdgeColor or Color3.fromRGB(255, 236, 214)
+	local time = math.max(seconds, 0)
+	local width = (o.Radius or 2) * 2 / RING_END
+
+	local ground = if typeof(at) == "CFrame" then at else CFrame.new(at)
+	local host = makeHost("FX_Landing", ground * CFrame.new(0, 0.1, 0)) -- just above the ground: no flicker
+	host.Size = Vector3.new(width, 0.05, width)
+	host.CastShadow = false
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(RING_PIXELS, RING_PIXELS)
+	ringCircle(gui, RING_END, fill, 0.45, edge)
+	local closing = ringCircle(gui, RING_START, fill, 1, edge)
+	gui.Parent = host
+	TweenService:Create(closing, TweenInfo.new(time, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(RING_END, RING_END) }):Play()
+	return scheduleDestroy(host, time + RING_STAY)
 end
 
 -- ── ClearAll ──

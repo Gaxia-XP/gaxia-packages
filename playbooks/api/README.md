@@ -132,8 +132,9 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Input](Input.md) |  | Keybinds for keyboard, mouse and gamepad, with rebinding. |
 | [Camera](Camera.md) |  | Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom. |
 | [Pointer](Pointer.md) |  | Tap, drag and pinch/wheel zoom for mouse and touch, with grabbers. |
-| [Sound](Sound.md) |  | Pooled sound playback with a 3-bus mixer. |
-| [Effects](Effects.md) |  | Pooled particle / beam / trail bursts. |
+| [Sound](Sound.md) |  | Pooled sound playback with a 3-bus mixer, and crossfading music with its own volume and speed per track. |
+| [Effects](Effects.md) |  | Particle / beam / trail bursts, pop-up cartoon words and landing rings. |
+| [Dash](Dash.md) |  | A quick dash for the player's character that slides along walls instead of bouncing off. |
 | [Dialog](Dialog.md) |  | Branching NPC dialog with typewriter text and choices. |
 | [Cutscene](Cutscene.md) |  | Sequenced cutscenes: camera tweens, dialog, fades. |
 | [Prompt](Prompt.md) |  | Tracks the active ProximityPrompt, manual hold controls (touch buttons) and a highlight on its model (Gaxia.Prompt). |
@@ -171,7 +172,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Promise](Promise.md) |  | Promises (evaera) with typed wrappers. |
 | [Util](Util.md) |  | Table / String / Math / Instance / Player / Debug helpers. |
 | [TweenUtil](TweenUtil.md) |  | TweenService presets and promise-based tweens. |
-| [Spring](Spring.md) |  | Damped springs for smooth motion. |
+| [Spring](Spring.md) |  | Springs for smooth motion, with or without a bounce past the target. |
 | [Raycaster](Raycaster.md) |  | Builder-style RaycastParams wrapper. |
 | [Random](Random.md) |  | Seeded RNG streams, weighted choice, shuffle. |
 | [Pool](Pool.md) |  | Object pool for reusable instances. |

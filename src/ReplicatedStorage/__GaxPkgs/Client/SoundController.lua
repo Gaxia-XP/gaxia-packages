@@ -36,7 +36,7 @@ export type SoundControllerType = {
 	SetCategoryVolume  : (category: Category, volume: number) -> (),
 	GetCategoryVolume  : (category: Category) -> number,
 	StopAll            : (category: Category?) -> (),
-	PlayMusic          : (soundId: string, fadeIn: number?) -> Sound,
+	PlayMusic          : (soundId: string, fadeIn: number?, props: SoundProps?) -> Sound,
 	StopMusic          : (fadeOut: number?) -> (),
 }
 
@@ -360,11 +360,15 @@ end
 -- ── PlayMusic ──
 -- Crossfades old track out while new track fades in. Returns the new music
 -- Sound so callers can hook .Ended for chaining.
-function SoundController.PlayMusic(soundId: string, fadeIn: number?): Sound
+-- props (optional) are this track's own settings, as in Play: { volume = 0.4, PlaybackSpeed = 1.1 }.
+-- volume (default 1) is kept under the "music" category volume. Looped is true unless props say
+-- otherwise; `category` is ignored: music always plays on the "music" bus.
+function SoundController.PlayMusic(soundId: string, fadeIn: number?, props: SoundProps?): Sound
 	local fade = fadeIn or DEFAULT_FADE
 	-- Acquire from music pool so volume mixing/category attribute attach correctly.
 	local newSound = acquire("music")
-	applyProps(newSound, soundId, "music", { volume = 1, Looped = true })
+	newSound.Looped = true
+	applyProps(newSound, soundId, "music", props)
 	-- Start at 0 volume so the fade-in actually does something — applyProps
 	-- already set the mix-target; we cache it to ramp back up.
 	local target : number = newSound.Volume

@@ -30,7 +30,7 @@ local TweenService      = game:GetService("TweenService")
 --     Gaxia.Util.String.FormatNumber(...) -- ← autocompletes
 --     Gaxia.UI.NotificationService.Notify(...) -- ← autocompletes (client)
 --
--- NOTE: UI / Input / Camera / Sound / Effects / AntiCheat are CLIENT-ONLY.
+-- NOTE: UI / Input / Camera / Sound / Effects / Dash / AntiCheat are CLIENT-ONLY.
 -- They appear in the type for editor convenience but are nil on the server.
 -- Server consumers should require `__GaxPkgs_Server` instead.
 
@@ -70,6 +70,7 @@ export type GaxiaPackage = {
 	PlacementRules  : typeof(require(script.Shared.PlacementRules)),
 	PointerGestures : typeof(require(script.Shared.PointerGestures)),
 	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
+	DashMath        : typeof(require(script.Shared.DashMath)),
 
 	-- ── Shared/Util ──
 	Util : {
@@ -113,6 +114,7 @@ export type GaxiaPackage = {
 	Camera  : typeof(require(script.Client.CameraController)),
 	Sound   : typeof(require(script.Client.SoundController)),
 	Effects : typeof(require(script.Client.EffectsController)),
+	Dash    : typeof(require(script.Client.DashController)),
 	AntiCheat : typeof(require(script.Client.ClientAntiCheat)),
 	ChatFeedback : typeof(require(script.Client.ChatFeedback)),
 	DebugConsole : typeof(require(script.Client.DebugConsole)),
@@ -143,6 +145,7 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Camera       = "CameraController",
 	Sound        = "SoundController",
 	Effects      = "EffectsController",
+	Dash         = "DashController",
 	AntiCheat    = "ClientAntiCheat",
 	ChatFeedback = "ChatFeedback",
 	DebugConsole = "DebugConsole",

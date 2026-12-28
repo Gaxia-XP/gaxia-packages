@@ -8,6 +8,24 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — dash, landing rings, cartoon words, a bouncy spring, music settings per track
+
+- New package `Dash` (client): `Gaxia.Dash.Start(direction?, { Speed, Time })` pushes the player's own character. It
+  looks ahead every physics step, slows down before a wall and slides along it instead of bouncing off. `Dash.Stop`,
+  `Dash.IsDashing`. It has no cooldown of its own. The maths is in `Gaxia.DashMath`.
+- `Gaxia.Effects.ShowWord(text, at, options?)`: a word that pops up over a point, a part or an attachment, floats and
+  fades. The default font has Thai letters.
+- `Gaxia.Effects.ShowLanding(at, seconds, options?)`: a ring on the ground that closes at the moment something lands.
+  Returns a function that takes it away early. `Effects.ClearAll` removes both.
+- `Gaxia.Spring.Bouncy(value, frequency?, damping?)`: a spring that swings past its target and back, for a number,
+  Vector2 or Vector3. The result does not depend on the frame rate.
+- `Gaxia.Sound.PlayMusic` takes a third argument, the same props as `Play`: `{ volume = 0.4, PlaybackSpeed = 1.1 }`.
+  The track's volume is kept under the `music` category volume.
+- **What changes for games:** nothing until you use them. `Spring.new`, `PlayMusic(id, fadeIn)` and the other `Effects`
+  functions work as before. A game with a picked install adds `Dash` to its pick to get it.
+- New playbook: `playbooks/game/dash-and-cartoon-effects.md`. MANUAL §5.6 described `Spring.Speed` and `Spring.Damper`,
+  which never existed; it now shows the real arguments.
+
 ### Fixed — a type the server refuses no longer vanishes in silence, or counts against the player
 
 - `Net.FireServer`, `Net.InvokeServer`, `Net.Client.Fire` and `Net.Client.Invoke` check the types before sending. For

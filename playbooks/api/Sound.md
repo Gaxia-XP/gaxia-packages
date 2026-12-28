@@ -2,7 +2,7 @@
 
 # Sound
 
-> Pooled sound playback with a 3-bus mixer.
+> Pooled sound playback with a 3-bus mixer, and crossfading music with its own volume and speed per track.
 
 - Package: `Sound` · Category: Client systems
 - Starts at server boot: only when picked; otherwise the first time game code uses it
@@ -33,8 +33,8 @@ local Sound = Gaxia.Sound
 - `Sound.GetCategoryVolume(category: Category): number`
 - `Sound.StopAll(category: Category?): ()`
   Stop+release everything in a category, or all categories if nil.
-- `Sound.PlayMusic(soundId: string, fadeIn: number?): Sound`
-  Crossfades old track out while new track fades in. Returns the new music Sound so callers can hook .Ended for chaining.
+- `Sound.PlayMusic(soundId: string, fadeIn: number?, props: SoundProps?): Sound`
+  Crossfades old track out while new track fades in. Returns the new music Sound so callers can hook .Ended for chaining. props (optional) are this track's own settings, as in Play: { volume = 0.4, PlaybackSpeed = 1.1 }. volume (default 1) is kept under the "music" category volume. Looped is true unless props say otherwise; `category` is ignored: music always plays on the "music" bus.
 - `Sound.StopMusic(fadeOut: number?): ()`
 
 ### Types
@@ -55,7 +55,7 @@ export type SoundControllerType = {
     SetCategoryVolume  : (category: Category, volume: number) -> (),
     GetCategoryVolume  : (category: Category) -> number,
     StopAll            : (category: Category?) -> (),
-    PlayMusic          : (soundId: string, fadeIn: number?) -> Sound,
+    PlayMusic          : (soundId: string, fadeIn: number?, props: SoundProps?) -> Sound,
     StopMusic          : (fadeOut: number?) -> (),
 }
 ```
