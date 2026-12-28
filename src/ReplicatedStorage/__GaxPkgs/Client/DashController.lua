@@ -63,17 +63,21 @@ local function wallFinder(character: Model, root: BasePart, humanoid: Humanoid):
 	params.CollisionGroup = root.CollisionGroup
 	params.IgnoreWater = true
 	local radius = math.max(root.Size.X, root.Size.Z) / 2
+	local corner = math.sqrt(root.Size.X ^ 2 + root.Size.Z ^ 2) / 2 -- turned 45 degrees, a square body reaches this far
 	local maxRamp = math.min(humanoid.MaxSlopeAngle, MAX_RAMP)
 
 	local function look(velocity: Vector3, castRadius: number): DashMath.Wall?
 		local direction = velocity.Unit
-		local reach = DashMath.LookAhead(velocity.Magnitude) + SKIN + (radius - castRadius) * 3
+		local reach = DashMath.LookAhead(velocity.Magnitude) + SKIN + (corner - castRadius) * 3
 		local hit = Workspace:Spherecast(root.Position, castRadius, direction * reach, params)
 		local normal = hit and DashMath.WallNormal(hit.Normal, maxRamp)
 		if not hit or not normal then
 			return nil
 		end
-		return { Normal = normal, Gap = hit.Distance * -direction:Dot(normal) - (radius - castRadius) - SKIN }
+		-- How far the body reaches towards this wall, the way it is turned now.
+		local cframe = root.CFrame
+		local body = (math.abs(normal:Dot(cframe.RightVector)) * root.Size.X + math.abs(normal:Dot(cframe.LookVector)) * root.Size.Z) / 2
+		return { Normal = normal, Gap = hit.Distance * -direction:Dot(normal) - (math.max(body, radius) - castRadius) - SKIN }
 	end
 
 	return function(velocity: Vector3): DashMath.Wall?
