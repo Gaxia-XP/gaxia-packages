@@ -409,7 +409,7 @@ local Packages: Types.PackageManifest = {
 			Name = "Hitbox", Category = "Gameplay & world", Boot = true,
 			Description = "Hits judged by what the player saw, for players, NPCs and moving traps.",
 			Server = { "Lib/HitboxService" },
-			Replicated = { "Shared/Chrono", "Shared/HitboxChrono", "Shared/HitboxMath" },
+			Replicated = { "Shared/Chrono", "Shared/HitboxChrono", "Shared/HitboxMath", "Client/HitboxController" },
 			Requires = {},
 		},
 		-- ── Client systems ───────────────────────────────────

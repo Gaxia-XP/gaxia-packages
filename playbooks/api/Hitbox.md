@@ -273,3 +273,30 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 ```lua
 export type WindowResult = "ok" | "early" | "late"
 ```
+
+## `Gaxia.Hitbox`
+
+- Runs: **client only (LocalScript / client ModuleScript)**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Client/HitboxController.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local Hitbox = Gaxia.Hitbox
+```
+
+### Functions
+
+- `Hitbox.Swing(name: string): boolean`
+  Swings an attack the server defined with GaxiaServer.Hitbox.Define. False when there is no such attack, it is cooling down, or the player has no living character: play the animation only on true.
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type HitboxControllerType = {
+    Swing : (name: string) -> boolean,
+}
+```

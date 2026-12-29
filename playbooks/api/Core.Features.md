@@ -36,7 +36,7 @@ export type ClientFeatures = {
 ```lua
 export type ClientKey =
 	"AntiCheat" | "Input" | "Camera" | "Sound" | "Effects" | "ChatFeedback" | "DebugConsole"
-	| "Dialog" | "Tooltip" | "Cutscene"
+	| "Dialog" | "Tooltip" | "Cutscene" | "Hitbox"
 	| "UI.UIController" | "UI.NotificationService" | "UI.HealthBarController" | "UI.MenuController"
 	| "UI.InventoryController" | "UI.HUDController" | "UI.LoadingScreenController"
 	| "UI.AdminPanel" | "UI.PetController" | "UI.FriendListPanel" | "UI.GuildPanel" | "UI.InviteToast"
@@ -64,6 +64,8 @@ local Features: ClientFeatures = {
 		{ Key = "ChatFeedback", RequiresServer = "Chat" },
 		-- Pet panel (P key) + PetSync/PetHatch subscriptions.
 		{ Key = "UI.PetController", RequiresServer = "Pet" },
+		-- Starts Chrono, which sends and shows positions for lag-fair hits, on every client.
+		{ Key = "Hitbox", RequiresServer = "Hitbox" },
 	},
 }
 
