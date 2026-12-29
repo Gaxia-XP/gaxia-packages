@@ -60,6 +60,7 @@ type Attack = {
 type Tracked = {
 	id: number,
 	thing: Instance,
+	player: Player?, -- whose character it is
 	root: BasePart,
 	size: Vector3,
 	offset: CFrame, -- from the root to the middle of the box
@@ -85,6 +86,14 @@ type PlayerState = {
 	swing: Swing?,
 	age: number, -- how old this player's picture of server things is, in seconds
 	ageAt: number, -- os.clock() of the last report; 0 = none
+	-- Position check. `trusted` is false while the player is judged by Roblox's position alone.
+	trusted: boolean,
+	speed: number, -- fastest the server saw this player move lately, studs/s
+	lastPosition: Vector3?,
+	farSince: number?, -- os.clock() since when Chrono's position is too far off
+	pausedUntil: number?,
+	updates: number, -- position updates since updatesFrom
+	updatesFrom: number,
 	trove: any,
 }
 
@@ -96,11 +105,16 @@ local HitboxService = {}
 HitboxService.OnRejected = Signal.new() :: Signal.Signal<Player, string>
 
 -- ── Constants ──
-local AGE_SMOOTHING : number = 0.2
-local AGE_EXPIRES   : number = 2    -- s without a report: the player's picture counts as current
-local TELEPORT      : number = 20   -- studs in one frame
-local TELEPORT_BLUR : number = 0.1  -- s around a teleport in which the history shows it on its way
-local NEAR          : number = 40   -- studs; farther apart than this plus both boxes, nothing can touch in a frame
+local AGE_SMOOTHING   : number = 0.2
+local AGE_EXPIRES     : number = 2    -- s without a report: the player's picture counts as current
+local TELEPORT        : number = 20   -- studs in one frame
+local TELEPORT_BLUR   : number = 0.1  -- s around a teleport in which the history shows it on its way
+local CHECK_INTERVAL  : number = 0.1 -- s between two position checks
+local SPEED_FADE      : number = 0.8 -- share of the measured speed kept per check: about a second to forget
+local FAR_TOO_LONG    : number = 0.5 -- s too far off before Chrono is paused for a player
+local PAUSE           : number = 5   -- s
+local MAX_UPDATES     : number = 40  -- position updates a second; more would push out the history (Chrono sends 20)
+local NEAR            : number = 40   -- studs; farther apart than this plus both boxes, nothing can touch in a frame
 
 -- ── State ──
 local attacks : { [string]: Attack } = {}
@@ -153,11 +167,16 @@ local function releaseEntity(tracked: Tracked): ()
 	end
 end
 
+local function isTrusted(tracked: Tracked): boolean
+	local state = tracked.player and players[tracked.player]
+	return state == nil or state.trusted
+end
+
 -- Where a thing's root was at `renderTime` (a client's render time for it), at most MaxRewind
 -- seconds ago; nil = now. Without Chrono's record: where the server has it now.
 local function poseAt(tracked: Tracked, renderTime: number?): CFrame
 	local entity = tracked.entity
-	if entity == nil or entity.destroyed or entity.paused then
+	if entity == nil or entity.destroyed or not isTrusted(tracked) then
 		return tracked.root.CFrame
 	end
 	if renderTime == nil then
@@ -200,10 +219,10 @@ local function forget(tracked: Tracked): ()
 	end
 end
 
-local function remember(thing: Instance, root: BasePart, size: Vector3, offset: CFrame): Tracked
+local function remember(thing: Instance, root: BasePart, size: Vector3, offset: CFrame, player: Player?): Tracked
 	lastId += 1
 	local tracked : Tracked = {
-		id = lastId, thing = thing, root = root, size = size, offset = offset, entity = nil, trove = Trove.new(),
+		id = lastId, thing = thing, player = player, root = root, size = size, offset = offset, entity = nil, trove = Trove.new(),
 	}
 	byId[tracked.id] = tracked
 	byThing[thing] = tracked
@@ -348,7 +367,8 @@ local function onCharacter(player: Player, state: PlayerState, character: Model)
 		return
 	end
 	dropCharacter(state)
-	state.character = remember(character, root, Config.Hitbox.CharacterSize, CFrame.identity)
+	state.character = remember(character, root, Config.Hitbox.CharacterSize, CFrame.identity, player)
+	state.trusted, state.speed, state.lastPosition, state.farSince, state.pausedUntil = true, 0, nil, nil, nil
 	register(player, state)
 end
 
@@ -356,7 +376,11 @@ local function onPlayer(player: Player): ()
 	if players[player] then
 		return
 	end
-	local state : PlayerState = { ready = false, character = nil, nextAt = {}, swing = nil, age = 0, ageAt = 0, trove = Trove.new() }
+	local state : PlayerState = {
+		ready = false, character = nil, nextAt = {}, swing = nil, age = 0, ageAt = 0,
+		trusted = true, speed = 0, lastPosition = nil, farSince = nil, pausedUntil = nil, updates = 0, updatesFrom = 0,
+		trove = Trove.new(),
+	}
 	players[player] = state
 	state.trove:Connect(player.CharacterAdded, function(character: Model)
 		onCharacter(player, state, character)
@@ -383,6 +407,66 @@ local function onReady(player: Player): ()
 	if state then
 		state.ready = true
 		register(player, state)
+	end
+end
+
+-- ── Position check ──
+-- A client tells Chrono its position apart from Roblox's physics, so AntiCheat never sees a lie
+-- there. The server's own HumanoidRootPart is the witness.
+
+local function isNear(state: PlayerState, position: Vector3): boolean
+	local body = state.character
+	if body == nil then
+		return true
+	end
+	local gap = (position - body.root.Position).Magnitude
+	return HitboxMath.GapAllowed(gap, state.speed, Config.Hitbox.PositionGap, Config.Hitbox.PositionLag)
+end
+
+-- May this position from a player's client be used? (Internal: Chrono asks for every update.)
+function HitboxService._checkPosition(player: Player, claimed: CFrame, now: number): boolean
+	local state = players[player]
+	if state == nil then
+		return true
+	end
+	if now - state.updatesFrom >= 1 then
+		state.updatesFrom, state.updates = now, 0
+	end
+	state.updates += 1
+	return state.updates <= MAX_UPDATES and isNear(state, claimed.Position)
+end
+
+-- Notices a client that went silent or whose good positions stopped: pauses Chrono for that player,
+-- so that everyone sees and judges them by Roblox's position, and tries again later.
+local function checkPlayer(state: PlayerState, now: number): ()
+	local body = state.character
+	local entity = body and body.entity
+	if body == nil or entity == nil or entity.destroyed then
+		return
+	end
+	local position = body.root.Position
+	local moved = if state.lastPosition then (position - state.lastPosition).Magnitude / CHECK_INTERVAL else 0
+	state.lastPosition = position
+	-- A jump is a teleport, not a speed that would allow a big gap.
+	state.speed = math.max(state.speed * SPEED_FADE, if moved * CHECK_INTERVAL > TELEPORT then 0 else moved)
+
+	if state.pausedUntil then
+		if now >= state.pausedUntil then
+			state.pausedUntil, state.farSince = nil, now
+			Chrono.Entity.ResumeReplication(entity)
+		end
+		return
+	end
+	local newest = Chrono.Entity.GetCFrame(entity)
+	if newest == nil or isNear(state, newest.Position) then
+		state.trusted, state.farSince = true, nil
+		return
+	end
+	local since = state.farSince or now
+	state.farSince = since
+	if now - since >= FAR_TOO_LONG then
+		state.trusted, state.pausedUntil = false, now + PAUSE
+		Chrono.Entity.PauseReplication(entity)
 	end
 end
 
@@ -534,6 +618,21 @@ Lifecycle.Define(HitboxService, {
 		Players.PlayerRemoving:Connect(onLeave)
 		for _, player in Players:GetPlayers() do
 			onPlayer(player)
+		end
+		-- True drops the update.
+		Chrono.ServerReceiver.RegisterMiddleMan("GaxiaHitbox", 0, function(player: Player, entity: any, claimed: CFrame): boolean
+			local state = players[player]
+			local body = state and state.character
+			return body ~= nil and body.entity == entity and not HitboxService._checkPosition(player, claimed, os.clock())
+		end :: any)
+	end,
+	Start = function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			local now = os.clock()
+			for _, state in players do
+				checkPlayer(state, now)
+			end
 		end
 	end,
 })

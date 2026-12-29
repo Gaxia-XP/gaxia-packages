@@ -1,0 +1,7 @@
+{
+  "description": "(hitbox-position) a player whose Chrono position is far from the server's own is judged by the server's own, is paused, and gets another try after 5 s; floods are dropped",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[HitboxPosition] ok" }],
+  "notPrints": ["[HitboxPosition] FAIL"]
+}
