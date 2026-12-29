@@ -91,7 +91,8 @@ down).
 
 - `Hitbox` starts at server boot where installed, and every client starts Chrono at spawn (an
   entry in the client `Features.lua` with `RequiresServer = "Hitbox"`). A game with its own
-  `GaxiaFeatures` list must name it. Starting later than boot prints a warning that says so.
+  `GaxiaFeatures` list must name it. A full install (every package) starts it on first use, like
+  `Placement`. Starting after players have joined prints a warning that says so.
 - The server registers a character with Chrono only after that player's client says Chrono is
   running (`PLAYER_REPLICATION = "CUSTOM"`). With Chrono's automatic mode, a player whose client
   is not ready would look frozen to everyone else.
@@ -126,7 +127,7 @@ within `MaxRewind`. That is another reason to keep it small.
 
 A client that decides its own damage can simply not report it, so the server checks.
 
-1. Each client reports, twice a second, its clock and the render time of server-owned things.
+1. Each client reports, twice a second, the render time of server-owned things.
    From this the server knows how old that player's picture is.
 2. Every server frame, for each `OnTouch` thing and nearby player, the server takes the player's
    newest position and the thing's position as old as that player's picture, limited to
@@ -150,11 +151,18 @@ A cheater could also stop sending: they walk on, but are judged where they were.
   player can be: `PositionGap` studs plus that part's speed times `PositionLag` seconds. It also
   drops more than 40 updates a second, which would push out the history.
 - Ten times a second the server compares each player's newest Chrono position with
-  `HumanoidRootPart` by the same rule. After 0.5 s over the limit it takes the player out of
-  Chrono for 5 seconds, so everyone sees and judges them by Roblox's position again.
+  `HumanoidRootPart` by the same rule. After 0.5 s over the limit it pauses Chrono for that
+  player for 5 seconds, so everyone sees and judges them by Roblox's position again.
 
 This is required for version 1. Known limit: a position faked inside the allowed gap still works,
 so the gap must be as small as honest play allows. Version 1 adds no AntiCheat flag for it.
+
+### When tracking stops
+
+Found in Chrono's source while planning: destroying a Chrono entity on the server also destroys its
+model, and clients move the model far away. `Hitbox` detaches the model first and registers its
+types with a function that turns the client's part off, so `untrack()` never removes an enemy and
+no player's character disappears. This is the first thing tested in Studio.
 
 ### Chrono settings `Hitbox` fixes
 
