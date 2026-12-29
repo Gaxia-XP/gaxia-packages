@@ -171,7 +171,8 @@ function W.makeGlobals(world)
 	end
 	g.ypcall = g.pcall
 	g.string, g.table, g.utf8, g.bit32, g.buffer = string, table, utf8, bit32, buffer
-	g.vector = vector
+	g.vector = D.vector
+	g.InstanceHandle = { new = H.instanceHandle }
 	g._VERSION = "Luau"
 	g.math = D.makeMath(#H.worldList)
 	local dbg = table.clone(debug)

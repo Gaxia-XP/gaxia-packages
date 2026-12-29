@@ -115,6 +115,8 @@ export type GaxiaServerPackage = {
 
 	Round : typeof(require(script.Lib.RoundService)),
 
+	Hitbox : typeof(require(script.Lib.HitboxService)),
+
 	-- ── AntiCheat orchestrator (the init ModuleScript, not the folder) ──
 	AntiCheat: typeof(require(script.AntiCheat)),
 
@@ -218,6 +220,7 @@ local LIB_KEY_MAP : { [string]: string } = {
 	InviteQueue = "InviteQueue",
 	Pet = "PetService",
 	Round       = "RoundService",
+	Hitbox      = "HitboxService",
 }
 
 -- Keys resolved from the package root instead of Lib/.
