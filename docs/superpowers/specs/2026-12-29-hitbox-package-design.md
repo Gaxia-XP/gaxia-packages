@@ -36,13 +36,12 @@ in every column.
 
 - Projectiles fired by players. They need muzzle, path and speed checks of their own: version 2.
 - Limb or animation accuracy. Chrono stores the root position and turn, so a target is one box.
-- Targets more than 100 studs away. Chrono stops sending them there.
 - Damage, knockback, teams, hit effects, wall checks. The game does these in the callback.
 - Chrono's bandwidth-saving modes (`NATIVE_WITH_LOCK`, `CUSTOM`). Not verified in the trial.
 
 ## Anti-goals
 
-- Changing how a game without `Hitbox` behaves. Chrono starts only when `Hitbox` is used.
+- Changing how a game without `Hitbox` behaves. Chrono starts only where `Hitbox` is running.
 - Editing Chrono's source. Updating it means replacing one folder.
 - Opening a way around AntiCheat (see "Position check").
 
@@ -76,32 +75,52 @@ for _, player in GaxiaServer.Hitbox.PlayersIn(enemy, CFrame.new(0, 0, -3), Vecto
 ```
 
 Client: `Gaxia.Hitbox.Swing("Sword"): boolean` (false when the name is unknown or it is cooling
-down). `Gaxia.Hitbox.Start()` starts Chrono on clients of a game that only has traps and NPCs.
+down).
 
 - Player characters are tracked automatically.
 - `Track` takes a Model with a PrimaryPart, or a BasePart. `Size` is optional: a part uses its own
   size, a Model with a Humanoid uses `Config.Hitbox.CharacterSize`, any other Model its extents
   when tracked. Tracking ends by itself when the instance is destroyed.
-- `OnHit` runs once per target per swing. `OnTouch` runs once each time a player enters the box.
+- `OnHit` runs once per target per swing, for any tracked thing: a saw too, so the callback checks
+  what it got. `OnTouch` runs once each time a player enters the box.
 - Before `TakeDamage` on a player the game still calls `AntiCheat.Combat.RegisterDamage`.
 
 ## How it works
 
+### Starting
+
+- `Hitbox` starts at server boot where installed, and every client starts Chrono at spawn (an
+  entry in the client `Features.lua` with `RequiresServer = "Hitbox"`). A game with its own
+  `GaxiaFeatures` list must name it. Starting later than boot prints a warning that says so.
+- The server registers a character with Chrono only after that player's client says Chrono is
+  running (`PLAYER_REPLICATION = "CUSTOM"`). With Chrono's automatic mode, a player whose client
+  is not ready would look frozen to everyone else.
+- Until then, and whenever Chrono can't be trusted for a player (see "Position check"), that
+  player moves and is judged by Roblox's own position, without rewind.
+
 ### A. A player attacks
 
 1. `Swing` tells the server the attack name and the client's clock. The server checks the name,
-   `CanUse` and the cooldown (20% slack, because jitter moves two arrivals closer together), then
-   opens a swing for that player.
+   `CanUse` and the cooldown, then opens a swing. A player has one open swing at a time. A swing
+   may arrive up to 0.1 s early, because jitter moves two arrivals closer together, but the
+   early time is added to the next wait, so the long-run rate never exceeds the cooldown.
 2. While the blade can hit, the client compares the attack box with each target's box every frame.
    It reads the target from Chrono at the current render time, not from the part: Chrono does not
    move off-screen parts every frame.
 3. For each new target it sends the target's id, the target's render time and its own clock.
-4. The server accepts the hit when the swing is open, the clock is inside the swing's hit window,
-   the target was not hit by this swing, and the two boxes overlap. Both positions come from
-   `ServerClock.ToServerTime` + `Entity.GetAt`, limited to `MaxRewind`. The attack box is grown by
-   `Tolerance`, because the attacker's last position update can be 50 ms old.
+4. The server accepts the hit when all of these hold:
+   - every number is finite, and the target is tracked, alive and not the attacker;
+   - the swing is open, the client's clock is inside the hit window, and by the server's own
+     clock the hit is not earlier than `Delay` minus 0.1 s nor later than `Duration` + `MaxRewind`;
+   - this swing has not hit the target yet;
+   - the two boxes overlap. Both positions come from `ServerClock.ToServerTime` + `Entity.GetAt`.
+     The attack box is grown by `Tolerance`, because the attacker's last position update can be
+     50 ms old.
+5. A time older than `MaxRewind` is judged at `MaxRewind`, not refused. An honest player slightly
+   over the limit then still hits most of the time.
 
-The client sends no positions, sizes or damage.
+The client sends no positions, sizes or damage. Known limit: a cheater can pick the best moment
+within `MaxRewind`. That is another reason to keep it small.
 
 ### B. Something on the server hurts a player
 
@@ -111,10 +130,12 @@ A client that decides its own damage can simply not report it, so the server che
    From this the server knows how old that player's picture is.
 2. Every server frame, for each `OnTouch` thing and nearby player, the server takes the player's
    newest position and the thing's position as old as that player's picture, limited to
-   `MaxRewind`. It sweeps the box between two frames, so a fast part can't jump over a player.
+   `MaxRewind`. It sweeps the movement of the thing relative to the player between two frames, so
+   neither can jump over the other. A jump of more than 20 studs in a frame is a teleport: no sweep.
 3. `PlayersIn` does the same once, for an NPC attack at the moment it lands.
 
-A cheater who lies about the picture's age gains at most `MaxRewind`.
+Before the first report, or when reports stop for 2 seconds, the age is 0. A cheater who lies
+about the age gains at most `MaxRewind`.
 
 ### Position check
 
@@ -123,14 +144,24 @@ client sends Chrono its position separately from Roblox physics. Other clients a
 Chrono's value; Gaxia's detectors read `HumanoidRootPart`. A cheater could stand in one place and
 report another, and AntiCheat would not see it.
 
-`Hitbox` registers a Chrono middle man that drops an update further than `MaxPositionGap` from
-the server's `HumanoidRootPart`. This is required for version 1, with a test that fakes a position.
+A cheater could also stop sending: they walk on, but are judged where they were. So:
+
+- A Chrono middle man drops an update further from the server's `HumanoidRootPart` than an honest
+  player can be: `PositionGap` studs plus that part's speed times `PositionLag` seconds. It also
+  drops more than 40 updates a second, which would push out the history.
+- Ten times a second the server compares each player's newest Chrono position with
+  `HumanoidRootPart` by the same rule. After 0.5 s over the limit it takes the player out of
+  Chrono for 5 seconds, so everyone sees and judges them by Roblox's position again.
+
+This is required for version 1. Known limit: a position faked inside the allowed gap still works,
+so the gap must be as small as honest play allows. Version 1 adds no AntiCheat flag for it.
 
 ### Chrono settings `Hitbox` fixes
 
 - `CHECK_NEW_VERSION = false`: it calls the GitHub API from the game server.
 - `REPLICATE_DEATHS = "NONE"`: on death Chrono sets Health 0, 10, 0. CombatGuard would see an
   unregistered drop and flag the player "Combat" / hard. Roblox already replicates deaths here.
+- `MAX_SNAPSHOT_COUNT = 60`, 3 seconds of history at 20 updates a second.
 - One entity type for tracked things: 20 updates a second, 0.1 s buffer, `STORE_SNAPSHOTS = true`,
   full rotation. `NATIVE` mode for everything. `PRINT_STARTED = false`.
 
@@ -141,21 +172,24 @@ the server's `HumanoidRootPart`. This is required for version 1, with a test tha
 | `MaxRewind` | 0.5 s | **Owner decides.** How far back a hit may be judged |
 | `Tolerance` | 1 stud | Added to each side of the attack box on the server |
 | `CharacterSize` | (4, 6, 4) | Box of a player or Humanoid, whatever they wear |
-| `MaxPositionGap` | set by measurement | Largest honest gap on 3G at dash speed, plus a margin |
+| `PositionGap`, `PositionLag` | set by measurement | Largest honest gap on 3G: walking, falling, dashing |
 
 `MaxRewind` trades fairness. From the trial, a hit on an NPC needs about 0.3 s on 4G and 0.55 s on
-3G; player against player needed about 0.8 s on 3G. With 0.5 s, 4G is covered and 3G players miss
-some hits. With 1 s, 3G is covered, but a player can be hit up to a second after leaving.
+3G; player against player needed about 0.8 s on 3G. With 0.5 s, 4G is covered against NPCs, 3G is
+slightly short against NPCs, and fast-moving players are often missed on 3G. With 1 s, 3G is
+covered, but a player can be hit up to a second after leaving. Player against player on 4G was not
+measured.
 
 ## Files
 
 - `Shared/Chrono/`: Chrono v2.4.3 `src/`, unchanged (MIT, commit 67c2d01). Not a public
-  `Gaxia.Chrono` key. Added to `THIRD_PARTY_NOTICES.md`, and excluded from the architecture and
-  type checks like `Component` and `Jecs`.
+  `Gaxia.Chrono` key. Added to `THIRD_PARTY_NOTICES.md`, to the exemptions in
+  `tools/check-architecture.mjs`, and to the `--ignore` list of the documented `luau-lsp` commands.
 - `Shared/HitboxMath.lua`: box overlap and swept box. Pure functions, tested headlessly.
 - `Client/HitboxController.lua` (`Gaxia.Hitbox`), `Lib/HitboxService.lua` (`GaxiaServer.Hitbox`),
   `Config/Hitbox.lua`.
-- `Packages.lua`: package `Hitbox`, `Boot = false`.
+- `Packages.lua`: package `Hitbox`, `Boot = true`. Not in the `Default` preset. One entry in the
+  client `Features.lua`.
 - New playbook `playbooks/game/hitboxes.md`, CHANGELOG, MANUAL and AGENTS.md lines. The existing
   sword playbook keeps working and only gets a link.
 - Messages go through Gaxia Net with a rate limit.
@@ -163,17 +197,27 @@ some hits. With 1 s, 3G is covered, but a player can be hit up to a second after
 ## Done when
 
 1. Every check in `playbooks/framework/change-the-framework.md`, Step 7, passes.
-2. In Studio on 4G and 3G: hits on a walking NPC, a moving trap and a second player register when
-   the boxes overlapped on the attacker's screen, and not otherwise. Hits needing more than
-   `MaxRewind` are counted separately.
-3. Refused by the server: a hit with no swing, too early or late, twice on one target, out of
-   reach, a faked render time, a faked Chrono position.
-4. AntiCheat raises no flag while walking, jumping, dashing, dying, respawning, sitting,
+2. In Studio on 4G and 3G, with targets crossing at 16 and 30 studs/s: a walking NPC, a moving trap
+   and a second player are hit when the boxes overlapped on the attacker's screen, and not when
+   they missed by 2 studs ahead of or behind the target. One pair has unequal networks. Hits
+   needing more than `MaxRewind` are counted separately.
+3. The same test with rewind switched off fails. Otherwise it proves nothing.
+4. The clocks of the test clients are shifted by +1000 s and -5000 s in a test copy, because one PC
+   hides clock mistakes.
+5. The server refuses, with a reason the test can read: a hit with no swing, too early, too late,
+   twice on one target, on oneself, on a dead target, out of reach, or with NaN; and swings faster
+   than the cooldown. A faked render time gains no more than `MaxRewind`.
+6. A client that fakes its Chrono position, or stops sending it, can still be hit near its
+   `HumanoidRootPart` within a second.
+7. A player who joins late, or whose client starts Chrono late, never looks frozen to others.
+   A respawned or teleported player is not hit at the old place by later swings.
+8. AntiCheat raises no flag while walking, jumping, dashing, dying, respawning, sitting,
    ragdolling and being teleported by the server with a whitelist; a real teleport is still flagged.
-5. Measured and written in the playbook: traffic and server time with 50 and 150 tracked NPCs.
-6. A game without `Hitbox` starts no Chrono code and has no Chrono remotes in use.
+9. Measured and written in the playbook: traffic and server time with 50 and 150 moving NPCs.
+   Chrono sends far `NATIVE` things too, at half rate, so distance does not cap this.
+10. A game without `Hitbox` starts no Chrono code and has no Chrono remotes in use.
 
-Stop and ask the owner if 4 fails in a way that needs a change in AntiCheat, or if 5 shows more
+Stop and ask the owner if 8 fails in a way that needs a change in AntiCheat, or if 9 shows more
 than 50 KB/s per player at 50 NPCs.
 
 ## Left to the builder
