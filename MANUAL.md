@@ -13,12 +13,13 @@
 5. [Shared Modules](#5-shared-modules)
 6. [Util Modules](#6-util-modules)
 7. [Client UI](#7-client-ui)
-8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.54 จัดกลุ่ม:
+8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.55 จัดกลุ่ม:
    - **Core (8.1–8.15):** DataManager · PlayerService · ItemService · EconomyService · ToolService · ZoneService · ChatCommandSystem · AdminCommands · QuestSystem · AchievementSystem · LevelSystem · DataMigration · LeaderboardService · CrossServerMessaging · WebhookService
    - **Moderation (8.16–8.21):** Ban · Analytics · Journal · AntiCheatAdmin · Protection · Lifecycle
    - **Economy (8.22–8.28):** Vault · Shop · Monetization · Trade · Inventory · Loot · ItemDef
    - **Live-ops (8.29–8.35):** Idle · DailyReward · Mail · Raid · Party · Event · Visit
    - **Rounds (8.54):** Round
+   - **Hits (8.55):** Hitbox
    - **Social (8.50–8.52):** Friend · Guild · Party invites (extension of 8.33)
    - **Engines (8.36–8.42):** Codex · Refine · Placement (+ 8.38.1 Camera rig + Pointer) · Teleport · Cooldown · Interaction · Settings
    - **Utility + Juice (8.43–8.49):** Memory · AI · VFX · SFX · Anim · Motion3D · Ragdoll
@@ -3022,6 +3023,37 @@ Gaxia.Round.Added:Connect(function(name) end)  -- รวมตอนชื่อ
 - ไม่มีกติกาชนะ/เวฟสุดท้ายในตัว — เกมเรียก `End` เอง (เช่นหลังเคลียร์ wave 10)
 
 **Playbooks:** [rounds-and-teams](playbooks/game/rounds-and-teams.md) (รอบเดียวทั้ง server + ทีม) · [waves-per-plot](playbooks/game/waves-per-plot.md) (หนึ่งรอบต่อพล็อต, Build → Wave → Rest)
+
+---
+
+### 8.55 Hitbox — ตีโดนตามที่ผู้เล่นเห็นบนจอ (ชดเชย lag)
+
+```lua
+local Hitbox = GaxiaServer.Hitbox
+
+Hitbox.Define("Sword", {
+    Size = Vector3.new(6, 5, 7), Offset = CFrame.new(0, 0, -3.5),
+    Delay = 0.2, Duration = 0.15, Cooldown = 0.5,
+    CanUse = function(player) return true end,       -- ไม่ใส่ก็ได้
+    OnHit = function(player, thing) --[[ คิดดาเมจตรงนี้ ]] end,
+})
+local untrack = Hitbox.Track(enemy)                  -- ให้ศัตรู/ของในฉากโดนตีได้ (ตัวผู้เล่นไม่ต้อง Track)
+Hitbox.Track(saw, { OnTouch = function(player) end }) -- กับดักเคลื่อนที่
+local hit = Hitbox.PlayersIn(enemy, CFrame.new(0, 0, -4), Vector3.new(6, 6, 7)) -- ท่าตีของ NPC
+Hitbox.OnRejected:Connect(function(player, reason) end)
+
+-- client
+if Gaxia.Hitbox.Swing("Sword") then playAnimation() end
+```
+
+- client หาเองว่าโดนอะไรบนจอ แล้วส่งแค่ "ชิ้นไหน" กับ "ตอนไหน" · server ย้อนไปดูตำแหน่ง ณ ตอนนั้นและตัดสินเอง
+- ย้อนได้ไม่เกิน `Config.Hitbox.MaxRewind` (0.5 วินาที): ค่ามาก = คนเน็ตช้าตีโดนง่ายขึ้น แต่คนที่หลบพ้นแล้วอาจยังโดน
+- ตำแหน่งและประวัติมาจาก [Chrono](https://github.com/Parihsz/Chrono) v2.4.3 ที่แนบมาใน `Shared/Chrono` — เกมไม่ต้องเรียกเอง
+- `Track` แล้วเลิก (`untrack()`): ของยังอยู่ในฉากเหมือนเดิม
+- ใช้ครั้งแรกใน server script ที่รันตอนเริ่ม หรือใส่ `"Hitbox"` ใน `ServerStorage.GaxiaFeatures` ไม่งั้นคนที่เข้ามาก่อนจะไม่มีฝั่ง client
+- ไม่ครอบคลุม: แขนขา/ท่าทาง (กล่องครอบทั้งตัว) และกระสุนที่ผู้เล่นยิง
+
+ตัวอย่างเต็ม: [playbooks/game/hitboxes.md](playbooks/game/hitboxes.md)
 
 ---
 

@@ -80,6 +80,7 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | Discord webhooks, analytics / webhook, analytics | [game/webhooks-and-analytics](playbooks/game/webhooks-and-analytics.md) |
 | an obby, checkpoints, kill bricks/lava, skip stage / ออบบี้, เช็คพอยต์, ลาวา, ข้ามด่าน | [game/obby-checkpoints](playbooks/game/obby-checkpoints.md) |
 | sword combat, enemy NPCs/mobs that chase and attack, kill rewards / ระบบต่อสู้, ดาบ, มอนสเตอร์, ซอมบี้ | [game/combat-and-npcs](playbooks/game/combat-and-npcs.md) |
+| hits that don't line up on laggy players, lag compensation, moving traps, saw blades / hitbox ไม่ตรง, ตีไม่โดน, กับดักเคลื่อนที่ | [game/hitboxes](playbooks/game/hitboxes.md) |
 | round-based games, intermission, teams, lobby → map → winner / รอบเกม, ทีม | [game/rounds-and-teams](playbooks/game/rounds-and-teams.md) |
 | waves on each player's plot, tower defence, wave defence / เวฟ, ป้องกันฐาน | [game/waves-per-plot](playbooks/game/waves-per-plot.md) |
 | a tycoon: plots, droppers, buy buttons / ไทคูน, ดรอปเปอร์, ปุ่มซื้อ | [game/tycoon](playbooks/game/tycoon.md) |
