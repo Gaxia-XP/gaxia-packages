@@ -15,4 +15,6 @@ table.insert(answers, tostring(Gaxia.Hitbox.Swing("Spoon"))) -- no such attack
 task.wait(1)
 table.insert(answers, tostring(Gaxia.Hitbox.Swing("Flash")))
 task.wait(1)
+Gaxia.Hitbox.Swing("Quake")
+task.wait(1)
 game:GetService("ReplicatedStorage").Report:FireServer(table.concat(answers, ","))

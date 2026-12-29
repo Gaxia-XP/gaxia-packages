@@ -207,7 +207,7 @@ What it does: `OnTouch` runs once when the saw reaches a player, and again only 
 
 ## Change it
 
-- A weapon that must be in the hand: add `CanUse = function(player) return ... end` to `Define`. When it returns `false`, there is no swing and no cooldown.
+- A weapon that must be in the hand: add `CanUse = function(player) return ... end` to `Define`. When it returns `false`, the server refuses the swing (the player still sees the animation). It must answer at once: hits that arrive while it waits are lost.
 - A bigger or smaller target: `Hitbox.Track(enemy, { Size = Vector3.new(8, 10, 8) })`. Without it a Humanoid gets `CharacterSize` (4 × 6 × 4), another model gets its own size.
 - Stop hits on something that stays in the world: `local untrack = Hitbox.Track(enemy)`, later `untrack()`. It stays where it is.
 - A bomb or arrow that the **server** fires: `Track` the part with `OnTouch`, move it on the server, destroy it when it lands.

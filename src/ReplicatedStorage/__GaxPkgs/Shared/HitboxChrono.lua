@@ -3,7 +3,8 @@
 -- Module:   HitboxChrono
 -- Location: ReplicatedStorage/__GaxPkgs/Shared/HitboxChrono
 -- Purpose:  What the server and client halves of Gaxia.Hitbox share: the one way
---           Chrono is started, and which part of a thing carries its box.
+--           Chrono is started, which part of a thing carries its box, and how a
+--           list of hits travels.
 --           Internal: games use GaxiaServer.Hitbox and Gaxia.Hitbox.
 -- ─────────────────────────────────────────────────────────────
 local Chrono = require(script.Parent.Chrono)
@@ -17,6 +18,12 @@ HitboxChrono.TYPE = "GaxiaHitbox"
 HitboxChrono.TAG = "GaxiaHitbox"
 -- Folder in ReplicatedStorage with one Configuration per attack.
 HitboxChrono.ATTACKS = "GaxiaHitboxAttacks"
+
+-- One message carries this many hits at most: 720 bytes.
+HitboxChrono.MAX_HITS = 60
+local HIT_BYTES : number = 12 -- id (u32), renderTime (f64)
+
+export type Hit = { id: number, renderTime: number }
 
 local started = false
 
@@ -62,6 +69,35 @@ function HitboxChrono.RootOf(thing: Instance): BasePart?
 		return root
 	end
 	return if thing:IsA("Model") then thing.PrimaryPart else nil
+end
+
+-- All the hits of one frame in one message: a crowd must not run into the remote rate limits.
+function HitboxChrono.PackHits(hits: { Hit }): buffer
+	local packed = buffer.create(#hits * HIT_BYTES)
+	for i, hit in hits do
+		buffer.writeu32(packed, (i - 1) * HIT_BYTES, hit.id)
+		buffer.writef64(packed, (i - 1) * HIT_BYTES + 4, hit.renderTime)
+	end
+	return packed
+end
+
+-- The hits in a client's message; nil when it isn't a list of hits.
+function HitboxChrono.UnpackHits(packed: any): { Hit }?
+	if typeof(packed) ~= "buffer" then
+		return nil
+	end
+	local count = buffer.len(packed) / HIT_BYTES
+	if count % 1 ~= 0 or count > HitboxChrono.MAX_HITS then
+		return nil
+	end
+	local hits : { Hit } = {}
+	for i = 1, count do
+		local renderTime = buffer.readf64(packed, (i - 1) * HIT_BYTES + 4)
+		if math.abs(renderTime) < math.huge then -- false for NaN too
+			table.insert(hits, { id = buffer.readu32(packed, (i - 1) * HIT_BYTES), renderTime = renderTime })
+		end
+	end
+	return hits
 end
 
 return HitboxChrono

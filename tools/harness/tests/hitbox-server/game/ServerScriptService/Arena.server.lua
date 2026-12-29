@@ -40,6 +40,9 @@ Hitbox.Track(enemy("Far", Vector3.new(0, 5, -60)))
 Hitbox.Define("Sword", {
 	Size = Vector3.new(6, 5, 7), Offset = CFrame.new(0, 0, -3.5), Delay = 0.2, Duration = 0.15, Cooldown = 0.5,
 	CanUse = function()
+		if workspace:GetAttribute("Slow") then
+			task.wait(0.4)
+		end
 		return not workspace:GetAttribute("Disarmed")
 	end,
 	OnHit = function(player: Player, thing: Instance)

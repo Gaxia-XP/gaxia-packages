@@ -114,7 +114,9 @@ down).
    - the swing is open, the client's clock is inside the hit window, and by the server's own
      clock the hit is not earlier than `Delay` minus 0.1 s nor later than `Duration` + `MaxRewind`;
    - this swing has not hit the target yet;
-   - the two boxes overlap. Both positions come from `ServerClock.ToServerTime` + `Entity.GetAt`.
+   - the two boxes overlap. Both positions come from `Entity.GetAt`, at a server time that
+     is worked out from the clock in the player's own position updates, not from Chrono's `ServerClock`: a remote
+     lets a client tell that any time it likes.
      The attack box is grown by `Tolerance`, because the attacker's last position update can be
      50 ms old.
 5. A time older than `MaxRewind` is judged at `MaxRewind`, not refused. An honest player slightly
@@ -151,7 +153,8 @@ A cheater could also stop sending: they walk on, but are judged where they were.
   player can be: `PositionGap` studs plus that part's speed times `PositionLag` seconds. It also
   drops more than 40 updates a second, which would push out the history.
 - Ten times a second the server compares each player's newest Chrono position with
-  `HumanoidRootPart` by the same rule. After 0.5 s over the limit it pauses Chrono for that
+  `HumanoidRootPart` by the same rule, without the speed allowance when no update came for
+  0.25 s: then the player is judged by `HumanoidRootPart` at once. After 0.5 s over the limit it stops Chrono for that
   player for 5 seconds, so everyone sees and judges them by Roblox's position again.
 
 This is required for version 1. Known limit: a position faked inside the allowed gap still works,

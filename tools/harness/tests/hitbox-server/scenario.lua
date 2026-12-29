@@ -26,7 +26,7 @@ local function swing(name)
 	client(`Net.FireServer("Hitbox.Swing", "{name or "Sword"}", Chrono.GetClientClock())`)
 end
 local function hit(target, renderTime, clockShift)
-	client(`Net.FireServer("Hitbox.Hit", {target}, {renderTime}, Chrono.GetClientClock() + ({clockShift or 0}))`)
+	client(`Net.FireServer("Hitbox.Hit", require(Shared.HitboxChrono).PackHits(\{ \{ id = {target}, renderTime = {renderTime} \} \}), Chrono.GetClientClock() + ({clockShift or 0}))`)
 	harness.advance(0.05)
 end
 -- Every hit and refusal since the last call, as text.
@@ -102,7 +102,7 @@ harness.runServer([[workspace:SetAttribute("Disarmed", true)]])
 swing()
 harness.advance(0.25)
 hit(ENEMY, now())
-check("CanUse says no: the hit belongs to the swing before", result(), "|refused,repeat")
+check("CanUse says no: there is no swing to hit with", result(), "|refused,no-swing")
 harness.runServer([[workspace:SetAttribute("Disarmed", nil)]])
 swing()
 harness.advance(0.25)
@@ -112,12 +112,42 @@ check("a dead target", result(), "|dead")
 harness.runServer([[workspace.Enemy.Humanoid.Health = 100]])
 harness.advance(1)
 
+-- CanUse must not wait: hits that come meanwhile have no swing, and never count for the one before.
+harness.runServer([[workspace:SetAttribute("Slow", true)]])
+swing()
+harness.advance(0.25)
+hit(ENEMY, now())
+check("a hit while CanUse waits", result(), "|no-swing")
+harness.runServer([[workspace:SetAttribute("Slow", nil)]])
+harness.advance(1)
+
+-- 0 = Roblox moves it on that screen: judged where it is now.
+harness.runServer(`workspace:SetAttribute("CrossAt", {now() + 1})`)
+harness.advance(0.75)
+swing()
+harness.advance(0.25)
+hit(TARGET, 0)
+check("a hit without a render time", result(), "Player1>Target|")
+harness.advance(1)
+
+-- Out of the world (hidden, or kept for later): not hit.
+harness.runServer([[workspace.Enemy.Parent = game.ReplicatedStorage]])
+swing()
+harness.advance(0.25)
+hit(ENEMY, now())
+check("an enemy that was put away", result(), "|untracked")
+harness.runServer([[game.ReplicatedStorage.Enemy.Parent = workspace]])
+harness.advance(1)
+
 -- Numbers a client may not send are refused by Net.
 swing()
 harness.advance(0.25)
-client(`Net.FireServer("Hitbox.Hit", {ENEMY}, 0/0, Chrono.GetClientClock())`)
-harness.advance(0.1)
+hit(ENEMY, "0/0")
 check("NaN render time", result(), "|")
+client([[Net.FireServer("Hitbox.Hit", buffer.create(7), Chrono.GetClientClock())]])
+client([[Net.FireServer("Hitbox.Hit", 5, Chrono.GetClientClock())]])
+harness.advance(0.1)
+check("no list of hits", result(), "|")
 harness.advance(1)
 
 -- A callback that errors doesn't stop the next hit.

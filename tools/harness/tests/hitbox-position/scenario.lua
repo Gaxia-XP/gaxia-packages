@@ -19,8 +19,8 @@ harness.advance(2)
 local function claim(x)
 	return harness.runServer(`return _G.Hitbox._checkPosition(game.Players.Player1, game.Players.Player1.Character.HumanoidRootPart.CFrame + Vector3.new({x}, 0, 0), os.clock())`)
 end
-local function state(what)
-	return harness.runServer(`local e = require(game.ReplicatedStorage.__GaxPkgs.Shared.Chrono).Holder.GetEntityFromPlayer(game.Players.Player1); return e ~= nil and {what}`)
+local function shared()
+	return harness.runServer(`local e = require(game.ReplicatedStorage.__GaxPkgs.Shared.Chrono).Holder.GetEntityFromPlayer(game.Players.Player1); return e ~= nil`)
 end
 check("5 studs, standing", claim(5), true)
 check("7 studs, standing", claim(7), false)
@@ -37,6 +37,17 @@ harness.runServer("game.Players.Player1.Character.HumanoidRootPart.CFrame = CFra
 harness.advance(3)
 check("speed is forgotten", claim(13), false)
 
+-- Falling faster than 200 studs/s is not a teleport.
+for step = 1, 40 do
+	harness.runServer(`local root = game.Players.Player1.Character.HumanoidRootPart; root.CFrame += Vector3.new(0, {-0.35 * step}, 0)`)
+	harness.advance(0.05)
+end
+check("60 studs, falling at 280 studs/s", claim(60), true)
+harness.runServer("game.Players.Player1.Character.HumanoidRootPart.CFrame = CFrame.new(0, 5, 0)")
+harness.advance(0.15)
+check("a teleport is not a speed", claim(160), false)
+harness.advance(3)
+
 -- More than 40 updates in a second.
 harness.advance(1.1)
 local kept = harness.runServer([[
@@ -52,7 +63,7 @@ local kept = harness.runServer([[
 check("a flood", kept <= 40 and kept > 20, true)
 harness.advance(2)
 check("judged where they stand", harness.runServer("return _G.here()"), true)
-check("not paused", state("e.paused"), false)
+check("not paused", shared(), true)
 
 -- Chrono believes they are 30 studs away (a faked or silent client).
 local function fake()
@@ -65,26 +76,31 @@ end
 -- The client stops telling where it is.
 harness.runClient(p, [[
 	local Chrono = require(game.ReplicatedStorage.__GaxPkgs.Shared.Chrono)
-	Chrono.Holder.GetEntityFromPlayer(game.Players.LocalPlayer).paused = true
+	_G.stop = function()
+		Chrono.Holder.GetEntityFromPlayer(game.Players.LocalPlayer).paused = true
+	end
+	_G.stop()
 ]])
 fake()
 harness.advance(0.3)
-check("still inside the grace time", state("e.paused"), false)
+check("still inside the grace time", shared(), true)
 harness.advance(0.5)
-check("paused", state("e.paused"), true)
+check("paused", shared(), false)
 check("judged at the server's position", harness.runServer("return _G.here()"), true)
 harness.advance(3.5)
-check("still paused", state("e.paused"), true)
+check("still paused", shared(), false)
 harness.advance(1.4)
-check("gets another try", state("e.paused"), false)
-check("not trusted before a good position", harness.runServer("return _G.here()"), true)
-harness.advance(1)
-check("paused again without one", state("e.paused"), true)
+check("gets another try", shared(), true)
+check("starts from the server's position", harness.runServer("return _G.here()"), true)
+harness.runClient(p, "_G.stop()")
+fake()
+harness.advance(0.8)
+check("paused again when it is wrong again", shared(), false)
 
 -- A new character starts clean.
 harness.runServer("game.Players.Player1:LoadCharacter()")
 harness.advance(1)
-check("a new character is not paused", state("e.paused"), false)
+check("a new character is not paused", shared(), true)
 
 -- Running, then the client goes silent: judged where Roblox has them within a second.
 harness.runServer("game.Players.Player1.Character.HumanoidRootPart.CFrame = CFrame.new(0, 5, 0)")
@@ -99,7 +115,7 @@ local function runFor(seconds)
 	end
 end
 runFor(1.5)
-check("an honest runner", state("e.paused"), false)
+check("an honest runner", shared(), true)
 harness.runClient(p, [[
 	local Chrono = require(game.ReplicatedStorage.__GaxPkgs.Shared.Chrono)
 	Chrono.Holder.GetEntityFromPlayer(game.Players.LocalPlayer).paused = true
@@ -113,7 +129,7 @@ check("a silent runner is judged where they are", harness.runServer([[
 	return #_G.Hitbox.PlayersIn(workspace.Trap, workspace.Trap.CFrame:ToObjectSpace(root.CFrame), Vector3.new(1, 1, 1)) == 1
 ]]), true)
 runFor(0.3)
-check("and paused", state("e.paused"), true)
+check("and paused", shared(), false)
 harness.leave(p)
 harness.advance(1)
 if failed == 0 then

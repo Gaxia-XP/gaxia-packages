@@ -14,6 +14,18 @@ end
 Hitbox.Track(part("Front", Vector3.new(0, 5, -4)))
 Hitbox.Track(part("Behind", Vector3.new(0, 5, 4)))
 
+-- A crowd far away, for one attack that reaches all of it.
+for i = 1, 90 do
+	Hitbox.Track(part("Crowd", Vector3.new(i % 10, 5, 100 + i // 10)))
+end
+local crowd = 0
+Hitbox.Define("Quake", {
+	Size = Vector3.new(30, 5, 30), Offset = CFrame.new(0, 0, 105), Duration = 0.1, Cooldown = 0.5,
+	OnHit = function()
+		crowd += 1
+	end,
+})
+
 local hits: { string } = {}
 local function attack(name: string, duration: number): ()
 	Hitbox.Define(name, {
@@ -44,6 +56,8 @@ remote.OnServerEvent:Connect(function(_, answers: string)
 		print(`[HitboxClient] FAIL: Swing returned {answers}, want {want}`)
 	elseif table.concat(hits, ",") ~= wantHits then
 		print(`[HitboxClient] FAIL: hits {table.concat(hits, ",")}, want {wantHits}`)
+	elseif crowd ~= 90 then
+		print(`[HitboxClient] FAIL: the quake hit {crowd} of 90`)
 	elseif not second then
 		print("[HitboxClient] FAIL: the player who never swung is not registered")
 	else

@@ -90,7 +90,9 @@ function HitboxController.Swing(name: string): boolean
 	local delay = attack:GetAttribute("Delay") :: number
 	local lastMoment = delay + attack:GetAttribute("Duration") :: number
 	nextAt[name] = startedAt + attack:GetAttribute("Cooldown") :: number
-	Net.FireServer("Hitbox.Swing", name, Chrono.GetClientClock())
+	-- The server times hits by this clock. It moves once a frame, so os.clock() can run ahead of it.
+	local swungAt = Chrono.GetClientClock()
+	Net.FireServer("Hitbox.Swing", name, swungAt)
 
 	if running then
 		running:Disconnect()
@@ -98,7 +100,8 @@ function HitboxController.Swing(name: string): boolean
 	local reported : { [number]: boolean } = {}
 	local connection : RBXScriptConnection
 	connection = RunService.PostSimulation:Connect(function()
-		local elapsed = os.clock() - startedAt
+		local clock = Chrono.GetClientClock()
+		local elapsed = clock - swungAt
 		if elapsed < delay then
 			return
 		end
@@ -110,6 +113,7 @@ function HitboxController.Swing(name: string): boolean
 			return
 		end
 		local box = myRoot.CFrame * offset
+		local hits : { HitboxChrono.Hit } = {}
 		for _, thing in CollectionService:GetTagged(HitboxChrono.TAG) do
 			local id, itsSize = thing:GetAttribute("HitboxId") :: number?, thing:GetAttribute("HitboxSize") :: Vector3?
 			local root = HitboxChrono.RootOf(thing)
@@ -120,8 +124,15 @@ function HitboxController.Swing(name: string): boolean
 			local itsOffset = (thing:GetAttribute("HitboxOffset") :: CFrame?) or CFrame.identity
 			if HitboxMath.BoxesOverlap(box, size, pose * itsOffset, itsSize) then
 				reported[id] = true
-				Net.FireServer("Hitbox.Hit", id, renderTime, Chrono.GetClientClock())
+				table.insert(hits, { id = id, renderTime = renderTime })
+				if #hits == HitboxChrono.MAX_HITS then
+					Net.FireServer("Hitbox.Hit", HitboxChrono.PackHits(hits), clock)
+					hits = {}
+				end
 			end
+		end
+		if #hits > 0 then
+			Net.FireServer("Hitbox.Hit", HitboxChrono.PackHits(hits), clock)
 		end
 	end)
 	running = connection

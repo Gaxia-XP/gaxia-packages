@@ -1,0 +1,14 @@
+{
+  "description": "(hitbox-pvp) a runner is hit where the attacker saw them, also after their client lies about its clock, and after a pause other screens show them where they are",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[HitboxPvp] ok",
+      "world": "server"
+    }
+  ],
+  "notPrints": [
+    "[HitboxPvp] FAIL"
+  ]
+}

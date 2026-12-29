@@ -37,7 +37,7 @@ export type AttackDef = {
 	Delay: number?, -- seconds from the swing until it can hit (default 0)
 	Duration: number, -- seconds it can hit
 	Cooldown: number, -- seconds between two swings of one player
-	CanUse: ((player: Player) -> boolean)?, -- the game's own rule: weapon in hand, not stunned
+	CanUse: ((player: Player) -> boolean)?, -- the game's own rule: weapon in hand, not stunned. Must not wait
 	OnHit: (player: Player, thing: Instance) -> (), -- once per thing per swing; `thing` is what Track got, or a character
 }
 
@@ -90,6 +90,10 @@ type PlayerState = {
 	trusted: boolean,
 	speed: number, -- fastest the server saw this player move lately, studs/s
 	lastPosition: Vector3?,
+	lastSpeed: number, -- studs/s between the last two checks
+	lastCheckAt: number, -- os.clock()
+	clockOffset: number?, -- server's os.clock() minus the client's, smoothed; nil before the second update
+	learnedClock: number?, -- the client's clock in the last update that clockOffset was learned from
 	farSince: number?, -- os.clock() since when Chrono's position is too far off
 	pausedUntil: number?,
 	heardAt: number, -- os.clock() of the last position update that was used
@@ -101,7 +105,7 @@ type PlayerState = {
 local HitboxService = {}
 
 -- (player, reason) when a swing or hit is refused: "unknown", "cooldown", "refused" (CanUse),
--- "no-swing", "untracked", "self", "repeat", "early", "late", "dead" or "reach". For debugging:
+-- "no-swing", "untracked" (or not in the world), "self", "repeat", "early", "late", "dead" or "reach". For debugging:
 -- lag refuses honest hits too, so never punish a player for one.
 HitboxService.OnRejected = Signal.new() :: Signal.Signal<Player, string>
 
@@ -109,6 +113,9 @@ HitboxService.OnRejected = Signal.new() :: Signal.Signal<Player, string>
 local AGE_SMOOTHING   : number = 0.2
 local AGE_EXPIRES     : number = 2    -- s without a report: the player's picture counts as current
 local TELEPORT        : number = 20   -- studs in one frame
+local TELEPORT_SPEED  : number = 200  -- studs/s; faster than this and twice the speed before is a teleport
+local CLOCK_SMOOTHING : number = 0.2
+local CLOCK_WRAP      : number = 2 ^ 32 / 10000 -- s; Chrono sends client clocks as whole 1/10000 s in 32 bits
 local TELEPORT_BLUR   : number = 0.1  -- s around a teleport in which the history shows it on its way
 local CHECK_INTERVAL  : number = 0.1 -- s between two position checks
 local SPEED_FADE      : number = 0.8 -- share of the measured speed kept per check: about a second to forget
@@ -136,6 +143,10 @@ end
 
 local function isText(v: any): boolean
 	return type(v) == "string"
+end
+
+local function isHits(v: any): boolean
+	return HitboxChrono.UnpackHits(v) ~= nil
 end
 
 local function isSize(v: any): boolean
@@ -174,6 +185,27 @@ local function isTrusted(tracked: Tracked): boolean
 	return state == nil or state.trusted
 end
 
+-- The same difference between two clocks, whole wraps of Chrono's client clock left out.
+local function unwrapped(seconds: number): number
+	return seconds - CLOCK_WRAP * math.round(seconds / CLOCK_WRAP)
+end
+
+-- Learns a player's clock from the last position update that was used. Not Chrono.ServerClock: it also believes
+-- a remote in which a client can claim any clock, and so choose the moment at which others hit them.
+local function learnClock(state: PlayerState, entity: any): ()
+	local clientClock, arrivedAt = entity.lastClientClock, entity.latestTime
+	if clientClock and arrivedAt and clientClock ~= state.learnedClock then
+		state.learnedClock = clientClock
+		local offset = arrivedAt - clientClock
+		local known = state.clockOffset
+		state.clockOffset = if known then known + CLOCK_SMOOTHING * unwrapped(offset - known) else offset
+	end
+end
+
+local function inWorld(thing: Instance): boolean
+	return thing:IsDescendantOf(workspace)
+end
+
 -- Where a thing's root was at `renderTime` (a client's render time for it), at most MaxRewind
 -- seconds ago; nil = now. Without Chrono's record: where the server has it now.
 local function poseAt(tracked: Tracked, renderTime: number?): CFrame
@@ -184,8 +216,16 @@ local function poseAt(tracked: Tracked, renderTime: number?): CFrame
 	if renderTime == nil then
 		return Chrono.Entity.GetCFrame(entity) or tracked.root.CFrame
 	end
-	local serverTime = Chrono.ServerClock.ToServerTime(entity, renderTime, Config.Hitbox.MaxRewind)
-	return (if serverTime then Chrono.Entity.GetAt(entity, serverTime) else nil) or tracked.root.CFrame
+	local now = os.clock()
+	local age = now - renderTime
+	if tracked.player then
+		local state = players[tracked.player]
+		if state == nil or state.clockOffset == nil then
+			return tracked.root.CFrame
+		end
+		age = unwrapped(age - state.clockOffset)
+	end
+	return Chrono.Entity.GetAt(entity, now - math.clamp(age, 0, Config.Hitbox.MaxRewind)) or tracked.root.CFrame
 end
 
 -- Where a thing of the server's was `ago` seconds ago.
@@ -264,6 +304,10 @@ local function stepTraps(): ()
 		local age = pictureAge(state)
 		local bodyPose = poseAt(body, nil) * body.offset
 		for tracked, trap in traps do
+			if not inWorld(tracked.thing) or not isAlive(tracked.thing) then
+				trap.seen[body] = nil
+				continue
+			end
 			if math.abs(now - age - trap.jumpedAt) < TELEPORT_BLUR then
 				trap.seen[body] = nil
 				continue
@@ -333,6 +377,9 @@ function HitboxService.PlayersIn(from: Model | BasePart, offset: CFrame, size: V
 	assert(tracked, "[Hitbox] PlayersIn expects a thing that is tracked (GaxiaServer.Hitbox.Track)")
 	assert(typeof(offset) == "CFrame" and isSize(size), "[Hitbox] PlayersIn expects (thing, CFrame, Vector3)")
 	local found : { Player } = {}
+	if not inWorld(from) then
+		return found
+	end
 	for player, state in players do
 		local body = state.character
 		if body and body ~= tracked and isAlive(body.thing) then
@@ -349,7 +396,7 @@ end
 
 local function register(player: Player, state: PlayerState): ()
 	local tracked = state.character
-	if tracked and state.ready and tracked.entity == nil then
+	if tracked and state.ready and state.pausedUntil == nil and tracked.entity == nil then
 		tracked.entity = Chrono.Player.RegisterPlayer(player, tracked.thing :: Model, { config = "PLAYER" })
 	end
 end
@@ -370,7 +417,7 @@ local function onCharacter(player: Player, state: PlayerState, character: Model)
 	end
 	dropCharacter(state)
 	state.character = remember(character, root, Config.Hitbox.CharacterSize, CFrame.identity, player)
-	state.trusted, state.speed, state.lastPosition, state.farSince, state.pausedUntil = true, 0, nil, nil, nil
+	state.trusted, state.speed, state.lastSpeed, state.lastPosition, state.farSince, state.pausedUntil = true, 0, 0, nil, nil, nil
 	register(player, state)
 end
 
@@ -380,7 +427,7 @@ local function onPlayer(player: Player): ()
 	end
 	local state : PlayerState = {
 		ready = false, character = nil, nextAt = {}, swing = nil, age = 0, ageAt = 0,
-		trusted = true, speed = 0, lastPosition = nil, farSince = nil, pausedUntil = nil, heardAt = 0, updates = 0, updatesFrom = 0,
+		trusted = true, speed = 0, lastPosition = nil, lastSpeed = 0, lastCheckAt = 0, clockOffset = nil, learnedClock = nil, farSince = nil, pausedUntil = nil, heardAt = 0, updates = 0, updatesFrom = 0,
 		trove = Trove.new(),
 	}
 	players[player] = state
@@ -442,25 +489,30 @@ function HitboxService._checkPosition(player: Player, claimed: CFrame, now: numb
 	return true
 end
 
--- Notices a client that went silent or whose good positions stopped: pauses Chrono for that player,
--- so that everyone sees and judges them by Roblox's position, and tries again later.
-local function checkPlayer(state: PlayerState, now: number): ()
+-- Notices a client that went silent or whose good positions stopped: stops sharing that player through
+-- Chrono, so that everyone sees and judges them by Roblox's position, and tries again later.
+local function checkPlayer(player: Player, state: PlayerState, now: number): ()
 	local body = state.character
-	local entity = body and body.entity
-	if body == nil or entity == nil or entity.destroyed then
+	if body == nil then
 		return
 	end
 	local position = body.root.Position
-	local moved = if state.lastPosition then (position - state.lastPosition).Magnitude / CHECK_INTERVAL else 0
-	state.lastPosition = position
-	-- A jump is a teleport, not a speed that would allow a big gap.
-	state.speed = math.max(state.speed * SPEED_FADE, if moved * CHECK_INTERVAL > TELEPORT then 0 else moved)
+	local speed = if state.lastPosition then (position - state.lastPosition).Magnitude / (now - state.lastCheckAt) else 0
+	-- A sudden jump is a teleport, not a speed that would allow a big gap. A long fall gets faster bit by bit.
+	local teleported = speed > TELEPORT_SPEED and speed > 2 * state.lastSpeed
+	state.speed = math.max(state.speed * SPEED_FADE, if teleported then 0 else speed)
+	state.lastPosition, state.lastSpeed, state.lastCheckAt = position, speed, now
 
 	if state.pausedUntil then
 		if now >= state.pausedUntil then
-			state.pausedUntil, state.farSince = nil, now
-			Chrono.Entity.ResumeReplication(entity)
+			-- A new record starts where the server has them now: resuming the old one would show the old place.
+			state.pausedUntil, state.farSince, state.trusted = nil, nil, true
+			register(player, state)
 		end
+		return
+	end
+	local entity = body.entity
+	if entity == nil or entity.destroyed then
 		return
 	end
 	local newest = Chrono.Entity.GetCFrame(entity)
@@ -476,8 +528,8 @@ local function checkPlayer(state: PlayerState, now: number): ()
 		state.trusted = false
 	end
 	if now - since >= FAR_TOO_LONG then
-		state.trusted, state.pausedUntil = false, now + PAUSE
-		Chrono.Entity.PauseReplication(entity)
+		state.pausedUntil = now + PAUSE
+		releaseEntity(body)
 	end
 end
 
@@ -550,6 +602,7 @@ local function onSwing(player: Player, name: string, clock: number): ()
 		return
 	end
 	state.nextAt[name] = nextAt -- before CanUse: one that waits must not let a second swing in
+	state.swing = nil
 	if attack.canUse and not attack.canUse(player) then
 		state.nextAt[name] = before
 		HitboxService.OnRejected:Fire(player, "refused")
@@ -565,7 +618,7 @@ local function judge(state: PlayerState, id: number, renderTime: number, clock: 
 	local swing, me, target = state.swing, state.character, byId[id]
 	if swing == nil or me == nil then
 		return "no-swing", nil
-	elseif target == nil then
+	elseif target == nil or not inWorld(target.thing) then
 		return "untracked", nil
 	elseif target == me then
 		return "self", nil
@@ -581,24 +634,26 @@ local function judge(state: PlayerState, id: number, renderTime: number, clock: 
 	end
 	-- The attacker's last position update can be 50 ms old: Tolerance covers that.
 	local size = attack.size + Vector3.one * (2 * Config.Hitbox.Tolerance)
-	if not HitboxMath.BoxesOverlap(poseAt(me, clock) * attack.offset, size, poseAt(target, renderTime) * target.offset, target.size) then
+	if not HitboxMath.BoxesOverlap(poseAt(me, clock) * attack.offset, size, poseAt(target, if renderTime == 0 then nil else renderTime) * target.offset, target.size) then
 		return "reach", nil
 	end
 	swing.hits[id] = true
 	return nil, target
 end
 
-local function onHit(player: Player, id: number, renderTime: number, clock: number): ()
-	local state = players[player]
-	if state == nil then
+local function onHits(player: Player, packed: buffer, clock: number): ()
+	local state, hits = players[player], HitboxChrono.UnpackHits(packed)
+	if state == nil or hits == nil then
 		return
 	end
-	local swing = state.swing
-	local reason, target = judge(state, id, renderTime, clock)
-	if reason then
-		HitboxService.OnRejected:Fire(player, reason)
-	elseif swing and target then
-		run(`OnHit of "{swing.attack.name}"`, swing.attack.onHit, player, target.thing)
+	for _, hit in hits do
+		local swing = state.swing -- again for each: OnHit can end it
+		local reason, target = judge(state, hit.id, hit.renderTime, clock)
+		if reason then
+			HitboxService.OnRejected:Fire(player, reason)
+		elseif swing and target then
+			run(`OnHit of "{swing.attack.name}"`, swing.attack.onHit, player, target.thing)
+		end
 	end
 end
 
@@ -623,7 +678,7 @@ Lifecycle.Define(HitboxService, {
 			rate = 10, burst = 20,
 			validators = { isText, isFinite },
 		})
-		Net.OnServer("Hitbox.Hit", onHit, { rate = 40, burst = 80, validators = { isFinite, isFinite, isFinite } })
+		Net.OnServer("Hitbox.Hit", onHits, { rate = 40, burst = 80, validators = { isHits, isFinite } })
 
 		Players.PlayerAdded:Connect(onPlayer)
 		Players.PlayerRemoving:Connect(onLeave)
@@ -634,15 +689,19 @@ Lifecycle.Define(HitboxService, {
 		Chrono.ServerReceiver.RegisterMiddleMan("GaxiaHitbox", 0, function(player: Player, entity: any, claimed: CFrame): boolean
 			local state = players[player]
 			local body = state and state.character
-			return body ~= nil and body.entity == entity and not HitboxService._checkPosition(player, claimed, os.clock())
+			if state == nil or body == nil or body.entity ~= entity then
+				return false
+			end
+			learnClock(state, entity)
+			return not HitboxService._checkPosition(player, claimed, os.clock())
 		end :: any)
 	end,
 	Start = function()
 		while true do
 			task.wait(CHECK_INTERVAL)
 			local now = os.clock()
-			for _, state in players do
-				checkPlayer(state, now)
+			for player, state in players do
+				checkPlayer(player, state, now)
 			end
 		end
 	end,

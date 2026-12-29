@@ -84,6 +84,41 @@ set("Place", 0)
 pass(1, 0.3)
 check("leaving and coming back", touches(), 1)
 
+-- Put away without being destroyed: it touches nobody, and coming back is not a sweep from the old place.
+set("Place", 0)
+pass(1, 0.3)
+touches()
+harness.runServer("_G.saw.Parent = nil")
+set("Place", 10)
+pass(1, 0.3)
+set("Place", 0)
+pass(1, 0.3)
+check("a saw that was put away", touches(), 0)
+check("its own attack", harness.runServer([[return #_G.Hitbox.PlayersIn(_G.saw, CFrame.identity, Vector3.new(9, 9, 9))]]), 0)
+harness.runServer("_G.saw.Parent = workspace")
+pass(1, 0.3)
+check("the saw is back", touches(), 1)
+
+-- An enemy that hurts by touch stops when it dies.
+set("Place", 60)
+harness.runServer([[
+	local enemy = Instance.new("Model")
+	enemy.Name = "Biter"
+	local root = Instance.new("Part")
+	root.Name, root.Anchored, root.CFrame, root.Parent = "HumanoidRootPart", true, CFrame.new(40, 5, 0), enemy
+	Instance.new("Humanoid").Parent = enemy
+	enemy.PrimaryPart, enemy.Parent = root, workspace
+	_G.bites = 0
+	_G.Hitbox.Track(enemy, { OnTouch = function() _G.bites += 1 end })
+]])
+pass(1, 0.3)
+harness.runServer("workspace.Biter.Humanoid.Health = 0; workspace.Biter.HumanoidRootPart.CFrame = CFrame.new(5, 5, 0)")
+pass(1, 0.3)
+harness.runServer("workspace.Biter.HumanoidRootPart.CFrame = CFrame.new(0, 5, 0)")
+pass(1, 0.3)
+check("a dead enemy", harness.runServer("return _G.bites"), 0)
+harness.runServer("workspace.Biter:Destroy()")
+
 -- A dead player is left alone, and so is a respawned one at the place where the old one was.
 set("Place", 10)
 pass(1, 0.3)

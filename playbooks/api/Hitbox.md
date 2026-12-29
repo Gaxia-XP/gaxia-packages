@@ -35,7 +35,7 @@ local Hitbox = GaxiaServer.Hitbox
 Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
 
 - `Hitbox.OnRejected` — `Signal<Player, string>`
-  (player, reason) when a swing or hit is refused: "unknown", "cooldown", "refused" (CanUse), "no-swing", "untracked", "self", "repeat", "early", "late", "dead" or "reach". For debugging: lag refuses honest hits too, so never punish a player for one.
+  (player, reason) when a swing or hit is refused: "unknown", "cooldown", "refused" (CanUse), "no-swing", "untracked" (or not in the world), "self", "repeat", "early", "late", "dead" or "reach". For debugging: lag refuses honest hits too, so never punish a player for one.
 
 ### Types
 
@@ -48,7 +48,7 @@ export type AttackDef = {
     Delay: number?, -- seconds from the swing until it can hit (default 0)
     Duration: number, -- seconds it can hit
     Cooldown: number, -- seconds between two swings of one player
-    CanUse: ((player: Player) -> boolean)?, -- the game's own rule: weapon in hand, not stunned
+    CanUse: ((player: Player) -> boolean)?, -- the game's own rule: weapon in hand, not stunned. Must not wait
     OnHit: (player: Player, thing: Instance) -> (), -- once per thing per swing; `thing` is what Track got, or a character
 }
 export type TrackOptions = {
@@ -233,6 +233,10 @@ local HitboxChrono = Gaxia.HitboxChrono
   Starts Chrono on this side, once.
 - `HitboxChrono.RootOf(thing: Instance): BasePart?`
   The part a thing's box is measured from: the part itself, a character's HumanoidRootPart, or a model's PrimaryPart.
+- `HitboxChrono.PackHits(hits: { Hit }): buffer`
+  All the hits of one frame in one message: a crowd must not run into the remote rate limits.
+- `HitboxChrono.UnpackHits(packed: any): { Hit }?`
+  The hits in a client's message; nil when it isn't a list of hits.
 
 ### Fields
 
@@ -242,6 +246,16 @@ local HitboxChrono = Gaxia.HitboxChrono
   Tag on everything that can be hit, player characters included. Clients read the box from the attributes: HitboxId (number), HitboxSize (Vector3), HitboxOffset (CFrame).
 - `HitboxChrono.ATTACKS = "GaxiaHitboxAttacks"`
   Folder in ReplicatedStorage with one Configuration per attack.
+- `HitboxChrono.MAX_HITS = 60`
+  One message carries this many hits at most: 720 bytes.
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type Hit = { id: number, renderTime: number }
+```
 
 ## `Gaxia.HitboxMath`
 
