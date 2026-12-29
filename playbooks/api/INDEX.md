@@ -654,6 +654,11 @@ GaxiaServer.Round.Created : Signal<Round>   → Round.md
 Gaxia.Round.Watch(name: string): View?   → Round.md
 Gaxia.Round.Mine(): { View }   → Round.md
 Gaxia.Round.Added : Signal<string>   → Round.md
+GaxiaServer.Hitbox.Track(thing: Model | BasePart, options: TrackOptions?): () -> ()   → Hitbox.md
+GaxiaServer.Hitbox.Define(name: string, def: AttackDef): ()   → Hitbox.md
+GaxiaServer.Hitbox.OnRejected : Signal<Player, string>   → Hitbox.md
+Gaxia.HitboxChrono.Start(): ()   → Hitbox.md
+Gaxia.HitboxChrono.RootOf(thing: Instance): BasePart?   → Hitbox.md
 Gaxia.HitboxMath.BoxesOverlap(a: CFrame, aSize: Vector3, b: CFrame, bSize: Vector3): boolean   → Hitbox.md
 Gaxia.HitboxMath.SweptOverlap(a0: CFrame, a1: CFrame, aSize: Vector3, b0: CFrame, b1: CFrame, bSize: Vector3): boolean   → Hitbox.md
 Gaxia.HitboxMath.NextSwing(nextAt: number, now: number, cooldown: number): (boolean, number)   → Hitbox.md

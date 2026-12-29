@@ -1,0 +1,8 @@
+{
+  "description": "(hitbox-server) the server judges a hit at the moment the player saw, refuses every other hit with a reason, survives a bad callback, and never destroys what it tracked",
+  "exit": 1,
+  "errorCount": 1,
+  "errors": [{ "contains": "boom from OnHit" }],
+  "prints": [{ "contains": "[Hitbox] ok" }],
+  "notPrints": ["[Hitbox] FAIL"]
+}

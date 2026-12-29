@@ -21,19 +21,37 @@ local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 local Hitbox = GaxiaServer.Hitbox
 ```
 
-### Values
+### Functions
+
+- `Hitbox.Track(thing: Model | BasePart, options: TrackOptions?): () -> ()`
+  Makes a model or part hittable until it is destroyed or the returned function is called. Player characters are tracked by themselves.
+- `Hitbox.Define(name: string, def: AttackDef): ()`
+  Adds an attack that every client can swing by name. Call it once per name, in a server script that runs at start.
+
+### Signals
+
+Connect with `:Connect(function(...) end)`; the parameters are the payload types, in order.
+
+- `Hitbox.OnRejected` — `Signal<Player, string>`
+  (player, reason) when a swing or hit is refused: "unknown", "cooldown", "refused" (CanUse), "no-swing", "untracked", "self", "repeat", "early", "late", "dead" or "reach". For debugging: lag refuses honest hits too, so never punish a player for one.
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
-local Lifecycle = require(script.Parent.ServiceLifecycle)
-
-local HitboxService = {}
-
-Lifecycle.Define(HitboxService, {
-	Name = "Hitbox",
-	Needs = {},
-})
-
-return HitboxService
+export type AttackDef = {
+    Size: Vector3,
+    Offset: CFrame?, -- from the attacker's HumanoidRootPart (default: centred on it)
+    Delay: number?, -- seconds from the swing until it can hit (default 0)
+    Duration: number, -- seconds it can hit
+    Cooldown: number, -- seconds between two swings of one player
+    CanUse: ((player: Player) -> boolean)?, -- the game's own rule: weapon in hand, not stunned
+    OnHit: (player: Player, thing: Instance) -> (), -- once per thing per swing; `thing` is what Track got, or a character
+}
+export type TrackOptions = {
+    Size: Vector3?, -- default: the part's size, Config.Hitbox.CharacterSize for a Humanoid, else the model's extents
+}
 ```
 
 ## `Gaxia.Chrono`
@@ -192,6 +210,35 @@ return {
 	EntityGrid = EntityGrid,
 }
 ```
+
+## `Gaxia.HitboxChrono`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/HitboxChrono.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local HitboxChrono = Gaxia.HitboxChrono
+-- or, to get its types in your own ModuleScript: local HitboxChrono = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.HitboxChrono)
+```
+
+### Functions
+
+- `HitboxChrono.Start(): ()`
+  Starts Chrono on this side, once.
+- `HitboxChrono.RootOf(thing: Instance): BasePart?`
+  The part a thing's box is measured from: the part itself, a character's HumanoidRootPart, or a model's PrimaryPart.
+
+### Fields
+
+- `HitboxChrono.TYPE = "GaxiaHitbox"`
+  Chrono entity type of tracked things that belong to the server.
+- `HitboxChrono.TAG = "GaxiaHitbox"`
+  Tag on everything that can be hit, player characters included. Clients read the box from the attributes: HitboxId (number), HitboxSize (Vector3), HitboxOffset (CFrame).
+- `HitboxChrono.ATTACKS = "GaxiaHitboxAttacks"`
+  Folder in ReplicatedStorage with one Configuration per attack.
 
 ## `Gaxia.HitboxMath`
 

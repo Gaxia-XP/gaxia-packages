@@ -72,6 +72,7 @@ export type GaxiaPackage = {
 	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
 	DashMath        : typeof(require(script.Shared.DashMath)),
 	HitboxMath      : typeof(require(script.Shared.HitboxMath)),
+	HitboxChrono    : typeof(require(script.Shared.HitboxChrono)),
 
 	-- ── Shared/Util ──
 	Util : {
