@@ -212,7 +212,7 @@ What it does: `OnTouch` runs once when the saw reaches a player, and again only 
 - Stop hits on something that stays in the world: `local untrack = Hitbox.Track(enemy)`, later `untrack()`. It stays where it is.
 - A bomb or arrow that the **server** fires: `Track` the part with `OnTouch`, move it on the server, destroy it when it lands.
 - Fairer for slow phones, or fairer for the one who runs away: `MaxRewind` in `Config/Hitbox.lua`. Higher means a player on a slow network hits more of what they saw. It also means you can be hit up to that long after you got away.
-- Measured in Studio, two players: on 4G the server accepted 97% of the hits a player saw. On 3G almost every hit needs more than 0.5 seconds: 88% were accepted, and 97% with `MaxRewind = 2`. With no going back it was 12%. Each client gets about 10 KB/s more with 50 moving enemies and 31 KB/s more with 150; the server needs under 1 ms more per frame.
+- Measured in Studio, two players: on 4G the server accepted all 185 hits a player saw. On 3G almost every hit needs more than 0.5 seconds: 93% of 152 were accepted, and 99% of 144 with `MaxRewind = 2`. With no going back it was 13% of 55. Each client gets about 10 KB/s more with 50 moving enemies and 31 KB/s more with 150; the server needs under 1 ms more per frame.
 - **What it does not do:** arms, legs and animations (the box is around the whole body), and arrows or bullets that a player fires.
 
 ## See also
