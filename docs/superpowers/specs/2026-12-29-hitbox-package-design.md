@@ -1,6 +1,6 @@
 # `Hitbox` package on Chrono — design
 
-Date: 2026-12-29 · Status: draft, waiting for the owner's approval · Size: project
+Date: 2026-12-29 · Status: approved by the owner in chat (2026-12-29), `MaxRewind` = 0.5 s · Size: project
 
 ## Intent and why
 
@@ -169,7 +169,7 @@ so the gap must be as small as honest play allows. Version 1 adds no AntiCheat f
 
 | Name | Default | Meaning |
 |---|---|---|
-| `MaxRewind` | 0.5 s | **Owner decides.** How far back a hit may be judged |
+| `MaxRewind` | 0.5 s | Chosen by the owner. How far back a hit may be judged |
 | `Tolerance` | 1 stud | Added to each side of the attack box on the server |
 | `CharacterSize` | (4, 6, 4) | Box of a player or Humanoid, whatever they wear |
 | `PositionGap`, `PositionLag` | set by measurement | Largest honest gap on 3G: walking, falling, dashing |
