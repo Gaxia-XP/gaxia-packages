@@ -85,6 +85,35 @@ check("paused again without one", state("e.paused"), true)
 harness.runServer("game.Players.Player1:LoadCharacter()")
 harness.advance(1)
 check("a new character is not paused", state("e.paused"), false)
+
+-- Running, then the client goes silent: judged where Roblox has them within a second.
+harness.runServer("game.Players.Player1.Character.HumanoidRootPart.CFrame = CFrame.new(0, 5, 0)")
+harness.advance(2)
+local function runFor(seconds)
+	for _ = 1, seconds * 20 do
+		harness.runServer([[
+			local root = game.Players.Player1.Character.HumanoidRootPart
+			root.CFrame += Vector3.new(0.8, 0, 0)
+		]])
+		harness.advance(0.05)
+	end
+end
+runFor(1.5)
+check("an honest runner", state("e.paused"), false)
+harness.runClient(p, [[
+	local Chrono = require(game.ReplicatedStorage.__GaxPkgs.Shared.Chrono)
+	Chrono.Holder.GetEntityFromPlayer(game.Players.LocalPlayer).paused = true
+]])
+-- Chrono also takes over a CFrame that a server script sets. In a game this one comes from the client's physics,
+-- which it doesn't take over.
+harness.runServer("require(game.ReplicatedStorage.__GaxPkgs.Shared.Chrono).Entity.SetCFrame = function() end")
+runFor(1)
+check("a silent runner is judged where they are", harness.runServer([[
+	local root = game.Players.Player1.Character.HumanoidRootPart
+	return #_G.Hitbox.PlayersIn(workspace.Trap, workspace.Trap.CFrame:ToObjectSpace(root.CFrame), Vector3.new(1, 1, 1)) == 1
+]]), true)
+runFor(0.3)
+check("and paused", state("e.paused"), true)
 harness.leave(p)
 harness.advance(1)
 if failed == 0 then

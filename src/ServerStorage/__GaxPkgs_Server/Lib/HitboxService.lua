@@ -92,6 +92,7 @@ type PlayerState = {
 	lastPosition: Vector3?,
 	farSince: number?, -- os.clock() since when Chrono's position is too far off
 	pausedUntil: number?,
+	heardAt: number, -- os.clock() of the last position update that was used
 	updates: number, -- position updates since updatesFrom
 	updatesFrom: number,
 	trove: any,
@@ -111,6 +112,7 @@ local TELEPORT        : number = 20   -- studs in one frame
 local TELEPORT_BLUR   : number = 0.1  -- s around a teleport in which the history shows it on its way
 local CHECK_INTERVAL  : number = 0.1 -- s between two position checks
 local SPEED_FADE      : number = 0.8 -- share of the measured speed kept per check: about a second to forget
+local SILENT          : number = 0.25 -- s without an update: no more allowance for updates on their way
 local FAR_TOO_LONG    : number = 0.5 -- s too far off before Chrono is paused for a player
 local PAUSE           : number = 5   -- s
 local MAX_UPDATES     : number = 40  -- position updates a second; more would push out the history (Chrono sends 20)
@@ -378,7 +380,7 @@ local function onPlayer(player: Player): ()
 	end
 	local state : PlayerState = {
 		ready = false, character = nil, nextAt = {}, swing = nil, age = 0, ageAt = 0,
-		trusted = true, speed = 0, lastPosition = nil, farSince = nil, pausedUntil = nil, updates = 0, updatesFrom = 0,
+		trusted = true, speed = 0, lastPosition = nil, farSince = nil, pausedUntil = nil, heardAt = 0, updates = 0, updatesFrom = 0,
 		trove = Trove.new(),
 	}
 	players[player] = state
@@ -414,13 +416,13 @@ end
 -- A client tells Chrono its position apart from Roblox's physics, so AntiCheat never sees a lie
 -- there. The server's own HumanoidRootPart is the witness.
 
-local function isNear(state: PlayerState, position: Vector3): boolean
+local function isNear(state: PlayerState, position: Vector3, lag: number): boolean
 	local body = state.character
 	if body == nil then
 		return true
 	end
 	local gap = (position - body.root.Position).Magnitude
-	return HitboxMath.GapAllowed(gap, state.speed, Config.Hitbox.PositionGap, Config.Hitbox.PositionLag)
+	return HitboxMath.GapAllowed(gap, state.speed, Config.Hitbox.PositionGap, lag)
 end
 
 -- May this position from a player's client be used? (Internal: Chrono asks for every update.)
@@ -433,7 +435,11 @@ function HitboxService._checkPosition(player: Player, claimed: CFrame, now: numb
 		state.updatesFrom, state.updates = now, 0
 	end
 	state.updates += 1
-	return state.updates <= MAX_UPDATES and isNear(state, claimed.Position)
+	if state.updates > MAX_UPDATES or not isNear(state, claimed.Position, Config.Hitbox.PositionLag) then
+		return false
+	end
+	state.heardAt = now
+	return true
 end
 
 -- Notices a client that went silent or whose good positions stopped: pauses Chrono for that player,
@@ -458,12 +464,17 @@ local function checkPlayer(state: PlayerState, now: number): ()
 		return
 	end
 	local newest = Chrono.Entity.GetCFrame(entity)
-	if newest == nil or isNear(state, newest.Position) then
+	local silent = now - state.heardAt > SILENT
+	local lag = if silent then 0 else Config.Hitbox.PositionLag
+	if newest == nil or isNear(state, newest.Position, lag) then
 		state.trusted, state.farSince = true, nil
 		return
 	end
 	local since = state.farSince or now
 	state.farSince = since
+	if silent then
+		state.trusted = false
+	end
 	if now - since >= FAR_TOO_LONG then
 		state.trusted, state.pausedUntil = false, now + PAUSE
 		Chrono.Entity.PauseReplication(entity)
