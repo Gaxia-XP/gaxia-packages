@@ -192,3 +192,37 @@ return {
 	EntityGrid = EntityGrid,
 }
 ```
+
+## `Gaxia.HitboxMath`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/HitboxMath.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local HitboxMath = Gaxia.HitboxMath
+-- or, to get its types in your own ModuleScript: local HitboxMath = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.HitboxMath)
+```
+
+### Functions
+
+- `HitboxMath.BoxesOverlap(a: CFrame, aSize: Vector3, b: CFrame, bSize: Vector3): boolean`
+  True when two boxes at any angle overlap (separating axis test: two boxes are apart when their shadows on one of 15 axes don't meet).
+- `HitboxMath.SweptOverlap(a0: CFrame, a1: CFrame, aSize: Vector3, b0: CFrame, b1: CFrame, bSize: Vector3): boolean`
+  True when two moving boxes overlap at some moment between their start (a0, b0) and end (a1, b1). A jump of more than 20 studs is a teleport: only the end counts.
+- `HitboxMath.NextSwing(nextAt: number, now: number, cooldown: number): (boolean, number)`
+  May a player swing now, and when is the next swing? One may come 0.1 s early, but that time is added to the next wait, so early swings never add up.
+- `HitboxMath.InHitWindow(clientElapsed: number, serverElapsed: number, delay: number, duration: number, maxRewind: number): WindowResult`
+  Is a hit inside its swing's hit window? `clientElapsed` is the time since the swing by the client's clock, `serverElapsed` by the server's.
+- `HitboxMath.GapAllowed(gap: number, speed: number, baseGap: number, lag: number): boolean`
+  May a player's reported position be this far from the server's own, at this speed?
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type WindowResult = "ok" | "early" | "late"
+```

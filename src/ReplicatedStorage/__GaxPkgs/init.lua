@@ -71,6 +71,7 @@ export type GaxiaPackage = {
 	PointerGestures : typeof(require(script.Shared.PointerGestures)),
 	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
 	DashMath        : typeof(require(script.Shared.DashMath)),
+	HitboxMath      : typeof(require(script.Shared.HitboxMath)),
 
 	-- ── Shared/Util ──
 	Util : {

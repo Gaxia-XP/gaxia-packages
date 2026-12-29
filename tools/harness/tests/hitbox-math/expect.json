@@ -1,0 +1,9 @@
+{
+  "description": "(hitbox-math) boxes at any angle, swept boxes that a fast blade can't skip, teleports, swing cooldowns, hit windows and position gaps",
+  "players": 1,
+  "seconds": 2,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[HitboxMath] ok" }],
+  "notPrints": ["[HitboxMath] FAIL"]
+}
