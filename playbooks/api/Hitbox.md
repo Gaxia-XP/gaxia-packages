@@ -25,6 +25,8 @@ local Hitbox = GaxiaServer.Hitbox
 
 - `Hitbox.Track(thing: Model | BasePart, options: TrackOptions?): () -> ()`
   Makes a model or part hittable until it is destroyed or the returned function is called. Player characters are tracked by themselves.
+- `Hitbox.PlayersIn(from: Model | BasePart, offset: CFrame, size: Vector3): { Player }`
+  The living players inside a box in front of a tracked NPC or trap, each judged by where that player saw it. For an NPC's attack: call it once, at the moment the blow lands.
 - `Hitbox.Define(name: string, def: AttackDef): ()`
   Adds an attack that every client can swing by name. Call it once per name, in a server script that runs at start.
 
@@ -51,6 +53,7 @@ export type AttackDef = {
 }
 export type TrackOptions = {
     Size: Vector3?, -- default: the part's size, Config.Hitbox.CharacterSize for a Humanoid, else the model's extents
+    OnTouch: ((player: Player) -> ())?, -- the thing touched a living player; once until they part
 }
 ```
 

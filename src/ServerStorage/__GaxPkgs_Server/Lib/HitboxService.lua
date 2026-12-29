@@ -11,10 +11,12 @@
 -- Access  : GaxiaServer.Hitbox  (server)
 --   GaxiaServer.Hitbox.Define("Sword", { Size = …, Duration = 0.15, Cooldown = 0.5, OnHit = … })
 --   local untrack = GaxiaServer.Hitbox.Track(enemy)
+--   GaxiaServer.Hitbox.Track(saw, { OnTouch = function(player) … end })
 -- See playbooks/game/hitboxes.md.
 -- ─────────────────────────────────────────────────────────────
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService        = game:GetService("RunService")
 
 -- ── Dependencies (static requires only; see playbooks/framework) ──
 local Shared       = ReplicatedStorage.__GaxPkgs.Shared
@@ -41,6 +43,7 @@ export type AttackDef = {
 
 export type TrackOptions = {
 	Size: Vector3?, -- default: the part's size, Config.Hitbox.CharacterSize for a Humanoid, else the model's extents
+	OnTouch: ((player: Player) -> ())?, -- the thing touched a living player; once until they part
 }
 
 type Attack = {
@@ -64,6 +67,15 @@ type Tracked = {
 	trove: any,
 }
 
+-- A tracked thing with OnTouch.
+type Trap = {
+	tracked: Tracked,
+	onTouch: (Player) -> (),
+	lastPosition: Vector3,
+	jumpedAt: number, -- os.clock() of its last teleport
+	seen: { [Tracked]: { trap: CFrame, body: CFrame, inside: boolean } }, -- the last frame, per character
+}
+
 type Swing = { attack: Attack, clock: number, at: number, hits: { [number]: boolean } }
 
 type PlayerState = {
@@ -71,6 +83,8 @@ type PlayerState = {
 	character: Tracked?,
 	nextAt: { [string]: number },
 	swing: Swing?,
+	age: number, -- how old this player's picture of server things is, in seconds
+	ageAt: number, -- os.clock() of the last report; 0 = none
 	trove: any,
 }
 
@@ -81,11 +95,20 @@ local HitboxService = {}
 -- lag refuses honest hits too, so never punish a player for one.
 HitboxService.OnRejected = Signal.new() :: Signal.Signal<Player, string>
 
+-- ── Constants ──
+local AGE_SMOOTHING : number = 0.2
+local AGE_EXPIRES   : number = 2    -- s without a report: the player's picture counts as current
+local TELEPORT      : number = 20   -- studs in one frame
+local TELEPORT_BLUR : number = 0.1  -- s around a teleport in which the history shows it on its way
+local NEAR          : number = 40   -- studs; farther apart than this plus both boxes, nothing can touch in a frame
+
 -- ── State ──
 local attacks : { [string]: Attack } = {}
 local byId : { [number]: Tracked } = {}
 local byThing : { [Instance]: Tracked } = {}
 local players : { [Player]: PlayerState } = {}
+local traps : { [Tracked]: Trap } = {}
+local trapLoop : RBXScriptConnection? = nil
 local lastId = 0
 local attackFolder : Folder? = nil
 
@@ -144,6 +167,19 @@ local function poseAt(tracked: Tracked, renderTime: number?): CFrame
 	return (if serverTime then Chrono.Entity.GetAt(entity, serverTime) else nil) or tracked.root.CFrame
 end
 
+-- Where a thing of the server's was `ago` seconds ago.
+local function poseAgo(tracked: Tracked, ago: number): CFrame
+	local entity = tracked.entity
+	if entity == nil or ago <= 0 then
+		return tracked.root.CFrame
+	end
+	return Chrono.Entity.GetAt(entity, os.clock() - ago) or tracked.root.CFrame
+end
+
+local function pictureAge(state: PlayerState): number
+	return if os.clock() - state.ageAt <= AGE_EXPIRES then state.age else 0
+end
+
 -- ── Tracking ──
 
 local function forget(tracked: Tracked): ()
@@ -152,6 +188,10 @@ local function forget(tracked: Tracked): ()
 	end
 	byId[tracked.id] = nil
 	byThing[tracked.thing] = nil
+	traps[tracked] = nil
+	for _, trap in traps do
+		trap.seen[tracked] = nil
+	end
 	tracked.trove:Destroy()
 	releaseEntity(tracked)
 	tracked.thing:RemoveTag(HitboxChrono.TAG)
@@ -177,6 +217,57 @@ local function remember(thing: Instance, root: BasePart, size: Vector3, offset: 
 	return tracked
 end
 
+-- One frame of the traps: each is compared with every player at the moment that player saw it.
+local function stepTraps(): ()
+	if next(traps) == nil then
+		if trapLoop then
+			trapLoop:Disconnect()
+			trapLoop = nil
+		end
+		return
+	end
+	local now = os.clock()
+	for tracked, trap in traps do
+		local position = tracked.root.Position
+		if (position - trap.lastPosition).Magnitude > TELEPORT then
+			trap.jumpedAt = now
+		end
+		trap.lastPosition = position
+	end
+	local entered : { { trap: Trap, player: Player } } = {}
+	for player, state in players do
+		local body = state.character
+		if body == nil or not isAlive(body.thing) then
+			continue
+		end
+		local age = pictureAge(state)
+		local bodyPose = poseAt(body, nil) * body.offset
+		for tracked, trap in traps do
+			if math.abs(now - age - trap.jumpedAt) < TELEPORT_BLUR then
+				trap.seen[body] = nil
+				continue
+			end
+			local pose = poseAgo(tracked, age) * tracked.offset
+			local last = trap.seen[body]
+			if last == nil then
+				last = { trap = pose, body = bodyPose, inside = false }
+				trap.seen[body] = last
+			end
+			local reach = NEAR + (tracked.size.Magnitude + body.size.Magnitude) / 2
+			local touching = (pose.Position - bodyPose.Position).Magnitude < reach
+				and HitboxMath.SweptOverlap(last.trap, pose, tracked.size, last.body, bodyPose, body.size)
+			if touching and not last.inside then
+				table.insert(entered, { trap = trap, player = player })
+			end
+			last.trap, last.body, last.inside = pose, bodyPose, touching
+		end
+	end
+	-- After the loops: a callback may track or let go of things.
+	for _, touch in entered do
+		run(`OnTouch of {touch.trap.tracked.thing.Name}`, touch.trap.onTouch, touch.player)
+	end
+end
+
 -- Makes a model or part hittable until it is destroyed or the returned function is called.
 -- Player characters are tracked by themselves.
 function HitboxService.Track(thing: Model | BasePart, options: TrackOptions?): () -> ()
@@ -186,7 +277,8 @@ function HitboxService.Track(thing: Model | BasePart, options: TrackOptions?): (
 	assert(not (thing:IsA("Model") and Players:GetPlayerFromCharacter(thing)), `[Hitbox] {name} is a player's character: those are tracked by themselves`)
 	local root = HitboxChrono.RootOf(thing)
 	assert(root, `[Hitbox] {name} needs a PrimaryPart`)
-	local size = options and options.Size
+	local size, onTouch = options and options.Size, options and options.OnTouch
+	assert(onTouch == nil or type(onTouch) == "function", `[Hitbox] {name}: OnTouch must be a function`)
 	assert(size == nil or isSize(size), `[Hitbox] {name}: Size must be a Vector3 with sides above 0`)
 
 	local offset = CFrame.identity
@@ -204,9 +296,32 @@ function HitboxService.Track(thing: Model | BasePart, options: TrackOptions?): (
 	end
 	local tracked = remember(thing, root, size or root.Size, offset)
 	tracked.entity = Chrono.Entity.new(HitboxChrono.TYPE, thing)
+	if onTouch then
+		traps[tracked] = { tracked = tracked, onTouch = onTouch, lastPosition = root.Position, jumpedAt = -math.huge, seen = {} }
+		trapLoop = trapLoop or RunService.Heartbeat:Connect(stepTraps)
+	end
 	return function()
 		forget(tracked)
 	end
+end
+
+-- The living players inside a box in front of a tracked NPC or trap, each judged by where that player saw it.
+-- For an NPC's attack: call it once, at the moment the blow lands.
+function HitboxService.PlayersIn(from: Model | BasePart, offset: CFrame, size: Vector3): { Player }
+	local tracked = byThing[from]
+	assert(tracked, "[Hitbox] PlayersIn expects a thing that is tracked (GaxiaServer.Hitbox.Track)")
+	assert(typeof(offset) == "CFrame" and isSize(size), "[Hitbox] PlayersIn expects (thing, CFrame, Vector3)")
+	local found : { Player } = {}
+	for player, state in players do
+		local body = state.character
+		if body and body ~= tracked and isAlive(body.thing) then
+			local box = poseAgo(tracked, pictureAge(state)) * offset
+			if HitboxMath.BoxesOverlap(box, size, poseAt(body, nil) * body.offset, body.size) then
+				table.insert(found, player)
+			end
+		end
+	end
+	return found
 end
 
 -- ── Player characters ──
@@ -241,7 +356,7 @@ local function onPlayer(player: Player): ()
 	if players[player] then
 		return
 	end
-	local state : PlayerState = { ready = false, character = nil, nextAt = {}, swing = nil, trove = Trove.new() }
+	local state : PlayerState = { ready = false, character = nil, nextAt = {}, swing = nil, age = 0, ageAt = 0, trove = Trove.new() }
 	players[player] = state
 	state.trove:Connect(player.CharacterAdded, function(character: Model)
 		onCharacter(player, state, character)
@@ -268,6 +383,17 @@ local function onReady(player: Player): ()
 	if state then
 		state.ready = true
 		register(player, state)
+	end
+end
+
+-- `renderTime`: the moment of the server's clock that this player's screen shows now.
+local function onAge(player: Player, renderTime: number): ()
+	local state = players[player]
+	if state then
+		local now = os.clock()
+		local age = math.clamp(now - renderTime, 0, Config.Hitbox.MaxRewind)
+		state.age = if now - state.ageAt > AGE_EXPIRES then age else state.age + AGE_SMOOTHING * (age - state.age)
+		state.ageAt = now
 	end
 end
 
@@ -397,6 +523,7 @@ Lifecycle.Define(HitboxService, {
 		attackFolder = folder
 
 		Net.OnServer("Hitbox.Ready", onReady, { rate = 1, burst = 2 })
+		Net.OnServer("Hitbox.Age", onAge, { rate = 4, burst = 8, validators = { isFinite } })
 		Net.OnServer("Hitbox.Swing", onSwing, {
 			rate = 10, burst = 20,
 			validators = { isText, isFinite },

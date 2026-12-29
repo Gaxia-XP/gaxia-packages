@@ -655,6 +655,7 @@ Gaxia.Round.Watch(name: string): View?   → Round.md
 Gaxia.Round.Mine(): { View }   → Round.md
 Gaxia.Round.Added : Signal<string>   → Round.md
 GaxiaServer.Hitbox.Track(thing: Model | BasePart, options: TrackOptions?): () -> ()   → Hitbox.md
+GaxiaServer.Hitbox.PlayersIn(from: Model | BasePart, offset: CFrame, size: Vector3): { Player }   → Hitbox.md
 GaxiaServer.Hitbox.Define(name: string, def: AttackDef): ()   → Hitbox.md
 GaxiaServer.Hitbox.OnRejected : Signal<Player, string>   → Hitbox.md
 Gaxia.HitboxChrono.Start(): ()   → Hitbox.md

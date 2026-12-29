@@ -31,6 +31,9 @@ if not RunService:IsClient() then
 	return ({} :: any) :: HitboxControllerType
 end
 
+-- ── Constants ──
+local AGE_INTERVAL : number = 0.5 -- s between two reports of how old this screen's picture is
+
 -- ── State ──
 local nextAt : { [string]: number } = {}
 local running : RBXScriptConnection? = nil -- the swing that is still looking for hits
@@ -52,6 +55,20 @@ local function seen(thing: Instance, root: BasePart): (CFrame, number)
 		end
 	end
 	return root.CFrame, 0
+end
+
+-- The moment of the server's clock that this screen shows now; nil with nothing to tell it by.
+local function serverRenderTime(): number?
+	for _, thing in CollectionService:GetTagged(HitboxChrono.TAG) do
+		local entity = Chrono.Holder.GetEntityFromModel(thing :: any)
+		if entity and not entity.networkOwner and not entity.paused then
+			local renderTime = Chrono.Entity.GetTargetRenderTime(entity)
+			if renderTime > 0 then
+				return renderTime
+			end
+		end
+	end
+	return nil
 end
 
 -- ── Public API ──
@@ -114,6 +131,16 @@ end
 -- ── Start ──
 HitboxChrono.Start()
 -- On its own thread: it waits for the remote, and a module loaded through Gaxia.* must not wait.
-task.spawn(Net.FireServer, "Hitbox.Ready")
+task.spawn(function()
+	Net.FireServer("Hitbox.Ready")
+	-- The server judges traps and NPC attacks by this.
+	while true do
+		task.wait(AGE_INTERVAL)
+		local renderTime = serverRenderTime()
+		if renderTime then
+			Net.FireServer("Hitbox.Age", renderTime)
+		end
+	end
+end)
 
 return HitboxController :: HitboxControllerType
