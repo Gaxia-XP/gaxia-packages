@@ -12,7 +12,7 @@ They remain licensed by their respective authors:
 | evaera/promise (Wally dependency graph) | 4.0.0 | MIT | https://github.com/evaera/roblox-lua-promise |
 | howmanysmall/typed-promise | 4.0.6 | MIT | https://github.com/howmanysmall/typed-promise |
 | lm-loleris/profilestore | 1.0.3 | Apache-2.0 | https://github.com/MadStudioRoblox/ProfileStore |
-| Parihsz/Chrono (`Shared/Chrono`, unchanged) | 2.4.3 (67c2d0112f3901e8332e4a770830447d5e3bff35) | MIT | https://github.com/Parihsz/Chrono |
+| Parihsz/Chrono (`Shared/Chrono`; one change, marked "Gaxia change" in `Server/Receiver.luau`) | 2.4.3 (67c2d0112f3901e8332e4a770830447d5e3bff35) | MIT | https://github.com/Parihsz/Chrono |
 | osyrisrblx/t | 3.1.1 | MIT | https://github.com/osyrisrblx/t |
 | sleitnick/comm | 1.0.1 | MIT | https://github.com/Sleitnick/RbxUtil |
 | sleitnick/component | 2.4.10 | MIT | https://github.com/Sleitnick/RbxUtil |

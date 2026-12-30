@@ -217,11 +217,20 @@ const function HandleEntity(
 	end
 end
 
+-- Gaxia change: false when the record at index is cut off, so a client can't make the reads below throw
+const function IsWholeRecord(b: buffer, index: number, length: number): boolean
+	if index + 3 > length then
+		return false
+	end
+	const isFull = bit32.band(buffer.readu8(b, index + 2), 1) == 1
+	return index + 3 + (if isFull then FULL_BYTES else YAW_BYTES) <= length
+end
+
 const TotalBytes = {}
 const DroppedSends: { [Player]: number } = {}
 const MaxBytesFor: { [Player]: number } = {}
 const function OnReceive(player: Player, data: buffer)
-	if typeof(data) ~= "buffer" or player.Parent == nil then
+	if typeof(data) ~= "buffer" or player.Parent == nil or buffer.len(data) < 4 then -- Gaxia change: < 4
 		return
 	end
 	TotalBytes[player] = (TotalBytes[player] or 0) + buffer.len(data)
@@ -241,7 +250,7 @@ const function OnReceive(player: Player, data: buffer)
 
 	ServerClock.Store(player, clientClock)
 
-	while index < dataLength do
+	while IsWholeRecord(data, index, dataLength) do -- Gaxia change: was index < dataLength
 		const id, cframe, newIndex, isTeleport, isStop = DeserializeEntityPacket(data, index)
 		const copy = buffer.create(newIndex - index)
 		buffer.copy(copy, 0, data, index, newIndex - index)
