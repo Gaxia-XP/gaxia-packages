@@ -14,7 +14,9 @@ this framework uses a single rolling version until a public release cut.
   server checks each hit at the moment the player saw it, at most `Config.Hitbox.MaxRewind` (0.5) seconds ago.
   `Track(thing, { Size, OnTouch })` makes an enemy, trap or prop hittable; `PlayersIn` is for an NPC's own attack;
   `OnRejected` tells why a hit was refused. Player characters need no setup.
-- Positions and their history come from Chrono v2.4.3 (MIT), vendored unchanged in `Shared/Chrono`.
+- Positions and their history come from Chrono v2.4.3 (MIT), vendored in `Shared/Chrono` with one change,
+  marked "Gaxia change" in `Server/Receiver.luau`: an empty or cut-off position packet from a client is dropped. Before,
+  each one made the server throw an error. Make this change again when updating Chrono.
 - **What changes for games:** nothing until a server script uses `GaxiaServer.Hitbox` or `ServerStorage.GaxiaFeatures`
   lists `"Hitbox"`. Then every client starts Chrono, which shows other players and tracked things. A game with a picked
   install adds `Hitbox` to its pick to get it.

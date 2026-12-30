@@ -1,0 +1,7 @@
+{
+  "description": "(hitbox-packets) an empty or cut-off position packet from a client is dropped without an error on the server, and whole ones still count",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[HitboxPackets] ok" }],
+  "notPrints": ["[HitboxPackets] FAIL"]
+}
