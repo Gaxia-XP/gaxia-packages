@@ -1,0 +1,7 @@
+{
+  "description": "a project of the game itself (--build): a service that is one $path, and properties of a service",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[server] shared ServerScriptService false" }, { "contains": "[client] shared" }]
+}

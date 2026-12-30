@@ -75,6 +75,18 @@ local function convertProp(raw, key, value)
 	return v
 end
 
+local function setProps(raw, props)
+	for k, v in props or {} do
+		local cv = convertProp(raw, k, v)
+		if cv ~= nil then
+			if k == "Disabled" then
+				raw.props.Enabled = not cv
+			end
+			raw.props[k] = cv
+		end
+	end
+end
+
 local function build(node, parent)
 	local cls = node.c or "Folder"
 	local raw = I.new(cls, nil)
@@ -84,15 +96,7 @@ local function build(node, parent)
 	if not raw.class.known then
 		H.note("unmodeled class " .. cls .. " (generic instance that accepts any property)")
 	end
-	for k, v in node.p or {} do
-		local cv = convertProp(raw, k, v)
-		if cv ~= nil then
-			if k == "Disabled" then
-				raw.props.Enabled = not cv
-			end
-			raw.props[k] = cv
-		end
-	end
+	setProps(raw, node.p)
 	for k, v in node.a or {} do
 		raw.attrs[k] = v
 	end
@@ -129,7 +133,9 @@ H.userSettingsRaw = I.new("UserSettings", nil)
 P.setupChat()
 
 for _, node in tree.k or {} do
-	local svc = I.service(node.c or node.n)
+	-- like Rojo: a service that is only a $path is named by its key, not by the class of the folder
+	local svc = I.service(if node.c and node.c ~= "Folder" then node.c else node.n)
+	setProps(svc, node.p)
 	for k, v in node.a or {} do
 		svc.attrs[k] = v
 	end
