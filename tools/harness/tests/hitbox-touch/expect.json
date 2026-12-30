@@ -1,0 +1,7 @@
+{
+  "description": "(hitbox-touch) a moving trap hurts a player where that player saw it: once per visit, never skipped at speed, never by a teleport, with the picture's age limited; NPC attacks find the players the same way",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[HitboxTouch] ok" }],
+  "notPrints": ["[HitboxTouch] FAIL"]
+}

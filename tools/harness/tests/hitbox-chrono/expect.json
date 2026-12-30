@@ -1,0 +1,12 @@
+{
+  "description": "(hitbox-chrono) the vendored Chrono starts on both sides, keeps the history of a moving part and its client finds the part",
+  "players": 1,
+  "seconds": 6,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    { "contains": "[Chrono] ok", "world": "server" },
+    { "contains": "[Chrono] client ok", "world": "client:Player1" }
+  ],
+  "notPrints": ["[Chrono] FAIL"]
+}

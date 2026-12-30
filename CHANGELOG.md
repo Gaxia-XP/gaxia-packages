@@ -8,6 +8,18 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — hits that land where the player saw them
+
+- New package `Hitbox`. `GaxiaServer.Hitbox.Define` describes an attack, `Gaxia.Hitbox.Swing` (client) uses it, and the
+  server checks each hit at the moment the player saw it, at most `Config.Hitbox.MaxRewind` (0.5) seconds ago.
+  `Track(thing, { Size, OnTouch })` makes an enemy, trap or prop hittable; `PlayersIn` is for an NPC's own attack;
+  `OnRejected` tells why a hit was refused. Player characters need no setup.
+- Positions and their history come from Chrono v2.4.3 (MIT), vendored unchanged in `Shared/Chrono`.
+- **What changes for games:** nothing until a server script uses `GaxiaServer.Hitbox` or `ServerStorage.GaxiaFeatures`
+  lists `"Hitbox"`. Then every client starts Chrono, which shows other players and tracked things. A game with a picked
+  install adds `Hitbox` to its pick to get it.
+- New playbook: `playbooks/game/hitboxes.md`.
+
 ### Added — dash, landing rings, cartoon words, a bouncy spring, music settings per track
 
 - New package `Dash` (client): `Gaxia.Dash.Start(direction?, { Speed, Time })` pushes the player's own character. It

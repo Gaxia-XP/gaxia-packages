@@ -18,6 +18,7 @@ function H.epoch()
 end
 
 local S = require("./runtime/sched")
+S.FRAME = 1 / (H.options.fps or 60)
 require("./runtime/signal")
 local D = require("./runtime/datatypes")
 local I = require("./runtime/instance")

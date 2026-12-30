@@ -1,0 +1,10 @@
+{
+  "description": "(hitbox-client) Swing hits what is in front once per swing, obeys the cooldown, hits even with a duration under a frame, and every client runs Chrono without swinging",
+  "players": 2,
+  "seconds": 9,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[HitboxClient] ok", "world": "server" }],
+  "notPrints": ["[HitboxClient] FAIL"],
+  "summaryNot": ["Hitbox unavailable"]
+}

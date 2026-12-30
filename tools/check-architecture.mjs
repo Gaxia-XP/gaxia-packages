@@ -41,6 +41,7 @@ const EXEMPT = [
   /\/(Packages|ServerPackages)\//, // Wally-installed libraries (Observers, ProfileStore)
   /\/Shared\/(Promise|Signal|Trove|Spring)\.lua$/,
   /\/Shared\/Component\//,
+  /\/Shared\/Chrono\//,
 ]
 // Lib modules that are framework utilities, not services (no Define required).
 const LIB_UTILITIES = new Set(['ServiceLifecycle', 'EffectiveConfig'])

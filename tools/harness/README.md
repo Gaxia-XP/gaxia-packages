@@ -28,7 +28,7 @@ Time is simulated (60 frames per second), so a 10 second run takes about one sec
 | run every playbook's scripts (and click their buttons) | `node tools/check-playbooks.mjs --no-types --run` |
 | prove the harness itself works | `node tools/run-game.mjs --self-test` |
 
-Useful options: `--players 2`, `--seconds 30`, `--quiet` (hide prints), `--json report.json`,
+Useful options: `--players 2`, `--seconds 30`, `--fps 14` (a slow device), `--quiet` (hide prints), `--json report.json`,
 `--datastore fail` or `--datastore studio-off` (every DataStore call errors), `--memorystore fail` (every MemoryStore call errors), `--http` (HttpEnabled on),
 `--no-studio` (`RunService:IsStudio()` is false), `--scenario file.lua` (below). `--help` lists them all.
 

@@ -161,8 +161,8 @@ export function readGraph() {
     if (!file) { edges[inst] = []; continue }
     const src = fs.readFileSync(file, 'utf8').replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, '').replace(/--[^\n]*/g, '')
     const aliases = {}
-    // `local X = <path>` where <path> starts at script, a service, or an earlier alias
-    const aliasRe = /local\s+(\w+)\s*(?::\s*[\w.?]+\s*)?=\s*((?:script|game:GetService\("\w+"\)|[A-Za-z_]\w*)[\w.:"(), ]*?)\s*(?:::\s*\w+)?\s*$/gm
+    // `local X = <path>` (or `const`) where <path> starts at script, a service, or an earlier alias
+    const aliasRe = /(?:local|const)\s+(\w+)\s*(?::\s*[\w.?]+\s*)?=\s*((?:script|game:GetService\("\w+"\)|[A-Za-z_]\w*)[\w.:"(), ]*?)\s*(?:::\s*\w+)?\s*$/gm
     for (const m of src.matchAll(aliasRe)) {
       const r = resolve(m[2], inst, aliases)
       if (r) aliases[m[1]] = r

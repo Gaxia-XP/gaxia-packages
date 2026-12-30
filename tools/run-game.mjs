@@ -24,6 +24,7 @@
 // Options:
 //   --players N        players that join (default 1)
 //   --seconds S        simulated seconds after they join (default 10)
+//   --fps N            simulated frames per second (default 60)
 //   --scenario f.lua   custom steps instead of the default (see tools/harness/README.md)
 //                      tools/harness/scenarios/click-all.lua = default run + click every button
 //   --json out.json    write the full report as JSON
@@ -327,6 +328,7 @@ async function runGameInner(opts, notes, layout, run) {
     harnessDir: HARNESS,
     players: opts.players ?? 1,
     seconds: opts.seconds ?? 10,
+    fps: opts.fps ?? 60,
     studio: opts.studio ?? true,
     scenarioFile: opts.scenario ? path.resolve(opts.scenario) : undefined,
     seed: opts.seed ?? 1,
@@ -652,6 +654,7 @@ async function selfTest() {
       scenario: fs.existsSync(path.join(caseDir, 'scenario.lua')) ? path.join(caseDir, 'scenario.lua') : undefined,
       players: expect.players,
       seconds: expect.seconds,
+      fps: expect.fps,
       studio: expect.studio,
     })
     const problems = []
@@ -696,6 +699,7 @@ function parseArgs(argv) {
       case '--packages': o.packages = val(i); i++; break
       case '--players': o.players = Number(val(i)); i++; break
       case '--seconds': o.seconds = Number(val(i)); i++; break
+      case '--fps': o.fps = Number(val(i)); i++; break
       case '--scenario': o.scenario = val(i); i++; break
       case '--json': o.json = val(i); i++; break
       case '--datastore': o.dataStore = val(i); i++; break
@@ -721,6 +725,7 @@ function parseArgs(argv) {
   if (o.packages !== undefined && !o.packages.split(',').some((x) => x.trim())) throw new Error('--packages needs package names (comma separated, or all); see node tools/packages.mjs list')
   if (o.players !== undefined && !(Number.isInteger(o.players) && o.players >= 1)) throw new Error('--players must be a whole number, 1 or more')
   if (o.seconds !== undefined && !(Number.isFinite(o.seconds) && o.seconds >= 0)) throw new Error('--seconds must be a number, 0 or more')
+  if (o.fps !== undefined && !(Number.isFinite(o.fps) && o.fps > 0)) throw new Error('--fps must be a number, more than 0')
   if (o.timeout !== undefined && !(Number.isFinite(o.timeout) && o.timeout > 0)) throw new Error('--timeout must be a number of milliseconds, more than 0')
   if (o.seed !== undefined && !Number.isFinite(o.seed)) throw new Error('--seed must be a number')
   if (o.game !== undefined && !fs.existsSync(o.game)) throw new Error(`--game folder not found: ${o.game}`)

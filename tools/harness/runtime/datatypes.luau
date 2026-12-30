@@ -15,6 +15,24 @@ for _, name in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Num
 	D[name] = roblox[name]
 end
 
+-- In Roblox a `vector` is a Vector3. Lune's Vector3 is a userdata that refuses vectors in
+-- arithmetic, so the vector library takes and returns Vector3s here.
+D.vector = { zero = D.Vector3.zero, one = D.Vector3.one }
+for name, fn in vector :: any do
+	if type(fn) == "function" then
+		D.vector[name] = function(...)
+			local args = table.pack(...)
+			for i = 1, args.n do
+				if typeof(args[i]) == "Vector3" then
+					args[i] = vector.create(args[i].X, args[i].Y, args[i].Z)
+				end
+			end
+			local result = fn(table.unpack(args, 1, args.n))
+			return if type(result) == "vector" then D.Vector3.new(result.x, result.y, result.z) else result
+		end
+	end
+end
+
 -- Lune gaps in CFrame / Vector3 constructors (checked against Roblox):
 --  * Lune's CFrame.lookAt returns the inverse rotation (a view matrix), so its
 --    LookVector points the wrong way. Rebuilt here from fromMatrix.

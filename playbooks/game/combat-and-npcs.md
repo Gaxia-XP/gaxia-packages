@@ -401,6 +401,7 @@ What it does: `Activated` fires on every click while the player holds the Sword.
 - More Zombies, or other places: add or change the `Vector3` values in `SPAWN_POINTS` (`y = 4` stands on the Baseplate).
 - Harder or easier: change `ENEMY_HEALTH`, `ENEMY_SPEED`, `ATTACK_DAMAGE`, `ATTACK_COOLDOWN` (EnemyNPCs) or `SWORD_DAMAGE`, `HIT_RANGE`, `SWING_COOLDOWN` (CombatSword). Bigger reward: `KILL_REWARD`.
 - Your own attack animation: set `SWING_HIT_AT` or `ATTACK_HIT_AT` to the moment the weapon touches the target in it (its `Hit` marker), divided by the speed you play it at. Keep `SWING_HIT_AT` below `SWING_COOLDOWN`. For Zombies, play it at the start of `attack` in place of the red color: `GaxiaServer.Anim.Play(...)` ([effects-and-feel](effects-and-feel.md)).
+- Hits miss on slow networks, or players fight each other: use the `Hitbox` package ([hitboxes](hitboxes.md)). It checks the hit where the player saw it.
 - Arrows, bullets, thrown bombs: the same rule. The damage lands after the flight time the player sees.
 - Your own enemy model: put a Model named `Zombie` in **ServerStorage**. It needs a part named `HumanoidRootPart` and a `Humanoid`. Every part must be unanchored and welded to `HumanoidRootPart` (select the model, uncheck **Anchored**). In `buildEnemy`, replace the lines from `local model = Instance.new("Model")` to `humanoid.HipHeight = 2` with:
   ```lua

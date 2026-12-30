@@ -39,5 +39,6 @@ return {
 	Runtime     = require(script.Runtime),
 	Player      = require(script.Player),
 	Round       = require(script.Round),
+	Hitbox      = require(script.Hitbox),
 	Features    = require(script.Features),
 }

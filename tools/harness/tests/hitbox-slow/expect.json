@@ -1,0 +1,15 @@
+{
+  "description": "(hitbox-slow) at 14 frames a second every swing still hits what stands in front, also when it starts between two frames",
+  "fps": 14,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[HitboxSlow] ok",
+      "world": "server"
+    }
+  ],
+  "notPrints": [
+    "[HitboxSlow] FAIL"
+  ]
+}

@@ -8,6 +8,18 @@ local I = require("./instance")
 
 local wrap, self_ = I.wrap, I.self
 
+-- InstanceHandle: a value that names an Instance; handle:Get() gives it in the world that asks.
+function H.instanceHandle(instance)
+	local raw = I.rawOf(instance)
+	local handle = {}
+	function handle:Get()
+		local world = S.worldOf(coroutine.running())
+		return if raw and I.visible(raw, world) then wrap(world, raw) else nil
+	end
+	H.typeNames[handle] = "InstanceHandle"
+	return handle
+end
+
 -- Copy a value to another world the way Roblox serializes remote arguments:
 -- Instances by reference (nil if the receiver cannot see them), tables deep-copied
 -- without metatables, functions and threads dropped.
@@ -32,6 +44,8 @@ local function copyValue(v, dst, seen, mode)
 		local tn = H.typeNames[v]
 		if tn == "RBXScriptSignal" or tn == "RBXScriptConnection" then
 			return nil
+		elseif tn == "InstanceHandle" then
+			return v
 		end
 		if seen[v] then
 			if mode == "remote" then
