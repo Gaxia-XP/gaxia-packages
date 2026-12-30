@@ -1,2 +1,6 @@
 local Shared = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"))
 print("[server]", Shared, script.Parent.ClassName, game:GetService("Players").CharacterAutoLoads)
+print("[game]", require("@game/ReplicatedStorage/Name"))
+print("[none]", select(2, pcall(function()
+	return require("./Missing")
+end)))

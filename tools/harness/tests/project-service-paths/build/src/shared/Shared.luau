@@ -1,1 +1,1 @@
-return "shared"
+return require("./Deep").name

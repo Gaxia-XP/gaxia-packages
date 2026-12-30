@@ -158,6 +158,7 @@ It tries hard to give **only errors the game would also get in Roblox**:
   (except the physics of its own character), so "trusting the client" bugs show up as in Roblox.
 - An `UnreliableRemoteEvent` payload over 1,000 bytes is dropped, as in Roblox (the size is estimated on the large side, and a `note` says so).
 - Signals are **Deferred** (Roblox's default): handlers run at the end of the current step. `--signals immediate` switches.
+- `require` takes a ModuleScript or a path (`"./Name"`, `"../Folder/Name"`, `"@self/Child"`, `"@game/ReplicatedStorage/Name"`).
 - Yielding where Roblox cannot (`task.wait` in a metamethod, `UpdateAsync` callbacks) errors as in Roblox.
 - A script that never yields stops the run with `Script timeout` when no progress is seen for 60 s of real
   time (`--timeout`); the report names the script that was running.
