@@ -5,7 +5,7 @@
 > GamePasses and developer products with idempotent ProcessReceipt. Needed to sell developer products.
 
 - Package: `Monetization` · Category: Economy & items
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: [Data](Data.md)
 - Check it is installed: `GaxiaServer.IsInstalled("Monetization")` on the server
 

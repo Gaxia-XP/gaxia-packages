@@ -5,7 +5,7 @@
 > Hits judged by what the player saw, for players, NPCs and moving traps.
 
 - Package: `Hitbox` · Category: Gameplay & world
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: nothing else (only Core)
 - Check it is installed: `GaxiaServer.IsInstalled("Hitbox")` on the server; `Gaxia.IsInstalled("Chrono")` on the client
 

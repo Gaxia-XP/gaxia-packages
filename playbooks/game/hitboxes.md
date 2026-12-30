@@ -202,6 +202,7 @@ What it does: `OnTouch` runs once when the saw reaches a player, and again only 
 |---|---|---|
 | The client sends damage, or the position of the target | `Gaxia.Hitbox.Swing("Sword")` and nothing else | A cheater can send anything. `OnHit` on the server decides the damage. |
 | The first `GaxiaServer.Hitbox` runs in a script that waits for players | Use it in a Script that runs at server start, or list `"Hitbox"` in `ServerStorage.GaxiaFeatures` | Players who joined before it do not have the client half. Output shows a yellow `[Hitbox] started after players joined`. |
+| The game has its own `ReplicatedStorage.GaxiaClientFeatures` with a hand-written list, without `Hitbox` | Add `{ Key = "Hitbox", RequiresServer = "Hitbox" }` to it | That list replaces Gaxia's, so a client whose own code never uses `Gaxia.Hitbox` (only traps or NPC attacks) does not start its half. Its hits are then judged by where things are now, with no warning. |
 | Kicking a player because of `OnRejected` | Only print it | Lag refuses honest hits too. |
 | `TakeDamage` on a player alone | `Combat.RegisterDamage` right before it | AntiCheat flags every health drop it was not told about. |
 

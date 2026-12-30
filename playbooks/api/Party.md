@@ -5,7 +5,7 @@
 > Parties and matchmaking for co-op and lobby flows.
 
 - Package: `Party` · Category: Social
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: [Friend](Friend.md), [InviteQueue](InviteQueue.md), [Memory](Memory.md), [Teleport](Teleport.md)
 - Check it is installed: `GaxiaServer.IsInstalled("Party")` on the server
 
