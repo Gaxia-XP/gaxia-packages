@@ -5,7 +5,7 @@
 > Timed live-ops events (start / end windows) with a scheduler loop.
 
 - Package: `Event` · Category: Progression & live ops
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: nothing else (only Core)
 - Check it is installed: `GaxiaServer.IsInstalled("Event")` on the server
 

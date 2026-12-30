@@ -5,7 +5,7 @@
 > Grid building placement for tycoons, base builders and farms.
 
 - Package: `Placement` · Category: Gameplay & world
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: [Data](Data.md), [Pointer](Pointer.md)
 - Check it is installed: `GaxiaServer.IsInstalled("Placement")` on the server; `Gaxia.IsInstalled("PlacementRules")` on the client
 

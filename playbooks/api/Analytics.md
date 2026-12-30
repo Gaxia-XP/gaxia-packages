@@ -5,7 +5,7 @@
 > Typed event funnel: Economy / Level / Quest events routed to one sink.
 
 - Package: `Analytics` · Category: Progression & live ops
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: nothing else (only Core)
 - Check it is installed: `GaxiaServer.IsInstalled("Analytics")` on the server
 

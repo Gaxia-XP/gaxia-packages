@@ -5,7 +5,7 @@
 > Per-player settings saved in the profile, with Net RPCs (Settings.Read / Settings.Set) and a client module to read and change them.
 
 - Package: `Settings` · Category: Data & players
-- Starts at server boot: **yes, whenever installed** (it has work to do before its first call)
+- Starts at server boot: **yes, whenever installed** (it has work to do before its first call). Exception: a full install (such as `script install_gaxia`) starts it the first time game code uses it, unless `ServerStorage.GaxiaFeatures` lists it
 - Installing it also installs: [Data](Data.md)
 - Check it is installed: `GaxiaServer.IsInstalled("Settings")` on the server; `Gaxia.IsInstalled("Settings")` on the client
 
