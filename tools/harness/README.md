@@ -86,6 +86,7 @@ harness.autoBuy(true)                     -- from now on, purchase prompts are "
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
 harness.memoryStore("fail")               -- the same for MemoryStore
+harness.passes("fail")                    -- from now on every GetPassOwnershipAsync call errors; "ok" ends it
 harness.badWords({ "rude" })              -- the text filter turns these words into "#" (default: it changes nothing)
 harness.textFilter("fail")                -- from now on every FilterStringAsync call errors; "ok" ends it
 harness.noPaidRandom(p, true)             -- PolicyService: this player may not buy paid random items

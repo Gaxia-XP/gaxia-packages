@@ -1,0 +1,9 @@
+{
+  "description": "(side-view) SideView's pixels and studs go there and back, the view stays inside a level; Sprite cuts, mirrors and slices",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Side] ok" }],
+  "notPrints": ["[Side] FAIL"]
+}

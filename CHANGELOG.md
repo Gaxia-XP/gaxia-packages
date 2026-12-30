@@ -8,6 +8,52 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — bring the saves of an older DataStore in, and write one last value
+
+- `Data.AddImport({ Name, Read, Merge, EveryJoin? })`: for a game that saved with its own DataStore before Gaxia. Each
+  player's old save is merged into their data as it loads, before `Data.WaitFor` returns it. While the old store does
+  not answer it is asked again, and the player's data counts as not loaded, so nobody starts from zero by mistake. The
+  old store is never written. `EveryJoin` keeps merging while servers of the old version still run.
+- `Data.OnReleasing` (player, data) fires just before the last save of a player's data (leave, kick, shutdown), while
+  `Get` and `Set` still work. `OnReleased` still fires after it, when they no longer do.
+- **What changes for games:** nothing until you call `AddImport`. The saved field `__imports` is reserved for it.
+- Playbook: `playbooks/game/player-data.md` Step 4.
+
+### Added — best-ever boards
+
+- `Leaderboard.Record(name, userId, value)`: raises a score and never lowers it. A write that fails is tried again
+  every 30 seconds and when the server closes, also after the player left.
+- `Leaderboard.GetBoard(name, player, { Count, Own, Record })`: the board as one player sees it. It has display names,
+  shared ranks for equal scores, the player's own row and rank, and `failed` when the list could not be read.
+- **What changes for games:** `Update`, `GetTop` and `GetRank` work as before.
+
+### Added — game passes that are watched for you
+
+- `Monetization.WatchGamePasses(ids)` and `Monetization.OnGamePassOwned` (player, gamePassId, justBought): tells once
+  per player and pass who has bought it, on join and right after a purchase. Roblox is asked again for as long as it
+  does not answer, or does not know of the purchase yet. A free trial does not count.
+- **What changes for games:** nothing until you call it. Passes that are not watched behave as before.
+
+### Added — daily quests, 2D games seen from the side, dragging from a button
+
+- New package `DailyQuests` (shared, pure): one quest a day from each tier of your own list, the same for a player on
+  every server. The game saves the list and pays.
+- New package `Playback` (shared, pure): shows a fight that only the server runs from small snapshots. Movement is
+  smooth, events come when they are due, and the whole stage can run faster, slower or stand still.
+- New package `SideView` (shared, pure): studs to pixels and back for a level seen from the side, with panning.
+- New package `Sprite` (client): one picture of a sprite sheet as an ImageLabel: mirrored, cut or as a 9-slice frame.
+- `Pointer.BindButton(button, name)`: a press may begin on a GUI button and be dragged off it. `Pointer.CancelPress()`
+  ends a press without a Tap. `Pointer.Configure({ Pinch = false })` ignores a second finger.
+- **What changes for games:** `Pointer.DragEnd` has a third argument, `cancelled`: true when nobody let go. A touch that
+  the system takes away (a call, a notification) now ends the press with it, and gives no Tap any more.
+  A game with a picked install adds the new packages to its pick to get them.
+- New playbook: `playbooks/game/side-view-2d.md`. Daily quests: `playbooks/game/live-ops.md` Step 5.
+
+### Added — harness
+
+- `harness.passes("fail" | "ok")` makes game pass lookups fail and work again. New self-test cases: `data-import`,
+  `leaderboard-best`, `pass-watch`, `daily-quests`, `playback`, `side-view`.
+
 ### Added — hits that land where the player saw them
 
 - New package `Hitbox`. `GaxiaServer.Hitbox.Define` describes an attack, `Gaxia.Hitbox.Swing` (client) uses it, and the

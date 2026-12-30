@@ -1,0 +1,9 @@
+{
+  "description": "(playback) Playback: smooth between snapshots, events once and when due, a late message, a new round, Stop, twice as fast and paused",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Playback] ok" }],
+  "notPrints": ["[Playback] FAIL"]
+}

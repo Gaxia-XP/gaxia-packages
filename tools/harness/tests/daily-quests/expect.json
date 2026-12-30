@@ -1,0 +1,9 @@
+{
+  "description": "(daily-quests) DailyQuests: the same quests for the same player and day, one from each tier, only what the player can do, not yesterday's again; Track counts, finishes once and changes no given table",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Daily] ok" }],
+  "notPrints": ["[Daily] FAIL"]
+}

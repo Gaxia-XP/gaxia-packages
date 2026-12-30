@@ -1,0 +1,8 @@
+{
+  "description": "(pass-watch) Monetization.WatchGamePasses tells once who owns a watched pass: on a join also when Roblox does not answer at first, and at once after a purchase however late Roblox knows of it; a trial does not count",
+  "studio": false,
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Watch] ok" }]
+}

@@ -757,6 +757,11 @@ function harness.buyPass(p, id, delay)
 	end
 	passPromptFinished(p, id)
 end
+-- From now on every GetPassOwnershipAsync call works ("ok") or errors ("fail").
+function harness.passes(mode)
+	assert(mode == "ok" or mode == "fail", 'harness.passes(mode): mode is "ok" or "fail"')
+	H.options.passes = mode
+end
 -- From now on every DataStore call works ("ok") or errors ("fail"), like --datastore.
 function harness.dataStore(mode)
 	assert(mode == "ok" or mode == "fail", 'harness.dataStore(mode): mode is "ok" or "fail"')

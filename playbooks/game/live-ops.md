@@ -2,11 +2,11 @@
 
 > Players get a daily login reward with a streak, a timed "double coins" event runs on a schedule, an inbox holds gifts to claim, and a global top-10 board ranks Coins across all servers.
 
-**Use this when** the user asks for: "daily reward", "login streak", "timed event", "weekend event", "double coins event", "limited-time event", "mail", "inbox", "send a gift to players", "compensation", "global leaderboard", "top 10 players" (ไทย: "รางวัลรายวัน", "ล็อกอินรายวัน", "อีเวนต์", "อีเวนต์จำกัดเวลา", "อีเวนต์เงินx2", "กล่องจดหมาย", "ส่งของขวัญให้ผู้เล่น", "ชดเชย", "ลีดเดอร์บอร์ดโลก", "อันดับ top 10").
-**Packages:** `DailyReward`, `Event`, `Mail`, `Leaderboard`, `Economy` (it also installs `Data`). Each script stops with a clear message if its package is missing.
-**You will create:** for each step you do, the script(s) named in it: `DailyRewards` (Step 1), `TimedEvents` (Step 2), `Mailbox` + `MailButton` (Step 3), `CoinsLeaderboard` (Step 4).
+**Use this when** the user asks for: "daily reward", "login streak", "timed event", "weekend event", "double coins event", "limited-time event", "mail", "inbox", "send a gift to players", "compensation", "global leaderboard", "top 10 players", "best score ranking", "daily quests" (ไทย: "รางวัลรายวัน", "เควสรายวัน", "ล็อกอินรายวัน", "อีเวนต์", "อีเวนต์จำกัดเวลา", "อีเวนต์เงินx2", "กล่องจดหมาย", "ส่งของขวัญให้ผู้เล่น", "ชดเชย", "ลีดเดอร์บอร์ดโลก", "อันดับ top 10").
+**Packages:** `DailyReward`, `Event`, `Mail`, `Leaderboard`, `Economy` (it also installs `Data`), `DailyQuests`. Each script stops with a clear message if its package is missing.
+**You will create:** for each step you do, the script(s) named in it: `DailyRewards` (Step 1), `TimedEvents` (Step 2), `Mailbox` + `MailButton` (Step 3), `CoinsLeaderboard` (Step 4), `DailyQuestBoard` (Step 5).
 
-The four steps are independent. Do only the steps the user asked for. Currency names are free text: `Coins` and `Gems` need no setup.
+The five steps are independent. Do only the steps the user asked for. Currency names are free text: `Coins` and `Gems` need no setup.
 
 ## Step 1 — Daily login reward with a streak
 
@@ -257,6 +257,99 @@ end
 
 What it does: once a minute it saves each player's Coins and prints the top 10 of all servers. `GetTop` is cached 60 seconds; `Update` clears this server's cache. `Update` stores whole numbers only (it rounds down: 12.7 is saved as 12) and `GetTop` returns at most 100 entries (the count is clamped to 1–100).
 
+## Step 5 — Three new quests every day
+
+Create a **Script** in **ServerScriptService** named **DailyQuestBoard**:
+
+```lua
+-- Script: ServerScriptService/DailyQuestBoard
+local Players = game:GetService("Players")
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+
+assert(GaxiaServer.IsInstalled("DailyQuests"), "DailyQuestBoard needs the DailyQuests package: install it (playbooks/start/01-install-packages.md)")
+assert(GaxiaServer.IsInstalled("Economy"), "DailyQuestBoard needs the Economy package: install it (playbooks/start/01-install-packages.md)")
+
+local Data = GaxiaServer.Data
+local Economy = GaxiaServer.Economy
+local DailyQuests = Gaxia.DailyQuests
+
+type Context = { level: number } -- what decides which quests a player can get
+type Event = { type: string, amount: number } -- what the game reports
+
+local quests = DailyQuests.new({
+	Kinds = {
+		collect = {
+			Need = function(_context: Context): number? return 10 end,
+			Adds = function(event: Event): number return if event.type == "collect" then event.amount else 0 end,
+		},
+		defeat = {
+			Need = function(context: Context): number? return 5 + context.level end,
+			Adds = function(event: Event): number return if event.type == "defeat" then event.amount else 0 end,
+		},
+		boss = {
+			-- nil: a player below level 5 never gets this one.
+			Need = function(context: Context): number? return if context.level >= 5 then 1 else nil end,
+			Adds = function(event: Event): number return if event.type == "boss" then event.amount else 0 end,
+		},
+	},
+	Tiers = { -- one quest a day from each
+		{ Pays = 20, Kinds = { "collect" } },
+		{ Pays = 50, Kinds = { "defeat", "boss" } },
+	},
+})
+
+Data.SetDefaults({ DailyBoard = { Day = 0, List = {} } })
+
+-- The quests of today: picked once a day, then kept in the player's data.
+local function today(player: Player)
+	local board = Data.Get(player, "DailyBoard")
+	local day = DailyQuests.Day()
+	if board.Day ~= day then
+		local context = { level = Data.Get(player, "Level") }
+		board = { Day = day, List = quests:Pick(player.UserId, day, context, board.List) }
+		Data.Set(player, "DailyBoard", board)
+	end
+	return board
+end
+
+-- Call this from your game whenever something happens that a quest counts.
+local function report(player: Player, event: Event)
+	if not Data.IsLoaded(player) then
+		return
+	end
+	local board = today(player)
+	local list, finished = quests:Track(board.List, event)
+	if list ~= board.List then
+		Data.Set(player, "DailyBoard", { Day = board.Day, List = list })
+	end
+	for _, quest in finished do
+		Economy.Add(player, "Coins", quest.pays)
+		print(`[DailyQuestBoard] {player.Name} finished {quest.id}: +{quest.pays} Coins`)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	if Data.WaitFor(player) == nil then
+		return
+	end
+	for _, quest in today(player).List do
+		print(`[DailyQuestBoard] {player.Name}: {quest.id} {quest.have}/{quest.need}, pays {quest.pays}`)
+	end
+	report(player, { type = "collect", amount = 1 }) -- only to try it: remove this line
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+print("[DailyQuestBoard] ready")
+```
+
+What it does: each player gets one quest from each tier. The same player gets the same quests in every server. `Track` returns the quests that were finished by this event, so each is paid once.
+Quests that start one by one and stay until they are done are another package: `Quest` ([progression](progression.md)).
+
 ## Check that it works
 
 Before you press Play: in **Game Settings → Security**, turn on **Enable Studio Access to API Services** (the place must be published). Without it, nothing saves and Output shows `[LeaderboardService] Update failed …` warnings. With it, Studio uses the live game's saved data: your test play uses your real daily claim and welcome mail.
@@ -266,6 +359,7 @@ Before you press Play: in **Game Settings → Security**, turn on **Enable Studi
 3. (Step 2) Within 5 seconds: `[TimedEvents] DoubleCoins started, multiplier x2`. After 30 seconds: `[TimedEvents] <YourName> +10 Coins (… s of DoubleCoins left)`.
 4. (Step 3) `[Mailbox] <YourName> has 1 unread mail` (on a new save). Click the **Claim mail** button (bottom left): `[Mailbox] <YourName> claimed mail_1 (Welcome!)` and `[MailButton] claimed 1 gift(s)`. Click again: `[MailButton] claimed 0 gift(s)`.
 5. (Step 4) After 60 seconds: `[CoinsLeaderboard] #1 <YourName>: <your Coins>`.
+6. (Step 5) `[DailyQuestBoard] <YourName>: collect 0/10, pays 20` and one more quest.
 
 ## Common mistakes
 
@@ -278,6 +372,7 @@ Before you press Play: in **Game Settings → Security**, turn on **Enable Studi
 | `Leaderboard.Update(...)` on every Coins change | Once per player per minute (Step 4) | OrderedDataStore writes are limited (about 60 + 10 × players per minute per server). Extra writes fail with a warning. |
 | `Leaderboard.Update(BOARD, player.UserId, Economy.Get(player, "Coins"))` in `PlayerRemoving` | Only submit while `Data.IsLoaded(player)` is true (Step 4) | After the player leaves, `Economy.Get` returns 0 and the board score becomes 0. |
 | `Leaderboard.Update(BOARD, player.UserId, 12.5)` and expecting `12.5` on the board | `math.floor(value)` yourself, or keep scores whole | OrderedDataStore stores whole numbers only: `Update` rounds down and saves `12`. |
+| `Leaderboard.Update` for a "best ever" score | `Leaderboard.Record(BOARD, player.UserId, best)` | `Update` also lowers a score, and a failed write is lost. `Record` only raises it and tries again until it is written. |
 | `Leaderboard.GetTop(BOARD, 500)` | 100 or fewer | The count is clamped to 1–100: you get at most 100 entries. |
 
 ## Change it
@@ -286,9 +381,11 @@ Before you press Play: in **Game Settings → Security**, turn on **Enable Studi
 - To test the daily streak fast: never edit `GaxiaServer.Config`. In `ConfigOverrides` ([config-and-flags](config-and-flags.md)) add `GaxiaServer.EConfig.Set("Daily.DaySeconds", 60)` and `GaxiaServer.EConfig.Set("Daily.ResetWindow", 120)`. Remove them before publishing.
 - To add events: one `Event.Define` per event, each with its own id. `Event.GetActive()` lists the ids that are on now; `Event.GetTimeUntilStart(id)` counts down to one.
 - To send compensation to everyone: call `Mail.Send` in `onPlayerAdded` with a new saved flag (like `GotWelcomeMail`) per gift.
+- A board of best scores (furthest wave, fastest lap as a negative number): `Leaderboard.Record(BOARD, player.UserId, best)` when a player beats their own best. `Leaderboard.GetBoard(BOARD, player, { Own = best })` returns the rows with display names, the player's own row and rank included, and `failed = true` when the list could not be read.
+- Daily quests change at midnight UTC (07:00 in Thailand). For midnight in Thailand: `DailyQuests.Day(17)`.
 - To show the top 10 or the event timer on screen: put them in a state container ([show-values-on-screen](show-values-on-screen.md)). A player's own rank: `Leaderboard.GetRank(BOARD, player.UserId)` (nil past the top 100).
 
 ## See also
 
-- [API: DailyReward](../api/DailyReward.md) · [API: Event](../api/Event.md) · [API: Mail](../api/Mail.md) · [API: Leaderboard](../api/Leaderboard.md)
+- [API: DailyReward](../api/DailyReward.md) · [API: Event](../api/Event.md) · [API: Mail](../api/Mail.md) · [API: Leaderboard](../api/Leaderboard.md) · [API: DailyQuests](../api/DailyQuests.md)
 - [Coins and leaderstats](currency-and-leaderstats.md) · [Player data](player-data.md) · [Client ↔ server](../start/04-client-server-communication.md) · [Multi-server](multi-server.md)

@@ -69,6 +69,9 @@ export type GaxiaPackage = {
 	Jecs       : typeof(require(script.Shared.Jecs)),
 	PlacementRules  : typeof(require(script.Shared.PlacementRules)),
 	PointerGestures : typeof(require(script.Shared.PointerGestures)),
+	DailyQuests     : typeof(require(script.Shared.DailyQuests)),
+	Playback        : typeof(require(script.Shared.Playback)),
+	SideView        : typeof(require(script.Shared.SideView)),
 	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
 	DashMath        : typeof(require(script.Shared.DashMath)),
 	HitboxMath      : typeof(require(script.Shared.HitboxMath)),
@@ -126,6 +129,7 @@ export type GaxiaPackage = {
 	Cutscene : typeof(require(script.Client.CutsceneSystem)),
 	Prompt   : typeof(require(script.Client.PromptManager)),
 	Pointer  : typeof(require(script.Client.Pointer)),
+	Sprite   : typeof(require(script.Client.Sprite)),
 	Placement : typeof(require(script.Client.PlacementClient)),
 
 	-- ── Convenience helpers ──
@@ -158,6 +162,7 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Cutscene     = "CutsceneSystem",
 	Prompt       = "PromptManager",
 	Pointer      = "Pointer",
+	Sprite       = "Sprite",
 	Placement    = "PlacementClient",
 }
 

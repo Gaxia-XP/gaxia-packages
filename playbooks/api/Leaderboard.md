@@ -29,6 +29,10 @@ local Leaderboard = GaxiaServer.Leaderboard
 - `Leaderboard.GetTop(name: string, count: number?): { LeaderboardEntry }`
   The top `count` entries (default Leaderboard.DefaultTopN), best first. `count` is clamped to 1..100 (an OrderedDataStore page holds at most 100). Cached CacheTTL seconds.
 - `Leaderboard.GetRank(name: string, userId: number): number?`
+- `Leaderboard.Record(name: string, userId: number, value: number): ()`
+  Puts a player's best on a board that only ever goes up: a value that is not better than the stored one changes nothing. Returns at once. A write that fails is tried again while the server runs, also after the player left. `value` is rounded down.
+- `Leaderboard.GetBoard(name: string, player: Player, options: BoardOptions?): Board`
+  The board as `player` sees it: the best rows, with the player's own score where it belongs even before the list is read again, and the rank it gives. Yields while the list is read (kept Leaderboard.CacheTTL seconds). Use it with Record. Limit how often a client may ask for it.
 
 ### Signals
 
@@ -47,5 +51,23 @@ export type LeaderboardEntry = {
     name: string?,
     value: number,
     rank: number,
+}
+export type BoardRow = {
+    rank: number, -- equal scores share a rank: 1, 2, 2, 4
+    userId: number,
+    name: string, -- display name; "Player" when Roblox did not tell it
+    value: number,
+    mine: boolean,
+}
+export type Board = {
+    failed: boolean, -- the list could never be read: say so, do not show an empty board
+    rows: { BoardRow },
+    value: number, -- the player's own best, 0 for none
+    rank: number?, -- nil without a score, or when it is below the 100 best
+}
+export type BoardOptions = {
+    Count: number?, -- rows to return (default 10, at most 100)
+    Own: number?, -- the player's best as the game knows it, when that can be newer than the board
+    Record: boolean?, -- false: do not write Own to the board when it is missing there (default true)
 }
 ```

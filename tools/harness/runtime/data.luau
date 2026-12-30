@@ -775,6 +775,9 @@ I.define("MarketplaceService", {
 			local p = H.checkObject(player, 1, 2, "Player")
 			passId = H.checkInt64(passId, 2, 2)
 			asyncYield()
+			if H.options.passes == "fail" then
+				error("HTTP 503 (Service Unavailable) (simulated by the harness)", 2)
+			end
 			local key = tostring(p.props.UserId) .. ":" .. tostring(passId)
 			local owned = (H.ownedPasses or {})[key] == true
 			return { Owned = owned, Active = owned or (H.trialPasses or {})[key] == true }

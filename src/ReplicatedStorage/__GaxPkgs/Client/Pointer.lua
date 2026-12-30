@@ -22,7 +22,7 @@ local PointerGestures = require(script.Parent.Parent.Shared.PointerGestures)
 
 -- ── Types ──
 
-export type PointerOptions = { DragPixels: number?, TapSeconds: number?, WheelStep: number? }
+export type PointerOptions = { DragPixels: number?, TapSeconds: number?, WheelStep: number?, Pinch: boolean? }
 
 export type PointerType = {
 	-- (pos, owner) — a short press that barely moved
@@ -31,14 +31,18 @@ export type PointerType = {
 	DragStart  : Signal.Signal<Vector2, string?>,
 	-- (pos, delta, owner) — delta = pos - last pos, in pixels; the first counts from the press position
 	Drag       : Signal.Signal<Vector2, Vector2, string?>,
-	-- (pos, owner) — the drag ended (release, Claim, pinch or SetEnabled(false))
-	DragEnd    : Signal.Signal<Vector2, string?>,
+	-- (pos, owner, cancelled) — the drag ended (release, Claim, pinch or SetEnabled(false)). cancelled is
+	-- true when nobody let go: a pinch, CancelPress, SetEnabled(false) or a window that lost focus.
+	-- Put what was dragged back then.
+	DragEnd    : Signal.Signal<Vector2, string?, boolean>,
 	-- (factor, pos) — multiply the camera distance by factor (< 1 = closer)
 	Zoom       : Signal.Signal<number, Vector2>,
 	-- (pos) — the mouse moved with no button held
 	Hover      : Signal.Signal<Vector2>,
 	AddGrabber : (name: string, fn: (Vector2) -> boolean, priority: number?) -> () -> (),
+	BindButton : (button: GuiButton, name: string) -> () -> (),
 	Claim      : (name: string) -> (),
+	CancelPress : () -> (),
 	Configure  : (opts: PointerOptions) -> (),
 	SetEnabled : (on: boolean) -> (),
 	IsEnabled  : () -> boolean,
@@ -61,6 +65,7 @@ type Grabber = { name: string, fn: (Vector2) -> boolean, priority: number, order
 local dragPixels : number = 10
 local tapSeconds : number = 0.3
 local wheelStep  : number = 0.1
+local pinchOn    : boolean = true
 local enabled    : boolean = true
 
 local tracker = PointerGestures.new(dragPixels, tapSeconds)
@@ -77,7 +82,7 @@ local lastScale  : number = 1
 local Tap       = Signal.new() :: Signal.Signal<Vector2, string?>
 local DragStart = Signal.new() :: Signal.Signal<Vector2, string?>
 local Drag      = Signal.new() :: Signal.Signal<Vector2, Vector2, string?>
-local DragEnd   = Signal.new() :: Signal.Signal<Vector2, string?>
+local DragEnd   = Signal.new() :: Signal.Signal<Vector2, string?, boolean>
 local Zoom      = Signal.new() :: Signal.Signal<number, Vector2>
 local Hover     = Signal.new() :: Signal.Signal<Vector2>
 
@@ -104,7 +109,7 @@ local function fire(events: { PointerGestures.GestureEvent }): ()
 		elseif e.kind == "Drag" then
 			Drag:Fire(e.pos, e.delta or Vector2.zero, e.owner)
 		elseif e.kind == "DragEnd" then
-			DragEnd:Fire(e.pos, e.owner)
+			DragEnd:Fire(e.pos, e.owner, e.cancelled == true)
 		end
 	end
 end
@@ -123,10 +128,10 @@ local function askGrabbers(pos: Vector2): string?
 	return nil
 end
 
-local function beginPress(input: InputObject, pos: Vector2): ()
+local function beginPress(input: InputObject, pos: Vector2, owner: string?): ()
 	pressInput = input
 	lastPos = pos
-	fire(tracker:Begin(pos, os.clock(), askGrabbers(pos)))
+	fire(tracker:Begin(pos, os.clock(), owner or askGrabbers(pos)))
 end
 
 local function endPress(pos: Vector2): ()
@@ -136,13 +141,13 @@ local function endPress(pos: Vector2): ()
 end
 
 -- Ends the press in progress whose release will not come (window lost focus, button already up,
--- SetEnabled(false)). An end at an infinite time is never a tap: only a drag in progress fires (DragEnd).
+-- SetEnabled(false)): never a tap, only a drag in progress fires (DragEnd, cancelled).
 local function cancelPress(): ()
 	if pressInput == nil then
 		return
 	end
 	pressInput = nil
-	fire(tracker:End(lastPos, math.huge))
+	fire(tracker:Cancel())
 end
 
 local function isMousePress(): boolean
@@ -204,6 +209,10 @@ end)
 UserInputService.InputEnded:Connect(function(input: InputObject, _gameProcessed: boolean): ()
 	local t = input.UserInputType
 	if (t == Enum.UserInputType.MouseButton1 and isMousePress()) or (t == Enum.UserInputType.Touch and input == pressInput) then
+		if input.UserInputState == Enum.UserInputState.Cancel then
+			cancelPress() -- the system took the finger away (a call, a gesture of the phone)
+			return
+		end
 		endPress(toVector2(input.Position))
 	end
 end)
@@ -232,6 +241,10 @@ UserInputService.WindowFocusReleased:Connect(function(): ()
 end)
 
 UserInputService.TouchPinch:Connect(function(positions: { Vector2 }, scale: number, _velocity: number, state: Enum.UserInputState, gameProcessed: boolean): ()
+	if not pinchOn then
+		pinchActive = false
+		return
+	end
 	if state == Enum.UserInputState.Begin then
 		pinchActive = enabled and not gameProcessed
 		lastScale = scale
@@ -282,17 +295,52 @@ function Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: nu
 	end
 end
 
+-- Lets a press begin on a GUI button too (a card dragged onto the field): presses that start on `button`
+-- belong to `name`, and give Tap, DragStart, Drag and DragEnd like any other, also after they leave the
+-- button. Without it the UI keeps such a press for itself. Returns a function that undoes it; a
+-- destroyed button undoes it by itself.
+function Pointer.BindButton(button: GuiButton, name: string): () -> ()
+	local connection = button.InputBegan:Connect(function(input: InputObject): ()
+		local t = input.UserInputType
+		-- A finger that only slides onto the button (state Change) begins nothing.
+		if not enabled or pressInput ~= nil or input.UserInputState ~= Enum.UserInputState.Begin then
+			return
+		end
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			beginPress(input, toVector2(input.Position), name)
+		end
+	end)
+	return function(): ()
+		connection:Disconnect()
+	end
+end
+
+-- Ends the press in progress as if nobody had let go: no Tap, and DragEnd with cancelled = true if
+-- it was dragging. For when a menu opens under the finger.
+function Pointer.CancelPress(): ()
+	cancelPress()
+end
+
 -- Makes name the owner of the press in progress (nothing when there is none). The previous owner
 -- gets DragEnd if it was dragging; the next move starts the drag again for name.
 function Pointer.Claim(name: string): ()
 	fire(tracker:Claim(name, lastPos))
 end
 
--- Changes the settings: DragPixels (default 10), TapSeconds (default 0.3), WheelStep (default 0.1).
+-- Changes the settings: DragPixels (default 10), TapSeconds (default 0.3; math.huge = however long the
+-- press), WheelStep (default 0.1), Pinch (default true; false: a second finger does nothing, for games that
+-- do not zoom, where a thumb may rest on the screen).
 function Pointer.Configure(opts: PointerOptions): ()
 	dragPixels = opts.DragPixels or dragPixels
 	tapSeconds = opts.TapSeconds or tapSeconds
 	wheelStep  = opts.WheelStep or wheelStep
+	if opts.Pinch ~= nil then
+		pinchOn = opts.Pinch
+		if not pinchOn then
+			pinchActive = false
+			tracker:SetFingers(0) -- lifts the block of a pinch in progress
+		end
+	end
 	tracker:SetLimits(dragPixels, tapSeconds)
 end
 

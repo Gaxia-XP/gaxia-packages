@@ -57,13 +57,13 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | a first server script, run code when a player joins / สคริปต์ฝั่ง server | [start/02-server-script](playbooks/start/02-server-script.md) |
 | a first client script, UI code / สคริปต์ฝั่ง client | [start/03-client-script](playbooks/start/03-client-script.md) |
 | client ↔ server messages, buttons that do things on the server / remote | [start/04-client-server-communication](playbooks/start/04-client-server-communication.md) |
-| save progress, custom saved fields / เซฟข้อมูลผู้เล่น | [game/player-data](playbooks/game/player-data.md) |
+| save progress, custom saved fields, bring in saves of an older DataStore / เซฟข้อมูลผู้เล่น, ย้ายเซฟเก่า | [game/player-data](playbooks/game/player-data.md) |
 | coins, gems, money on the leaderboard / เงิน, เหรียญ, leaderstats | [game/currency-and-leaderstats](playbooks/game/currency-and-leaderstats.md) |
 | items, inventory, giving a Tool (sword, gear), trading / ไอเทม, กระเป๋า, ให้ดาบ / tool, เทรด | [game/items-and-inventory](playbooks/game/items-and-inventory.md) |
 | a shop that sells for coins / ร้านค้า | [game/shop](playbooks/game/shop.md) |
 | game passes, developer products, Robux / ขายของด้วย Robux | [game/robux-purchases](playbooks/game/robux-purchases.md) |
 | XP, levels, quests, achievements / เลเวล, เควส, ความสำเร็จ | [game/progression](playbooks/game/progression.md) |
-| daily rewards, timed events, mail, global leaderboards / รางวัลรายวัน, อีเวนต์ | [game/live-ops](playbooks/game/live-ops.md) |
+| daily rewards, daily quests, timed events, mail, global leaderboards / รางวัลรายวัน, เควสรายวัน, อีเวนต์ | [game/live-ops](playbooks/game/live-ops.md) |
 | show live values on the screen (coins, timer) / แสดงค่าบนจอ | [game/show-values-on-screen](playbooks/game/show-values-on-screen.md) |
 | notifications, menus, buttons, UI kit, a settings menu for players / แจ้งเตือน, เมนู, UI, หน้าตั้งค่า | [game/ui](playbooks/game/ui.md) |
 | areas that react when players enter, "press E" prompts / โซน, ปุ่มกด E | [game/zones-and-interactions](playbooks/game/zones-and-interactions.md) |
@@ -85,6 +85,7 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | waves on each player's plot, tower defence, wave defence / เวฟ, ป้องกันฐาน | [game/waves-per-plot](playbooks/game/waves-per-plot.md) |
 | a tycoon: plots, droppers, buy buttons / ไทคูน, ดรอปเปอร์, ปุ่มซื้อ | [game/tycoon](playbooks/game/tycoon.md) |
 | top-down camera, drag to pan, pinch zoom, place and move buildings on a grid / กล้องมุมบน, ลากเลื่อน, ซูม, วางและย้ายอาคาร | [game/top-down-camera-and-building](playbooks/game/top-down-camera-and-building.md) |
+| a 2D game seen from the side, sprite sheets, a fight that only the server runs, drag a card onto the field / เกม 2D มุมข้าง, สไปรต์, ลากการ์ดไปวาง | [game/side-view-2d](playbooks/game/side-view-2d.md) |
 | rebirth, multipliers, upgrades, auto-click, boosts for simulators / รีเบิร์ธ, ตัวคูณ, อัปเกรด | [game/simulator-extras](playbooks/game/simulator-extras.md) |
 | translate the game, Thai language, language setting / แปลเกม, ภาษาไทย, เปลี่ยนภาษา | [game/translation](playbooks/game/translation.md) |
 | a whole small game from scratch / ทำเกมทั้งเกม | [game/example-simulator](playbooks/game/example-simulator.md) |

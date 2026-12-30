@@ -36,6 +36,8 @@ local Data = GaxiaServer.Data
   Saves now and yields until `isSaved(savedData)` is true for the data that really is in the DataStore; returns true then. `savedData` is the last confirmed save (read-only), so check it for the change you made: `return saved.Quests.Intro == true`. A failed save is retried while the player's session is open (after 10 s, 20 s, 40 s ...). Returns false when the data is not loaded, or when the session ended (the player left) and its last save did not land within SAVE_CONFIRM_LAST_WAIT seconds.
 - `Data.SetDefaults(defaults: { [string]: any }): boolean`
   Adds default values for the game's own saved fields. Every player who does not have a field yet gets it when their data loads (new players, and fields added in an update), before Data.WaitFor / Data.OnLoaded return the data. Nested tables are deep-merged: `{ Settings = { Volume = 1 } }` adds `Settings.Volume` and keeps the built-in settings. A list (`{ "Sword", "Bow" }`) is one value: a player gets it only when the field is missing, and a saved list is never merged with it. Values must be saveable: numbers, strings, booleans, and tables of them that use string keys only or are a list 1, 2, 3... (a table that mixes the two is refused). Built-in fields (Coins, Level, Settings.Music, ...) and names starting with "__" are refused (warned). Call it at the top of a Script, before players load. A late call warns and fills the players already loaded too. Calling it again merges into the earlier defaults. Returns false when any field was refused.
+- `Data.AddImport(spec: ImportSpec): boolean`
+  Brings the saves of a DataStore that the game used before Gaxia into the player's data. For each player it runs once, as their data loads and before Data.WaitFor / Data.OnLoaded return it. When the old store does not answer (Read errors), it is asked again until it does: the player's data counts as not loaded meanwhile, so nobody starts from zero by mistake. The old store is never written. Call it at the top of a Script, before players load: players already loaded get it on their next join (warned). Returns false when the spec is not usable (warned).
 
 ### Signals
 
@@ -43,6 +45,8 @@ Connect with `:Connect(function(...) end)`; the parameters are the payload types
 
 - `Data.OnLoaded` — `Signal<Player, PlayerData>`
   (player, data) once the player's profile is loaded, reconciled and migrated
+- `Data.OnReleasing` — `Signal<Player, PlayerData>`
+  (player, data) just before the last save of the player's session: they leave, the server closes, or another server takes the session. Data.Get and Data.Set still work: put in what only you know yet (the score of an unfinished round). A handler must not yield: what it sets later is not saved.
 - `Data.OnReleased` — `Signal<Player>`
   (player) after the player's profile session ends (leave or shutdown)
 - `Data.OnDataChanged` — `Signal<Player, string, any>`
@@ -72,5 +76,19 @@ export type PlayerData = {
     -- unlabeled saves are normalised to v1 by Reconcile (their shape already
     -- matches); future schema changes bump to v2+ and register N→N+1 migrations.
     __version: number,
+}
+export type ImportSpec = {
+    -- Names this import in the saved data, so it runs once per player. Never change it.
+    Name: string,
+    -- Reads the player's old save. May yield. Return nil when there is none; let a failed
+    -- DataStore call error, so that it is tried again.
+    Read: (player: Player) -> any,
+    -- Puts what Read returned into the player's data (change `data` in place). Must not yield.
+    -- Not called when Read returned nil.
+    Merge: (data: { [string]: any }, old: any) -> (),
+    -- true: read and merge on every join, not only the first. For as long as servers with the
+    -- old version of the game may still write the old store. Merge must then be able to run
+    -- again: keep the better of the two values, never add them up.
+    EveryJoin: boolean?,
 }
 ```

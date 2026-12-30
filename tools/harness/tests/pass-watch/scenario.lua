@@ -1,0 +1,40 @@
+harness.advance(2)
+local function expect(label, want)
+	harness.runServer(string.format("_G.expect(%q, %q)", label, want))
+	harness.advance(1)
+end
+local p = harness.join("Buyer", 1)
+harness.advance(5)
+expect("owns nothing", "")
+
+-- Bought here; Roblox knows of it only 40 s later, longer than the usual asks last.
+harness.buyPass(p, 501, 40)
+harness.advance(20)
+expect("Roblox does not know yet", "")
+harness.advance(60)
+expect("Roblox knows", "1:501:bought")
+harness.buyPass(p, 501)
+harness.advance(5)
+expect("only once", "")
+
+-- A trial is no purchase; a pass that nobody watches is not told.
+harness.passTrial(p, 502, true)
+harness.buyPass(p, 999)
+harness.advance(20)
+expect("a trial", "")
+harness.buyPass(p, 502)
+harness.advance(5)
+expect("bought during the trial", "1:502:bought")
+harness.leave(p)
+harness.advance(2)
+
+-- He comes back while Roblox does not answer.
+harness.passes("fail")
+p = harness.join("Buyer", 1)
+harness.advance(5)
+expect("no answer", "")
+harness.passes("ok")
+harness.advance(30)
+expect("the answer", "1:501:had 1:502:had")
+harness.runServer("_G.finish()")
+harness.advance(1)

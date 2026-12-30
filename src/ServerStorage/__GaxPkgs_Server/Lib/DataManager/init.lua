@@ -12,12 +12,14 @@
 	          Phase 17.4: DataMigration.Migrate runs on load (after Reconcile) to upgrade old schemas.
 	          SetDefaults: game code adds default values for its own saved fields; they are
 	          reconciled into every profile on load, right after DEFAULT_PROFILE.
+	          AddImport: a game that saved in a DataStore of its own before brings those saves over.
 ]]
 
 -- ── Services ──
 local Players          = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
+local RunService       = game:GetService("RunService")
 
 -- ── Dependencies ──
 local Shared        = ReplicatedStorage.__GaxPkgs.Shared
@@ -78,6 +80,22 @@ export type PlayerData = {
 	__version: number,
 }
 
+-- One older store of the game's own, brought into the player's data as it loads (AddImport).
+export type ImportSpec = {
+	-- Names this import in the saved data, so it runs once per player. Never change it.
+	Name: string,
+	-- Reads the player's old save. May yield. Return nil when there is none; let a failed
+	-- DataStore call error, so that it is tried again.
+	Read: (player: Player) -> any,
+	-- Puts what Read returned into the player's data (change `data` in place). Must not yield.
+	-- Not called when Read returned nil.
+	Merge: (data: { [string]: any }, old: any) -> (),
+	-- true: read and merge on every join, not only the first. For as long as servers with the
+	-- old version of the game may still write the old store. Merge must then be able to run
+	-- again: keep the better of the two values, never add them up.
+	EveryJoin: boolean?,
+}
+
 -- ── Module ──
 local DataManager = {}
 
@@ -102,6 +120,11 @@ local SAVE_CONFIRM_RETRY     : number = 10
 local SAVE_CONFIRM_RETRY_MAX : number = 120
 local SAVE_CONFIRM_LAST_WAIT : number = 30
 
+-- AddImport: seconds before each further try of an old store that does not answer (the last one repeats).
+local IMPORT_RETRIES : { number } = { 1, 2, 4, 8, 15, 30 }
+-- Saved field that remembers which imports a player had: { [Name] = os.time() }.
+local IMPORTS_KEY : string = "__imports"
+
 -- Kick messages the player sees. Neutral on purpose: no internal names; details go to the server log.
 local KICK_LOAD_FAILED = "Could not load your data. Please rejoin."
 local KICK_SESSION_TAKEN = "Your data was opened on another server. Please rejoin."
@@ -109,6 +132,11 @@ local KICK_SESSION_TAKEN = "Your data was opened on another server. Please rejoi
 -- ── Signals ──
 -- (player, data) once the player's profile is loaded, reconciled and migrated
 DataManager.OnLoaded      = Signal.new() :: Signal.Signal<Player, PlayerData>
+-- (player, data) just before the last save of the player's session: they leave, the server
+-- closes, or another server takes the session. Data.Get and Data.Set still work: put in what
+-- only you know yet (the score of an unfinished round). A handler must not yield: what it
+-- sets later is not saved.
+DataManager.OnReleasing   = Signal.new() :: Signal.Signal<Player, PlayerData>
 -- (player) after the player's profile session ends (leave or shutdown)
 DataManager.OnReleased    = Signal.new() :: Signal.Signal<Player>
 -- (player, key, value) after DataManager.Set
@@ -120,25 +148,34 @@ DataManager.OnDataChanged = Signal.new() :: Signal.Signal<Player, string, any>
 -- Games already save player data with ProfileStore: keep the store name and key
 -- prefix (Config.Data) unchanged so their saves keep loading.
 local profileStore: any = nil
-local function getProfileStore(): any
-	if profileStore then
-		return profileStore
-	end
+local function getProfileStoreModule(): any
 	local serverPackages = script.Parent.Parent:FindFirstChild("ServerPackages")
 	if not (serverPackages and serverPackages:FindFirstChild("ProfileStore")) then
 		error("__GaxPkgs_Server.ServerPackages.ProfileStore is missing (run `wally install`)", 0)
 	end
-	local ProfileStore: any = require(script.Parent.Parent.ServerPackages.ProfileStore)
-	profileStore = ProfileStore.New(PROFILE_STORE_NAME, DataManager.DEFAULT_PROFILE)
+	return require(script.Parent.Parent.ServerPackages.ProfileStore)
+end
+local function getProfileStore(): any
+	if profileStore then
+		return profileStore
+	end
+	profileStore = getProfileStoreModule().New(PROFILE_STORE_NAME, DataManager.DEFAULT_PROFILE)
 	return profileStore
 end
 local loadedProfiles: { [number]: any } = {}
+-- Profiles whose OnReleasing handlers run right now: out of loadedProfiles already (or about to
+-- be), but still open for Get and Set.
+local releasingProfiles: { [number]: any } = {}
 -- SaveAndWait's next retry per profile, shared by every call that waits on it. ProfileStore
 -- runs the saves of one key one at a time: a retry per call would pile up in a slow outage,
 -- and the save that frees the session on leave waits behind that pile.
 local saveRetries: { [any]: { at: number, delay: number } } = setmetatable({}, { __mode = "k" }) :: any
 -- Defaults game code added with DataManager.SetDefaults (deep-merged; reconciled on every load).
 local gameDefaults: { [string]: any } = {}
+-- Profiles that wait for an import: not loaded yet, but their session is open.
+local importingProfiles: { [number]: any } = {}
+-- Older stores to bring over (DataManager.AddImport), in the order they were added.
+local imports: { ImportSpec } = {}
 -- Set once the first profile has been reconciled: SetDefaults after that is late (warned).
 local anyProfileLoaded: boolean = false
 -- Phase 17.3: set true once BindToClose begins so a late PlayerAdded does not load a doomed profile.
@@ -225,9 +262,14 @@ end
 
 -- ── Public API ──
 
+-- The profile that Get and Set work on: the loaded one, or the one that is about to have its last save.
+local function openProfile(player: Player): any
+	return loadedProfiles[player.UserId] or releasingProfiles[player.UserId]
+end
+
 -- Returns Profile.Data[key] when key is given, or the whole data table otherwise.
 function DataManager.Get(player: Player, key: string?): any
-	local profile = loadedProfiles[player.UserId]
+	local profile = openProfile(player)
 	if not profile then return nil end
 	if key == nil then
 		return profile.Data
@@ -237,7 +279,7 @@ end
 
 -- Writes a key to Profile.Data and fires OnDataChanged. Returns false if profile is not loaded.
 function DataManager.Set(player: Player, key: string, value: any): boolean
-	local profile = loadedProfiles[player.UserId]
+	local profile = openProfile(player)
 	if not profile then return false end
 	profile.Data[key] = value
 	DataManager.OnDataChanged:Fire(player, key, value)
@@ -259,7 +301,7 @@ function DataManager.WaitFor(player: Player, timeout: number?): any
 end
 
 function DataManager.IsLoaded(player: Player): boolean
-	return loadedProfiles[player.UserId] ~= nil
+	return openProfile(player) ~= nil
 end
 
 -- Force-save (ProfileStore persists periodically, this just nudges it).
@@ -493,6 +535,94 @@ function DataManager.SetDefaults(defaults: { [string]: any }): boolean
 	return allOk
 end
 
+-- ── Imports (AddImport) ──
+
+-- Brings the saves of a DataStore that the game used before Gaxia into the player's data. For
+-- each player it runs once, as their data loads and before Data.WaitFor / Data.OnLoaded return it.
+-- When the old store does not answer (Read errors), it is asked again until it does: the player's data counts
+-- as not loaded meanwhile, so nobody starts from zero by mistake. The old store is never written.
+-- Call it at the top of a Script, before players load: players already loaded get it on their
+-- next join (warned). Returns false when the spec is not usable (warned).
+function DataManager.AddImport(spec: ImportSpec): boolean
+	if type(spec) ~= "table" or type(spec.Name) ~= "string" or spec.Name == "" or type(spec.Read) ~= "function" or type(spec.Merge) ~= "function" then
+		warn("[DataManager] AddImport needs { Name = string, Read = function, Merge = function } (ignored)")
+		return false
+	end
+	for _, other in imports do
+		if other.Name == spec.Name then
+			warn(`[DataManager] AddImport: "{spec.Name}" was added already (ignored)`)
+			return false
+		end
+	end
+	table.insert(imports, spec)
+	if anyProfileLoaded then
+		warn(`[DataManager] AddImport("{spec.Name}") was called after player data loaded: call it at the top of a Script, before players join. Players already here get it on their next join.`)
+	end
+	return true
+end
+
+type ImportOutcome = "ok" | "gone" | "failed"
+
+-- True when there is nobody to import for any more.
+local function isGone(player: Player, profile: any): boolean
+	return not player.Parent or isClosing or not profile:IsActive()
+end
+
+-- Runs one import on `profile`. Yields. "gone": the player left or the session ended meanwhile;
+-- "failed": Merge errored for a player who never had this import, so the data must not be used.
+local function runImport(player: Player, profile: any, spec: ImportSpec): ImportOutcome
+	local done = profile.Data[IMPORTS_KEY]
+	local hadIt = type(done) == "table" and done[spec.Name] ~= nil
+	if hadIt and not spec.EveryJoin then
+		return "ok"
+	end
+	local old: any = nil
+	local try = 0
+	while true do
+		local ok, result = pcall(spec.Read, player)
+		if isGone(player, profile) then
+			return "gone"
+		end
+		if ok then
+			old = result
+			break
+		end
+		-- Studio without API access: this session is not saved either, so there is nothing to protect.
+		if RunService:IsStudio() and getProfileStoreModule().DataStoreState ~= "Access" then
+			warn(`[DataManager] import "{spec.Name}" skipped: Studio has no access to the DataStores ({result})`)
+			return "ok"
+		end
+		try += 1
+		if hadIt then
+			warn(`[DataManager] import "{spec.Name}" could not be read for {player.Name}: {result}. It was imported before, so the player goes on without it.`)
+			return "ok"
+		end
+		local delay = IMPORT_RETRIES[math.min(try, #IMPORT_RETRIES)]
+		warn(`[DataManager] import "{spec.Name}" could not be read for {player.Name} (try {try}, next in {delay} s): {result}`)
+		task.wait(delay)
+		if isGone(player, profile) then
+			return "gone"
+		end
+	end
+	-- On a copy: an error half way through leaves the data as it was.
+	local copy = Table.DeepCopy(profile.Data)
+	if old ~= nil then
+		local ok, err: any = pcall(function(): ()
+			spec.Merge(copy, old)
+		end)
+		local problem = if ok then checkSaveable(copy, "data", 1) else err
+		if problem then
+			warn(`[DataManager] import "{spec.Name}": Merge failed for {player.Name}: {problem}`)
+			return if hadIt then "ok" else "failed"
+		end
+	end
+	local names = if type(copy[IMPORTS_KEY]) == "table" then copy[IMPORTS_KEY] else {}
+	names[spec.Name] = names[spec.Name] or os.time()
+	copy[IMPORTS_KEY] = names
+	profile.Data = copy
+	return "ok"
+end
+
 -- ── Lifecycle ──
 local function onPlayerAdded(player: Player)
 	if isClosing then
@@ -533,6 +663,38 @@ local function onPlayerAdded(player: Player)
 	-- migrations up to DataMigration's currentVersion; no-op when already current.
 	DataMigration.Migrate(profile.Data)
 
+	-- ── Older stores of the game (AddImport) ──
+	-- WHY here: after the migration (Merge sees the newest shape), before loadedProfiles is
+	-- populated (nobody can Get() data that still lacks the old save).
+	importingProfiles[player.UserId] = profile
+	for _, spec in imports do
+		local outcome = runImport(player, profile, spec)
+		if outcome ~= "ok" then
+			if importingProfiles[player.UserId] == profile then
+				importingProfiles[player.UserId] = nil
+			end
+			if profile:IsActive() then
+				profile:EndSession()
+			end
+			if player.Parent then
+				player:Kick(if outcome == "failed" or isClosing then KICK_LOAD_FAILED else KICK_SESSION_TAKEN)
+			end
+			return
+		end
+	end
+	importingProfiles[player.UserId] = nil
+
+	profile.OnLastSave:Connect(function()
+		if loadedProfiles[player.UserId] ~= profile and releasingProfiles[player.UserId] ~= profile then
+			return -- it never got as far as OnLoaded
+		end
+		releasingProfiles[player.UserId] = profile
+		DataManager.OnReleasing:Fire(player, profile.Data)
+		if releasingProfiles[player.UserId] == profile then
+			releasingProfiles[player.UserId] = nil
+		end
+	end)
+
 	profile.OnSessionEnd:Connect(function()
 		-- Our own session ends (PlayerRemoving, shutdown flush) clear the map entry
 		-- BEFORE calling EndSession, so only an end we did not start — another server
@@ -560,11 +722,19 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	-- Still waiting for an old store: free the session now, or a rejoin finds it taken.
+	local importing = importingProfiles[player.UserId]
+	if importing then
+		importingProfiles[player.UserId] = nil
+		importing:EndSession()
+	end
 	local profile = loadedProfiles[player.UserId]
 	if profile then
 		-- Claim before ending the session so the OnSessionEnd handler treats this as ours.
 		loadedProfiles[player.UserId] = nil
+		releasingProfiles[player.UserId] = profile -- OnLastSave fires OnReleasing with it
 		profile:EndSession()
+		releasingProfiles[player.UserId] = nil
 		-- Fire INSIDE the guard so the claim (nil-ing the map) also gates the signal:
 		-- prevents a double OnReleased when BindToClose races PlayerRemoving on shutdown.
 		DataManager.OnReleased:Fire(player)
@@ -581,6 +751,7 @@ end
 local function flushProfileOnClose(userId: number, profile: any): ()
 	-- Claim the profile: clearing the map first makes a racing session end a no-op.
 	loadedProfiles[userId] = nil
+	releasingProfiles[userId] = profile -- OnLastSave fires OnReleasing with it
 
 	-- Optional disaster-recovery snapshot BEFORE ending the session (data is still in hand).
 	if typeof(profile.Data) == "table" then
@@ -609,6 +780,7 @@ local function flushProfileOnClose(userId: number, profile: any): ()
 			profile:EndSession()
 		end)
 	end
+	releasingProfiles[userId] = nil
 
 	local player = Players:GetPlayerByUserId(userId)
 	if player then
