@@ -43,6 +43,7 @@ export type PointerType = {
 	BindButton : (button: GuiButton, name: string) -> () -> (),
 	Claim      : (name: string) -> (),
 	CancelPress : () -> (),
+	IsTouch    : () -> boolean,
 	Configure  : (opts: PointerOptions) -> (),
 	SetEnabled : (on: boolean) -> (),
 	IsEnabled  : () -> boolean,
@@ -75,6 +76,7 @@ local grabberOrder : number = 0
 -- The input that owns the press: the MouseButton1 input or one touch.
 local pressInput : InputObject? = nil
 local lastPos    : Vector2 = Vector2.zero
+local byTouch    : boolean = false -- the press in progress, or the last one, is a finger's
 local touches    : { [InputObject]: boolean } = {}
 local pinchActive : boolean = false
 local lastScale  : number = 1
@@ -131,6 +133,7 @@ end
 local function beginPress(input: InputObject, pos: Vector2, owner: string?): ()
 	pressInput = input
 	lastPos = pos
+	byTouch = input.UserInputType == Enum.UserInputType.Touch
 	fire(tracker:Begin(pos, os.clock(), owner or askGrabbers(pos)))
 end
 
@@ -319,6 +322,12 @@ end
 -- it was dragging. For when a menu opens under the finger.
 function Pointer.CancelPress(): ()
 	cancelPress()
+end
+
+-- True when the press in progress, or in an event the one that it is about, is a finger's and not the
+-- mouse's: a finger hides what is under it, so draw what it drags a little higher.
+function Pointer.IsTouch(): boolean
+	return byTouch
 end
 
 -- Makes name the owner of the press in progress (nothing when there is none). The previous owner

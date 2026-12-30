@@ -29,6 +29,8 @@ local Pointer = Gaxia.Pointer
   Lets a press begin on a GUI button too (a card dragged onto the field): presses that start on `button` belong to `name`, and give Tap, DragStart, Drag and DragEnd like any other, also after they leave the button. Without it the UI keeps such a press for itself. Returns a function that undoes it; a destroyed button undoes it by itself.
 - `Pointer.CancelPress(): ()`
   Ends the press in progress as if nobody had let go: no Tap, and DragEnd with cancelled = true if it was dragging. For when a menu opens under the finger.
+- `Pointer.IsTouch(): boolean`
+  True when the press in progress, or in an event the one that it is about, is a finger's and not the mouse's: a finger hides what is under it, so draw what it drags a little higher.
 - `Pointer.Claim(name: string): ()`
   Makes name the owner of the press in progress (nothing when there is none). The previous owner gets DragEnd if it was dragging; the next move starts the drag again for name.
 - `Pointer.Configure(opts: PointerOptions): ()`
@@ -76,6 +78,7 @@ export type PointerType = {
     BindButton : (button: GuiButton, name: string) -> () -> (),
     Claim      : (name: string) -> (),
     CancelPress : () -> (),
+    IsTouch    : () -> boolean,
     Configure  : (opts: PointerOptions) -> (),
     SetEnabled : (on: boolean) -> (),
     IsEnabled  : () -> boolean,

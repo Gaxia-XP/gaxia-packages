@@ -307,6 +307,7 @@ What it does: it draws the stage each frame, pans when the player drags the leve
 
 - To place with a tap as well (press the card, then the level): `Pointer.Tap:Connect(function(position, owner) ... end)`; `owner` is `"ShooterCard"` for the card and `nil` for the level.
 - For several pictures: one `Rect` for each. A mirrored or cut picture always needs its `Rect`.
+- To show the shooter while the card is dragged: move a picture in `Pointer.Drag` when `owner == "ShooterCard"`. When `Pointer.IsTouch()` is true, draw it about 60 pixels higher: a finger hides what is under it.
 - To start a new round: add `round = fight.round` to the snapshot and raise it by 1. `Playback` drops what is left of the old round, and `sample.roundChanged` is true once: clear `arrows` then.
 - When the player leaves the stage: `playback:Stop()`. Nothing is drawn until a later round starts.
 - To show a health bar or a wounded picture: `Sprite.Set(label, picture, { Share = 0.5 })` shows the upper half only.

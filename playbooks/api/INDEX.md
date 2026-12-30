@@ -698,6 +698,7 @@ Gaxia.CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: numbe
 Gaxia.Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()   → Pointer.md
 Gaxia.Pointer.BindButton(button: GuiButton, name: string): () -> ()   → Pointer.md
 Gaxia.Pointer.CancelPress(): ()   → Pointer.md
+Gaxia.Pointer.IsTouch(): boolean   → Pointer.md
 Gaxia.Pointer.Claim(name: string): ()   → Pointer.md
 Gaxia.Pointer.Configure(opts: PointerOptions): ()   → Pointer.md
 Gaxia.Pointer.SetEnabled(on: boolean): ()   → Pointer.md

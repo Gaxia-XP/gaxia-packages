@@ -43,7 +43,8 @@ this framework uses a single rolling version until a public release cut.
 - New package `SideView` (shared, pure): studs to pixels and back for a level seen from the side, with panning.
 - New package `Sprite` (client): one picture of a sprite sheet as an ImageLabel: mirrored, cut or as a 9-slice frame.
 - `Pointer.BindButton(button, name)`: a press may begin on a GUI button and be dragged off it. `Pointer.CancelPress()`
-  ends a press without a Tap. `Pointer.Configure({ Pinch = false })` ignores a second finger.
+  ends a press without a Tap. `Pointer.Configure({ Pinch = false })` ignores a second finger. `Pointer.IsTouch()`
+  tells a finger from the mouse.
 - **What changes for games:** `Pointer.DragEnd` has a third argument, `cancelled`: true when nobody let go. A touch that
   the system takes away (a call, a notification) now ends the press with it, and gives no Tap any more.
   A game with a picked install adds the new packages to its pick to get them.
