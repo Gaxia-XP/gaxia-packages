@@ -62,12 +62,13 @@ export type BoardRow = {
 export type Board = {
     failed: boolean, -- the list could never be read: say so, do not show an empty board
     rows: { BoardRow },
-    value: number, -- the player's own best, 0 for none
+    value: number?, -- the player's own best, nil for none
     rank: number?, -- nil without a score, or when it is below the 100 best
 }
 export type BoardOptions = {
     Count: number?, -- rows to return (default 10, at most 100)
-    Own: number?, -- the player's best as the game knows it, when that can be newer than the board
+    -- The player's best as the game knows it, when that can be newer than the board. nil or 0 = none.
+    Own: number?,
     Record: boolean?, -- false: do not write Own to the board when it is missing there (default true)
 }
 ```

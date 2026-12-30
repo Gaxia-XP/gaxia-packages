@@ -78,6 +78,7 @@ do -- twice as fast, then paused, then on: play time never jumps
 	check(p:GetRate() == 2 and math.abs(last - (serverT - 0.2)) < 0.11, "twice as fast keeps up")
 	local before = p:Now(real)
 	run(2, 0)
+	check(#p.buffer <= 6, `a pause piles up {#p.buffer} snapshots`)
 	check(near(p:Now(real), p:Now(real + 5)) and p:Now(real) - before < 0.11, "paused stands still")
 	run(1, 1)
 	check(math.abs(last - (serverT - 0.2)) < 0.11, "and goes on")

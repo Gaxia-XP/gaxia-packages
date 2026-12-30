@@ -12,15 +12,19 @@ local Sprite = {}
 -- One picture of a sheet.
 export type Picture = {
 	Image: string, -- "rbxassetid://…" of the sheet
-	Rect: { number }?, -- x, y, width, height in the sheet's pixels (default: all of it)
+	-- x, y, width, height in the sheet's pixels (default: all of it). Flip and Share need it, also for
+	-- a file that holds one picture only: { 0, 0, its width, its height }.
+	Rect: { number }?,
 	Slice: { number }?, -- left, top, right, bottom of the part that stretches, in the picture's pixels
 	SliceScale: number?, -- how large the corners are drawn (default 1)
 }
 
 export type SpriteOptions = {
-	Flip: boolean?, -- mirrored left to right
-	Share: number?, -- only this share of its height is seen, from the top (default 1). Give the label that share of the height too.
+	Flip: boolean?, -- mirrored left to right. Needs the picture's Rect.
+	Share: number?, -- only this share of its height is seen, from the top (default 1). Needs the picture's Rect. Give the label that share of the height too.
 }
+
+local warned: { [string]: boolean } = {}
 
 -- Shows `picture` on an ImageLabel or ImageButton that is there already.
 function Sprite.Set(label: ImageLabel | ImageButton, picture: Picture, options: SpriteOptions?): ()
@@ -37,6 +41,10 @@ function Sprite.Set(label: ImageLabel | ImageButton, picture: Picture, options: 
 		image.ImageRectOffset = Vector2.new(if flip then x + w else x, y)
 		image.ImageRectSize = Vector2.new(if flip then -w else w, h)
 	else
+		if (flip or share ~= 1) and not warned[picture.Image] then
+			warned[picture.Image] = true
+			warn(`[Sprite] {picture.Image}: Flip and Share need the picture's Rect: \{ 0, 0, width, height } for a whole file`)
+		end
 		image.ImageRectOffset = Vector2.zero
 		image.ImageRectSize = Vector2.zero
 	end

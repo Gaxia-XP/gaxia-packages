@@ -61,12 +61,13 @@ export type BoardRow = {
 export type Board = {
 	failed: boolean, -- the list could never be read: say so, do not show an empty board
 	rows: { BoardRow },
-	value: number, -- the player's own best, 0 for none
+	value: number?, -- the player's own best, nil for none
 	rank: number?, -- nil without a score, or when it is below the 100 best
 }
 export type BoardOptions = {
 	Count: number?, -- rows to return (default 10, at most 100)
-	Own: number?, -- the player's best as the game knows it, when that can be newer than the board
+	-- The player's best as the game knows it, when that can be newer than the board. nil or 0 = none.
+	Own: number?,
 	Record: boolean?, -- false: do not write Own to the board when it is missing there (default true)
 }
 
@@ -373,14 +374,14 @@ end
 function LeaderboardService.GetBoard(name: string, player: Player, options: BoardOptions?): Board
 	local opts: BoardOptions = options or {}
 	local count = clampCount(opts.Count or DEFAULT_ROWS)
-	local own = opts.Own or 0
+	local own: number? = if opts.Own ~= 0 then opts.Own else nil
 	local entries = listOf(name)
 	if entries == nil then
 		return { failed = true, rows = {}, value = own, rank = nil }
 	end
 
 	local others: { LeaderboardEntry } = {}
-	local stored = 0
+	local stored: number? = nil
 	for _, entry in entries do
 		if entry.userId == player.UserId then
 			stored = entry.value
@@ -388,15 +389,16 @@ function LeaderboardService.GetBoard(name: string, player: Player, options: Boar
 			table.insert(others, entry)
 		end
 	end
-	local best = math.max(own, stored)
+	-- Scores can be negative (times: the fastest is the highest), so none is nil and not 0.
+	local best: number? = if own and stored then math.max(own, stored) else own or stored
 	-- Behind the last of a full list nobody can tell the rank.
-	if best > 0 and (stored > 0 or #entries < MAX_TOP_N or best >= entries[#entries].value) then
+	if best and (stored or #entries < MAX_TOP_N or best >= entries[#entries].value) then
 		local at = 1
 		while others[at] and others[at].value > best do
 			at += 1
 		end
 		table.insert(others, at, { userId = player.UserId, value = best, rank = at })
-		if opts.Record ~= false and stored < best then
+		if opts.Record ~= false and (stored == nil or stored < best) then
 			LeaderboardService.Record(name, player.UserId, best) -- an earlier write never got through
 		end
 	end

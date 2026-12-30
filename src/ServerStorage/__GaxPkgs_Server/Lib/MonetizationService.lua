@@ -274,14 +274,19 @@ local function confirmPurchase(player: Player, gamePassId: number, state: Confir
 			if late == 1 and not seen[gamePassId] then
 				warn(`[Monetization] game pass {gamePassId} for {player.Name}: the prompt finished but Roblox does not report a purchase or trial`)
 			end
-			if watched[gamePassId] and not seen[gamePassId] then
+			-- Also after a trial: what was bought during it can take longer to show.
+			if watched[gamePassId] then
 				delay = WATCHED_CONFIRM_DELAYS[math.min(late, #WATCHED_CONFIRM_DELAYS)]
 			elseif not state.restart then
 				return
 			end
 		end
 		if delay then
-			task.wait(delay)
+			-- A prompt that finishes meanwhile is looked at right away.
+			local waited = 0
+			while waited < delay and not state.restart do
+				waited += task.wait(math.min(1, delay - waited))
+			end
 		end
 	end
 end

@@ -160,8 +160,9 @@ local STUDS_HIGH = 40 -- how much of the level the screen shows from top to bott
 local GROUND_SHARE = 0.75 -- where the ground is: 0 top of the screen, 1 bottom
 local ARROW_TIME = 0.15 -- seconds an arrow flies. At most Delay less two snapshots.
 
--- Your own sprite sheet. Then add Rect = { x, y, width, height } to the picture in draw().
+-- Your own sprite sheet, and where the picture is in it: x, y, width, height in pixels.
 local SHEET = "rbxasset://textures/ui/GuiImagePlaceholder.png"
+local RECT = { 0, 0, 256, 256 }
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "SideFightGui"
@@ -206,7 +207,7 @@ resize()
 local labels: { [string]: ImageLabel } = {}
 local drawn: { [string]: boolean } = {}
 local function draw(id: string, x: number, y: number, width: number, height: number, flip: boolean?)
-	local label = labels[id] or Sprite.new(stage, id, { Image = SHEET }, UDim2.new(), UDim2.new(), { Flip = flip })
+	local label = labels[id] or Sprite.new(stage, id, { Image = SHEET, Rect = RECT }, UDim2.new(), UDim2.new(), { Flip = flip })
 	labels[id] = label
 	label.AnchorPoint = Vector2.new(0.5, 1)
 	local scale = SideView.PixelsPerStud(camera)
@@ -305,6 +306,7 @@ What it does: it draws the stage each frame, pans when the player drags the leve
 ## Change it
 
 - To place with a tap as well (press the card, then the level): `Pointer.Tap:Connect(function(position, owner) ... end)`; `owner` is `"ShooterCard"` for the card and `nil` for the level.
+- For several pictures: one `Rect` for each. A mirrored or cut picture always needs its `Rect`.
 - To start a new round: add `round = fight.round` to the snapshot and raise it by 1. `Playback` drops what is left of the old round, and `sample.roundChanged` is true once: clear `arrows` then.
 - When the player leaves the stage: `playback:Stop()`. Nothing is drawn until a later round starts.
 - To show a health bar or a wounded picture: `Sprite.Set(label, picture, { Share = 0.5 })` shows the upper half only.

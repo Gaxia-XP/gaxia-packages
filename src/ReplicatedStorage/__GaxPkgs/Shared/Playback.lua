@@ -140,7 +140,13 @@ function Playback.Push(self: Playback, snapshot: Snapshot, real: number): ()
 		self.round = round
 		forget(self)
 	end
-	table.insert(self.buffer, snapshot)
+	-- While the game is paused its time stands still: only the newest state of a moment counts.
+	local last = self.buffer[#self.buffer]
+	if last and last.t == snapshot.t then
+		self.buffer[#self.buffer] = snapshot
+	else
+		table.insert(self.buffer, snapshot)
+	end
 	local events: { any } = snapshot.events or {}
 	for _, event in events do
 		local due: number, extra: any = snapshot.t, nil

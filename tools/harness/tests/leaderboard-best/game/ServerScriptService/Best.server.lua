@@ -11,6 +11,9 @@ _G.fill = function()
 	for userId, value in { [11] = 30, [12] = 20, [13] = 20, [14] = 10 } do
 		store:SetAsync(tostring(userId), value)
 	end
+	for userId, value in { [1] = -30, [21] = -40, [22] = -25 } do
+		DataStoreService:GetOrderedDataStore("Laps"):SetAsync(tostring(userId), value)
+	end
 	for i = 1, 100 do
 		full:SetAsync(tostring(1000 + i), 100 + i)
 	end

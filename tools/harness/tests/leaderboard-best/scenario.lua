@@ -6,19 +6,23 @@ end
 local me = harness.join("Me", 1)
 harness.advance(3)
 
--- Never read: say so, with his own best all the same.
+-- Never read: say so, with the own best all the same.
 harness.dataStore("fail")
 run([[_G.board("an outage", "Waves", { Own = 4 }, "failed  =4/nil")]])
 harness.dataStore("ok")
 run([[_G.fill()]], 12)
 
--- Equal scores share a rank; he has none yet.
-run([[_G.board("without a score", "Waves", nil, "1:11:30 2:12:20 2:13:20 4:14:10 =0/nil")]])
--- His own best shows at once where it belongs, and gets into the store although nobody recorded it.
-run([[_G.board("his own best", "Waves", { Own = 20, Count = 3 }, "1:11:30 2:1:20* 2:12:20 =20/2")]], 3)
+-- Equal scores share a rank; the player has none yet.
+run([[_G.board("without a score", "Waves", nil, "1:11:30 2:12:20 2:13:20 4:14:10 =nil/nil"); _G.board("0 is no score", "Waves", { Own = 0 }, "1:11:30 2:12:20 2:13:20 4:14:10 =nil/nil")]])
+-- The own best shows at once where it belongs, and gets into the store although nobody recorded it.
+run([[_G.board("the own best", "Waves", { Own = 20, Count = 3 }, "1:11:30 2:1:20* 2:12:20 =20/2")]], 3)
 run([[_G.stored("GetBoard records", 1, 20)]])
 run([[_G.board("not recorded", "Waves", { Own = 25, Record = false }, "1:11:30 2:1:25* 3:12:20 3:13:20 5:14:10 =25/2")]], 3)
 run([[_G.stored("Record = false", 1, 20)]])
+
+-- Times as negative numbers: the fastest is the highest.
+run([[_G.board("a stored time", "Laps", nil, "1:22:-25 2:1:-30* 3:21:-40 =-30/2")]])
+run([[_G.board("a better time", "Laps", { Own = -20, Record = false }, "1:1:-20* 2:22:-25 3:21:-40 =-20/1")]])
 
 -- Never lower, whole numbers, and the best of several while a write is under way.
 run([[_G.record(12, 5); _G.record(13, 22.9)]], 2)

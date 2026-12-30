@@ -28,7 +28,19 @@ expect("bought during the trial", "1:502:bought")
 harness.leave(p)
 harness.advance(2)
 
--- He comes back while Roblox does not answer.
+-- Bought during a trial, and Roblox knows of it only 40 s later.
+p = harness.join("Tries", 2)
+harness.passTrial(p, 501, true)
+harness.advance(5)
+harness.buyPass(p, 501, 40)
+harness.advance(30)
+expect("a trial, bought but not known yet", "")
+harness.advance(70)
+expect("bought during the trial, known late", "2:501:bought")
+harness.leave(p)
+harness.advance(2)
+
+-- The first player comes back while Roblox does not answer.
 harness.passes("fail")
 p = harness.join("Buyer", 1)
 harness.advance(5)
