@@ -30,6 +30,7 @@
 //   --json out.json    write the full report as JSON
 //   --quiet            do not list prints
 //   --no-studio        RunService:IsStudio() returns false (default: true, like Studio Play)
+//   --reserved         a reserved server (game.PrivateServerId is set), like a waiting or match server
 //   --datastore M      ok (default) | fail | studio-off: make every DataStore call error
 //   --memorystore M    ok (default) | fail: make every MemoryStore call error
 //                      (an unpublished place, or Studio API access off)
@@ -330,6 +331,7 @@ async function runGameInner(opts, notes, layout, run) {
     seconds: opts.seconds ?? 10,
     fps: opts.fps ?? 60,
     studio: opts.studio ?? true,
+    reserved: opts.reserved ?? false,
     scenarioFile: opts.scenario ? path.resolve(opts.scenario) : undefined,
     seed: opts.seed ?? 1,
     dataStore: opts.dataStore ?? 'ok',
@@ -656,6 +658,7 @@ async function selfTest() {
       seconds: expect.seconds,
       fps: expect.fps,
       studio: expect.studio,
+      reserved: expect.reserved,
     })
     const problems = []
     const has = (list, field, want) => list.some((x) => String(x[field] ?? '').includes(want.contains) && (!want.world || x.world === want.world))
@@ -710,6 +713,7 @@ function parseArgs(argv) {
       case '--quiet': o.quiet = true; break
       case '--studio': o.studio = true; break
       case '--no-studio': o.studio = false; break
+      case '--reserved': o.reserved = true; break
       case '--http': o.http = true; break
       case '--bare': o.bare = true; break
       case '--self-test': o.selfTest = true; break

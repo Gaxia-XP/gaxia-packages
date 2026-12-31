@@ -117,6 +117,16 @@ export type GaxiaServerPackage = {
 
 	Hitbox : typeof(require(script.Lib.HitboxService)),
 
+	SoftShutdown : typeof(require(script.Lib.SoftShutdownService)),
+
+	Participants : typeof(require(script.Lib.ParticipantsService)),
+
+	Tips : typeof(require(script.Lib.TipsService)),
+
+	Breakable : typeof(require(script.Lib.BreakableService)),
+
+	WreckingCrane : typeof(require(script.Lib.WreckingCraneService)),
+
 	-- ── AntiCheat orchestrator (the init ModuleScript, not the folder) ──
 	AntiCheat: typeof(require(script.AntiCheat)),
 
@@ -221,6 +231,11 @@ local LIB_KEY_MAP : { [string]: string } = {
 	Pet = "PetService",
 	Round       = "RoundService",
 	Hitbox      = "HitboxService",
+	SoftShutdown = "SoftShutdownService",
+	Participants = "ParticipantsService",
+	Tips        = "TipsService",
+	Breakable   = "BreakableService",
+	WreckingCrane = "WreckingCraneService",
 }
 
 -- Keys resolved from the package root instead of Lib/.

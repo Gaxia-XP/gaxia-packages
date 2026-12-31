@@ -1,0 +1,11 @@
+{
+  "description": "(soft-shutdown) a server the game reserved for a match is not taken for a waiting server: nobody is sent away, and the game starts",
+  "studio": false,
+  "reserved": true,
+  "seconds": 25,
+  "players": 2,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[SoftShutdown] match started" }],
+  "notPrints": ["sent away"]
+}

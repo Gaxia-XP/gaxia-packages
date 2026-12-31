@@ -1,0 +1,7 @@
+{
+  "description": "(wrecking-crane) only the driver moves it, NaN and values out of range are refused, it stays in its limits, stops without news or when the driver leaves, steers itself for the server, and parks where it began",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Crane] ok" }],
+  "notPrints": ["[Crane] FAIL"]
+}

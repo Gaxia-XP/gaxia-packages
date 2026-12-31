@@ -1,0 +1,8 @@
+{
+  "description": "(breakable) the repair tool finds loose parts in reach, nearest first, outlines them only while it is out, and takes a tap beside a part",
+  "seconds": 4,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Aim] ok" }],
+  "notPrints": ["[Aim] FAIL"]
+}

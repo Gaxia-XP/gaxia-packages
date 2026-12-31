@@ -1,0 +1,9 @@
+{
+  "description": "(portrait) every corner of the model is inside the picture on wide and tall cards; Body ignores a long weapon; the same thing again builds nothing; a slow load never replaces a later one",
+  "seconds": 8,
+  "exit": 1,
+  "errorCount": 1,
+  "errors": [{ "contains": "[Portrait] loading \"broken\"" }],
+  "prints": [{ "contains": "[Portrait] ok" }],
+  "notPrints": ["[Portrait] FAIL"]
+}

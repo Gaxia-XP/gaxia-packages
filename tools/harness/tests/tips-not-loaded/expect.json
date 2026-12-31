@@ -1,0 +1,8 @@
+{
+  "description": "(tips) while the save file is slow no tip shows, so nobody who has seen them all sees them again; a tip done meanwhile is saved once it has loaded",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Tips] ok" }],
+  "notPrints": ["[Tips] FAIL"]
+}

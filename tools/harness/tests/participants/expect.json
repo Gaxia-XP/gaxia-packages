@@ -1,0 +1,7 @@
+{
+  "description": "(participants) players and bots in one list with roles; FillTo tops up, shrinks and replaces broken bots; a role holder who leaves or goes idle is reported once; Memory is emptied; Observe cleans up",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Participants] ok" }],
+  "notPrints": ["[Participants] FAIL"]
+}
