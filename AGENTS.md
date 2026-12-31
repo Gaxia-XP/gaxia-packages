@@ -85,6 +85,7 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | waves on each player's plot, tower defence, wave defence / เวฟ, ป้องกันฐาน | [game/waves-per-plot](playbooks/game/waves-per-plot.md) |
 | a tycoon: plots, droppers, buy buttons / ไทคูน, ดรอปเปอร์, ปุ่มซื้อ | [game/tycoon](playbooks/game/tycoon.md) |
 | top-down camera, drag to pan, pinch zoom, place and move buildings on a grid / กล้องมุมบน, ลากเลื่อน, ซูม, วางและย้ายอาคาร | [game/top-down-camera-and-building](playbooks/game/top-down-camera-and-building.md) |
+| camera that follows the player and turns with the course, walls that turn glassy, platforms and traps on a clock, models over grey parts, an on-screen button that is held / กล้องตามตัวที่หันตามด่าน, กำแพงใส, แพลตฟอร์มเลื่อนตามเวลา, ปุ่มกดค้างบนจอ | [game/follow-camera-and-moving-course](playbooks/game/follow-camera-and-moving-course.md) |
 | rebirth, multipliers, upgrades, auto-click, boosts for simulators / รีเบิร์ธ, ตัวคูณ, อัปเกรด | [game/simulator-extras](playbooks/game/simulator-extras.md) |
 | translate the game, Thai language, language setting / แปลเกม, ภาษาไทย, เปลี่ยนภาษา | [game/translation](playbooks/game/translation.md) |
 | a whole small game from scratch / ทำเกมทั้งเกม | [game/example-simulator](playbooks/game/example-simulator.md) |

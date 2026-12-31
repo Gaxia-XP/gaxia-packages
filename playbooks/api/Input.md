@@ -29,8 +29,12 @@ local Input = Gaxia.Input
   Removes the action entirely. Safe to call for unknown names.
 - `Input.Rebind(name: string, newKeys: { InputKey }): boolean`
   Swap keys for an existing action without losing the callback. Returns false if the name was never bound (caller can decide whether to Bind fresh).
-- `Input.IsHeld(name: string): boolean`
-  True while the action's primary state is Begin. Useful for per-frame movement code that doesn't want to maintain its own UserInputService listener.
+- `Input.IsHeld(name: string, atLeast: number?): boolean`
+  True while the action's primary state is Begin. Useful for per-frame movement code that doesn't want to maintain its own UserInputService listener. With atLeast (seconds) every press counts for at least that long: code that looks only now and then (a simulation step) misses no quick tap. 0.05 covers a step of 1/30 s.
+- `Input.AddButton(name: string, button: GuiButton): () -> ()`
+  Lets an on-screen button press the action `name` too: it is held for as long as the finger holds the button. The callback, OnAction and IsHeld work as for a key. The action may be bound before or after; Rebind keeps the button, Unbind forgets it. Returns a function that takes the button off the action; a destroyed button comes off by itself.
+- `Input.HideJumpButton(): () -> ()`
+  Hides Roblox's own jump button on touch screens, which would lie on top of yours, and keeps it hidden. Returns a function that shows it again.
 - `Input.GetBindings(): { [string]: { InputKey } }`
   Shallow-clone the keys per action so the caller (settings UI, rebind menu) can iterate without mutating our internal state.
 
@@ -54,7 +58,9 @@ export type InputManagerType = {
     Bind        : (name: string, keys: { InputKey }, callback: (name: string, state: ActionState) -> ()) -> (),
     Unbind      : (name: string) -> (),
     Rebind      : (name: string, newKeys: { InputKey }) -> boolean,
-    IsHeld      : (name: string) -> boolean,
+    IsHeld      : (name: string, atLeast: number?) -> boolean,
+    AddButton   : (name: string, button: GuiButton) -> () -> (),
+    HideJumpButton : () -> () -> (),
     GetBindings : () -> { [string]: { InputKey } },
     -- (name, state) — fires for every bound action
     OnAction    : Signal.Signal<string, ActionState>,

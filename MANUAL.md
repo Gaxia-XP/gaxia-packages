@@ -2410,6 +2410,18 @@ Camera.StopRig()   -- คืน CameraType + FOV เดิม
 - ไม่มี `ViewWidth` → Zoom เป็น studs; มี → เป็นตัวคูณของระยะที่เห็นกว้าง `ViewWidth` studs (คำนวณใหม่เมื่อหมุนจอ/ย่อหน้าต่าง)
 - `Camera.Shake` ใช้ซ้อนบน rig ได้; `Pointer.ToWorldPlane` / `Pointer.Raycast` ใช้หา cell/part ใต้นิ้ว
 - ทดสอบ touch/pinch จริงได้ใน Studio เท่านั้น (headless harness จำลอง touch ไม่ได้)
+- กล้องหันตามด่าน: `StartRig({ ..., Areas = { Blend = 10 }, SnapDistance = 40 })` + Part ติด tag `CameraArea` ที่มี attribute `Yaw` / `Pitch` / `Zoom`; `Camera.GetYaw()` = มุมที่กล้องหันอยู่ตอนนี้
+
+**ของที่ใช้คู่กันในเกมด่าน** (ดูตัวอย่างเต็มใน [playbooks/game/follow-camera-and-moving-course.md](playbooks/game/follow-camera-and-moving-course.md)):
+
+| Package | ใช้ทำอะไร |
+|---|---|
+| `SeeThrough` (client) | `SeeThrough.Start()` — Part ที่ติด tag `SeeThrough` กลายเป็นใสตอนบังผู้เล่น; พื้นที่ยืนได้ใส่ attribute `SeeThrough = "Under"` |
+| `ClockMotion` (shared) | `Swing` / `SwingVelocity` / `IsOn` — แพลตฟอร์มและกับดักที่คำนวณจากเวลาอย่างเดียว server กับ client ตรงกันโดยไม่ต้องส่งอะไร |
+| `Skin` (client) | `Cover` ซ่อนบล็อกเทาเมื่อโมเดลโหลดเสร็จ (โหลดไม่ได้ = บล็อกยังอยู่), `Follow` ให้โมเดลตาม Part ที่ขยับ |
+| `Smoother` (shared) | ซ่อนการแก้ตำแหน่งจาก server ของสิ่งที่ client ทำนายเอง (Server Authority) |
+| `Input` | `AddButton(name, button)` ปุ่มบนจอกดค้างได้เหมือนคีย์, `IsHeld(name, 0.05)` ไม่พลาดการแตะสั้นๆ, `HideJumpButton()` |
+| `Perf` | `Gaxia.RateMeter.new(30)` วัดนาทีที่แย่ที่สุดของการทดสอบยาวๆ |
 
 ---
 

@@ -1,0 +1,16 @@
+{
+  "description": "(input-buttons) an on-screen button holds the same action as the keys and survives Rebind; a short tap still counts for IsHeld with a minimum",
+  "players": 1,
+  "seconds": 8,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[ButtonsTest] ok",
+      "world": "client:Player1"
+    }
+  ],
+  "notPrints": [
+    "[ButtonsTest] FAIL"
+  ]
+}

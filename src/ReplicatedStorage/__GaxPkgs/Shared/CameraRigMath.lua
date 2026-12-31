@@ -4,13 +4,16 @@
 -- Location: ReplicatedStorage/__GaxPkgs/Shared/CameraRigMath
 -- Purpose:  Pure maths of the fixed-angle camera rig (Gaxia.Camera.StartRig):
 --           the distance that frames a world width, pixels to studs for a pan,
---           the pan bounds and the camera CFrame. No services, so the headless
+--           the pan bounds, the areas that turn the view and the camera CFrame. No services, so the headless
 --           harness can test it.
 -- ─────────────────────────────────────────────────────────────
 
 -- ── Types ──
 
 export type Bounds = { Min: Vector3, Max: Vector3 }
+
+-- What the areas around a point ask for; nil where none of them says anything.
+export type View = { Pitch: number?, Yaw: number?, Zoom: number? }
 
 -- ── Constants ──
 local MIN_PAN_PITCH : number = 1 -- degrees; below this a vertical drag does not pan forward (no divide by ~0)
@@ -49,6 +52,48 @@ end
 function CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: number, distance: number): CFrame
 	local rotation = CFrame.Angles(0, math.rad(yawDeg), 0) * CFrame.Angles(-math.rad(pitchDeg), 0, 0)
 	return CFrame.new(focus - rotation.LookVector * distance) * rotation
+end
+
+-- An angle in degrees between -180 and 180: the short way round.
+function CameraRigMath.ShortTurn(degrees: number): number
+	return (degrees + 180) % 360 - 180
+end
+
+-- What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom,
+-- each optional. It counts fully above and below its box (the height does not matter) and less and less up
+-- to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the
+-- short way round: 350 and 10 give 0.
+function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View
+	local pitch, pitchTotal, zoom, zoomTotal = 0, 0, 0, 0
+	local yawX, yawY = 0, 0
+	for _, area in areas do
+		local p = area.CFrame:PointToObjectSpace(at)
+		local dx = math.max(0, math.abs(p.X) - area.Size.X / 2)
+		local dz = math.max(0, math.abs(p.Z) - area.Size.Z / 2)
+		local distance = math.sqrt(dx * dx + dz * dz)
+		local weight = if distance == 0 then 1 elseif distance < blend then 1 - distance / blend else 0
+		if weight == 0 then
+			continue
+		end
+		local p1, y1, z1 = area:GetAttribute("Pitch"), area:GetAttribute("Yaw"), area:GetAttribute("Zoom")
+		if type(p1) == "number" then
+			pitch += p1 * weight
+			pitchTotal += weight
+		end
+		if type(y1) == "number" then
+			yawX += math.cos(math.rad(y1)) * weight
+			yawY += math.sin(math.rad(y1)) * weight
+		end
+		if type(z1) == "number" then
+			zoom += z1 * weight
+			zoomTotal += weight
+		end
+	end
+	return {
+		Pitch = if pitchTotal > 0 then pitch / pitchTotal else nil,
+		Yaw = if math.abs(yawX) + math.abs(yawY) > 1e-6 then math.deg(math.atan2(yawY, yawX)) else nil,
+		Zoom = if zoomTotal > 0 then zoom / zoomTotal else nil,
+	}
 end
 
 return CameraRigMath

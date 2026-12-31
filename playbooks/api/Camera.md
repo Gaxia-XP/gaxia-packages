@@ -2,7 +2,7 @@
 
 # Camera
 
-> Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom.
+> Camera shake, FOV tweens and a fixed-angle camera rig with pan, zoom and areas that turn the view.
 
 - Package: `Camera` · Category: Client systems
 - Starts at server boot: only when picked; otherwise the first time game code uses it
@@ -46,6 +46,8 @@ local Camera = Gaxia.Camera
   Sets the zoom, clamped to Zoom.Min..Max: studs, or a factor with ViewWidth. Does nothing while the rig is stopped.
 - `Camera.GetZoom(): number`
   The zoom in its own unit: studs, or a factor with ViewWidth.
+- `Camera.GetYaw(): number`
+  The way the rig looks now, in degrees about the Y axis: with Areas it changes on the way. To move something towards the stick as the player sees it: CFrame.Angles(0, math.rad(yaw), 0) * Vector3.new(x, 0, z).
 
 ### Fields
 
@@ -69,6 +71,12 @@ export type RigConfig = {
     ViewWidth  : number?, -- studs across the screen at zoom 1
     Smoothing  : number?, -- 0 = none; else the rate of 1 - exp(-rate·dt)
     UsePointer : boolean?, -- default true when the Pointer package is installed
+    -- Parts in the world that say how to look at what is in them: tagged Tag (default "CameraArea"), with
+    -- number attributes Yaw, Pitch and Zoom (each optional; Zoom in the unit of Zoom.Start). Between two
+    -- areas the view blends over Blend studs (default 10); outside all of them it stays as it was.
+    Areas      : { Tag: string?, Blend: number? }?,
+    -- With Smoothing: when the focus is this many studs away (a respawn), show it at once (default: never)
+    SnapDistance : number?,
 }
 export type CameraControllerType = {
     Shake          : (intensity: number, duration: number) -> (), -- intensity in degrees
@@ -83,6 +91,7 @@ export type CameraControllerType = {
     GetFocus       : () -> Vector3,
     SetZoom        : (z: number) -> (),
     GetZoom        : () -> number,
+    GetYaw         : () -> number, -- degrees
     -- (intensity, duration)
     OnShakeStarted : Signal.Signal<number, number>,
     -- () — the current shake decayed to zero
@@ -115,6 +124,10 @@ local CameraRigMath = Gaxia.CameraRigMath
   Clamps the focus's X and Z into bounds and keeps its Y. Equal Min and Max on one axis pins it.
 - `CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: number, distance: number): CFrame`
   The camera CFrame distance studs from focus, looking at it: pitchDeg degrees down from horizontal (0 = side view, 90 = straight down), turned yawDeg degrees about the Y axis.
+- `CameraRigMath.ShortTurn(degrees: number): number`
+  An angle in degrees between -180 and 180: the short way round.
+- `CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View`
+  What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom, each optional. It counts fully above and below its box (the height does not matter) and less and less up to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the short way round: 350 and 10 give 0.
 
 ### Types
 
@@ -122,4 +135,5 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
 export type Bounds = { Min: Vector3, Max: Vector3 }
+export type View = { Pitch: number?, Yaw: number?, Zoom: number? }
 ```

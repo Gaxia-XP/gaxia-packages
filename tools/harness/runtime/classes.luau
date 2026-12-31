@@ -838,6 +838,28 @@ I.define("Tool", {
 	},
 })
 I.define("Animator", { methods = animMethods })
+
+-- InputAction:Fire(state): GetState answers it; a Bool action fires Pressed / Released when it changes.
+I.define("InputAction", {
+	methods = {
+		Fire = function(self, state)
+			local raw, world = self_(self, "Fire")
+			local before = raw.inputState == true
+			raw.inputState = state
+			if type(state) == "boolean" and state ~= before then
+				local name = if state then "Pressed" else "Released"
+				H.sig.fireWorld(raw.sigs and raw.sigs[name], world)
+			end
+		end,
+		GetState = function(self)
+			local raw = self_(self, "GetState")
+			if raw.inputState == nil then
+				return false
+			end
+			return raw.inputState
+		end,
+	},
+})
 I.define("AnimationController", { methods = animMethods })
 
 I.define("AnimationTrack", {

@@ -69,6 +69,9 @@ export type GaxiaPackage = {
 	Jecs       : typeof(require(script.Shared.Jecs)),
 	PlacementRules  : typeof(require(script.Shared.PlacementRules)),
 	PointerGestures : typeof(require(script.Shared.PointerGestures)),
+	Smoother        : typeof(require(script.Shared.Smoother)),
+	ClockMotion     : typeof(require(script.Shared.ClockMotion)),
+	RateMeter       : typeof(require(script.Shared.RateMeter)),
 	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
 	DashMath        : typeof(require(script.Shared.DashMath)),
 	HitboxMath      : typeof(require(script.Shared.HitboxMath)),
@@ -127,6 +130,8 @@ export type GaxiaPackage = {
 	Prompt   : typeof(require(script.Client.PromptManager)),
 	Pointer  : typeof(require(script.Client.Pointer)),
 	Placement : typeof(require(script.Client.PlacementClient)),
+	SeeThrough : typeof(require(script.Client.SeeThrough)),
+	Skin     : typeof(require(script.Client.Skin)),
 
 	-- ── Convenience helpers ──
 	Tween : (instance: Instance, info: TweenInfo, props: { [string]: any }) -> Tween,
@@ -159,6 +164,8 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Prompt       = "PromptManager",
 	Pointer      = "Pointer",
 	Placement    = "PlacementClient",
+	SeeThrough   = "SeeThrough",
+	Skin         = "Skin",
 }
 
 -- Maps short shared-side keys to their full ModuleScript names. Lets callers

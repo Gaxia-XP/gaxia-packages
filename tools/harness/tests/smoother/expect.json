@@ -1,0 +1,16 @@
+{
+  "description": "(smoother) Smoother leaves explained moves alone, glides over corrections, shows a restart at once and takes options",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[SmootherTest] ok",
+      "world": "client:Player1"
+    }
+  ],
+  "notPrints": [
+    "[SmootherTest] FAIL"
+  ]
+}

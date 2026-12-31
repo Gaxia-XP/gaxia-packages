@@ -9,11 +9,13 @@
 --           camera controllers (Classic, OrbitalCamera, etc.)
 --           instead of fighting them.
 --           Also a fixed-angle camera rig (StartRig): pitch and yaw,
---           pan, zoom, bounds, follow and screen-width framing. Its
+--           pan, zoom, bounds, follow, screen-width framing, and areas
+--           in the world that turn the view. Its
 --           maths is in Shared/CameraRigMath. With the Pointer
 --           package installed it pans on drags and zooms on pinch.
 -- ─────────────────────────────────────────────────────────────
 
+local CollectionService = game:GetService("CollectionService")
 local RunService        = game:GetService("RunService")
 local TweenService      = game:GetService("TweenService")
 local Workspace         = game:GetService("Workspace")
@@ -35,6 +37,12 @@ export type RigConfig = {
 	ViewWidth  : number?, -- studs across the screen at zoom 1
 	Smoothing  : number?, -- 0 = none; else the rate of 1 - exp(-rate·dt)
 	UsePointer : boolean?, -- default true when the Pointer package is installed
+	-- Parts in the world that say how to look at what is in them: tagged Tag (default "CameraArea"), with
+	-- number attributes Yaw, Pitch and Zoom (each optional; Zoom in the unit of Zoom.Start). Between two
+	-- areas the view blends over Blend studs (default 10); outside all of them it stays as it was.
+	Areas      : { Tag: string?, Blend: number? }?,
+	-- With Smoothing: when the focus is this many studs away (a respawn), show it at once (default: never)
+	SnapDistance : number?,
 }
 
 export type CameraControllerType = {
@@ -50,6 +58,7 @@ export type CameraControllerType = {
 	GetFocus       : () -> Vector3,
 	SetZoom        : (z: number) -> (),
 	GetZoom        : () -> number,
+	GetYaw         : () -> number, -- degrees
 	-- (intensity, duration)
 	OnShakeStarted : Signal.Signal<number, number>,
 	-- () — the current shake decayed to zero
@@ -99,6 +108,10 @@ local rigFocus      : Vector3 = Vector3.zero -- target focus (after bounds)
 local rigZoom       : number = 0             -- in studs, or a factor with ViewWidth
 local rigShownFocus : Vector3 = Vector3.zero -- what the camera shows (smoothed)
 local rigShownDist  : number = 0
+local rigYaw        : number = 0             -- what the areas ask for, in degrees
+local rigPitch      : number = 0
+local rigShownYaw   : number = 0             -- what the camera shows
+local rigShownPitch : number = 0
 local rigLastFocus  : Vector3? = nil         -- last RigChanged payload
 local rigLastDist   : number = 0
 local rigSavedType  : Enum.CameraType = Enum.CameraType.Custom
@@ -250,6 +263,28 @@ local function followTarget(config: RigConfig): Vector3?
 	return follow.Position
 end
 
+-- Takes the view of the areas around the shown focus as the target; without Areas, the config's own.
+local function readView(config: RigConfig): ()
+	local areas = config.Areas
+	if areas == nil then
+		rigYaw, rigPitch = config.Yaw, config.Pitch
+		rigShownYaw, rigShownPitch = rigYaw, rigPitch
+		return
+	end
+	local parts: { BasePart } = {}
+	for _, instance in CollectionService:GetTagged(areas.Tag or "CameraArea") do
+		if instance:IsA("BasePart") then
+			table.insert(parts, instance)
+		end
+	end
+	local view = CameraRigMath.AreaView(parts, rigShownFocus, areas.Blend or 10)
+	rigYaw = view.Yaw or rigYaw
+	rigPitch = view.Pitch or rigPitch
+	if view.Zoom then
+		rigZoom = math.clamp(view.Zoom, config.Zoom.Min, config.Zoom.Max)
+	end
+end
+
 local function stepRig(dt: number): ()
 	local config = rig
 	if config == nil then
@@ -259,19 +294,25 @@ local function stepRig(dt: number): ()
 	if target then
 		rigFocus = applyBounds(config, target)
 	end
-	local distance = rigDistance(config, rigZoom)
 	local smoothing = config.Smoothing or 0
-	if smoothing > 0 then
-		local alpha = 1 - math.exp(-smoothing * dt)
-		rigShownFocus = rigShownFocus:Lerp(rigFocus, alpha)
+	local snap = config.SnapDistance
+	local alpha = if smoothing > 0 then 1 - math.exp(-smoothing * dt) else 1
+	if snap and (rigFocus - rigShownFocus).Magnitude > snap then
+		alpha = 1
+	end
+	rigShownFocus = if alpha < 1 then rigShownFocus:Lerp(rigFocus, alpha) else rigFocus
+	readView(config)
+	local distance = rigDistance(config, rigZoom)
+	if alpha < 1 then
 		rigShownDist += (distance - rigShownDist) * alpha
+		rigShownYaw += CameraRigMath.ShortTurn(rigYaw - rigShownYaw) * alpha
+		rigShownPitch += (rigPitch - rigShownPitch) * alpha
 	else
-		rigShownFocus = rigFocus
-		rigShownDist = distance
+		rigShownDist, rigShownYaw, rigShownPitch = distance, rigYaw, rigPitch
 	end
 
 	local cam = getCamera()
-	local cf = CameraRigMath.CameraCFrame(rigShownFocus, config.Pitch, config.Yaw, rigShownDist)
+	local cf = CameraRigMath.CameraCFrame(rigShownFocus, rigShownPitch, rigShownYaw, rigShownDist)
 	local offset = stepShake(dt)
 	cam.CFrame = if offset then cf * offset else cf
 
@@ -307,6 +348,9 @@ function CameraController.StartRig(config: RigConfig): ()
 	rigZoom = math.clamp(config.Zoom.Start, config.Zoom.Min, config.Zoom.Max)
 	rigFocus = applyBounds(config, followTarget(config) or config.Focus or Vector3.zero)
 	rigShownFocus = rigFocus
+	rigYaw, rigPitch = config.Yaw, config.Pitch
+	readView(config)
+	rigShownYaw, rigShownPitch = rigYaw, rigPitch
 	rigShownDist = rigDistance(config, rigZoom)
 	rigLastFocus = nil
 
@@ -362,8 +406,8 @@ function CameraController.Pan(screenDelta: Vector2): ()
 		return
 	end
 	local distance = rigDistance(config, rigZoom)
-	local studs = CameraRigMath.PanStuds(screenDelta, distance, config.Fov or RIG_FOV, cam.ViewportSize.Y, config.Pitch)
-	local yaw = CFrame.Angles(0, math.rad(config.Yaw), 0)
+	local studs = CameraRigMath.PanStuds(screenDelta, distance, config.Fov or RIG_FOV, cam.ViewportSize.Y, rigShownPitch)
+	local yaw = CFrame.Angles(0, math.rad(rigShownYaw), 0)
 	rigFocus = applyBounds(config, rigFocus + yaw.RightVector * studs.X + yaw.LookVector * studs.Y)
 end
 
@@ -391,6 +435,12 @@ end
 -- The zoom in its own unit: studs, or a factor with ViewWidth.
 function CameraController.GetZoom(): number
 	return rigZoom
+end
+
+-- The way the rig looks now, in degrees about the Y axis: with Areas it changes on the way. To move
+-- something towards the stick as the player sees it: CFrame.Angles(0, math.rad(yaw), 0) * Vector3.new(x, 0, z).
+function CameraController.GetYaw(): number
+	return rigShownYaw
 end
 
 return CameraController :: CameraControllerType
