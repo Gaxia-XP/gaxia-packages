@@ -37,6 +37,14 @@ check(inA.Yaw ~= nil and near(math.cos(math.rad(inA.Yaw)), math.cos(math.rad(350
 check(inA.Pitch == nil, "an attribute that is not there was made up")
 check(inB.Yaw ~= nil and near(inB.Yaw, 10) and inB.Pitch == 60 and inB.Zoom == 40, "inside b")
 check(middle.Yaw ~= nil and near(middle.Yaw, 0) and near(middle.Zoom or 0, 30) and middle.Pitch == 60, `half way: yaw {middle.Yaw}, zoom {middle.Zoom}`)
+-- a U-turn: opposite yaws turn step by step too
+local out, back = area(0, { Yaw = 0 }), area(30, { Yaw = 180 })
+local before: number? = nil
+for x = 10, 20, 0.5 do
+	local yaw = CameraRigMath.AreaView({ out, back }, Vector3.new(x, 0, 0), 10).Yaw
+	check(yaw ~= nil and (before == nil or math.abs(CameraRigMath.ShortTurn(yaw - before)) < 15), `a U-turn jumps from {before} to {yaw} at {x}`)
+	before = yaw
+end
 check(nowhere.Yaw == nil and nowhere.Pitch == nil and nowhere.Zoom == nil, "far from every area")
 local high = CameraRigMath.AreaView({ a }, Vector3.new(0, 500, 0), 10)
 check(high.Zoom == 20, "the height counts")
@@ -62,6 +70,12 @@ check(near(math.deg(math.asin(-camera.CFrame.LookVector.Y)), 30, 0.01), "the pit
 at = Vector3.new(30, 0, 0)
 frame()
 check(near(Camera.GetYaw(), 10) and Camera.GetZoom() == 35, `area b: yaw {Camera.GetYaw()}, zoom {Camera.GetZoom()} (Max is 35)`)
+-- a drag goes along the ground as the area shows it: yaw 10 and pitch 60, not the config's 90 and 30
+local from = Camera.GetFocus()
+Camera.Pan(Vector2.new(0, 10))
+local moved = Camera.GetFocus() - from
+local studs = CameraRigMath.PanStuds(Vector2.new(0, 10), 35, 40, camera.ViewportSize.Y, 60)
+check(near(moved.Magnitude, studs.Y) and near(moved.Unit:Dot(CFrame.Angles(0, math.rad(10), 0).LookVector), 1), `a drag moved {moved}`)
 at = Vector3.new(500, 0, 0)
 frame()
 check(near(Camera.GetYaw(), 10) and near(math.deg(math.asin(-camera.CFrame.LookVector.Y)), 60, 0.01), "outside every area it does not keep the last view")

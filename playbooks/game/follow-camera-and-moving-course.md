@@ -14,7 +14,7 @@
 | `Gaxia.Skin.Cover` / `Follow` | Hides a grey part once its model has loaded; keeps the model on a moving part. |
 | `Gaxia.Input.AddButton(name, button)` | An on-screen button that is held like a key. |
 
-The pattern: the **server** builds the parts and decides who is hurt. Each **client** only looks: camera, glass, models. Both read the same clock, `workspace:GetServerTimeNow()`, so nothing is sent.
+The pattern: the **server** builds the parts and decides who is hurt. Each **client** shows the course and moves its own copy of the platform. Both read the same clock, `workspace:GetServerTimeNow()`, so the moving platform and the steam need no messages.
 
 ## Step 1 — Build the course and run it on the server
 
@@ -61,10 +61,17 @@ cameraArea(Vector3.new(80, 1, 20), Vector3.new(50, 20, -50), -90, 24) -- looks a
 local spawnPoint = Instance.new("SpawnLocation")
 spawnPoint.Size, spawnPoint.Position, spawnPoint.Anchored = Vector3.new(6, 1, 6), Vector3.new(0, 21.5, -5), true
 spawnPoint.Parent = course
+for _, other in workspace:GetDescendants() do -- the Baseplate may have a spawn of its own, below the course
+	if other:IsA("SpawnLocation") then
+		other.Enabled = other == spawnPoint
+	end
+end
 
--- The platform between the two floors.
+-- The platform between the two floors. The clients move it, each one its own copy.
 local platform = part("Platform", Vector3.new(8, 1, 8), Vector3.new(14, 20.5, -50))
-local BASE, BY, PERIOD = platform.Position, Vector3.new(12, 0, 0), 8
+platform:SetAttribute("Base", platform.Position)
+platform:SetAttribute("By", Vector3.new(12, 0, 0))
+platform:SetAttribute("Period", 8)
 
 -- The steam jet: on for 2 seconds, off for 2. The clients read On and Off to show it.
 local steam = part("Steam", Vector3.new(6, 8, 6), Vector3.new(60, 25, -50))
@@ -74,15 +81,15 @@ steam:SetAttribute("Off", 2)
 course.Parent = workspace
 
 RunService.Heartbeat:Connect(function(dt: number)
-	local now = workspace:GetServerTimeNow()
-	platform.Position = ClockMotion.Swing(BASE, BY, PERIOD, now)
-	platform.AssemblyLinearVelocity = ClockMotion.SwingVelocity(BASE, BY, PERIOD, now, dt) -- carries who stands on it
-	if ClockMotion.IsOn(2, 2, now) then
-		for _, player in Players:GetPlayers() do
-			local character = player.Character
-			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-			local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-			if humanoid and root and root:IsA("BasePart") and (root.Position - steam.Position).Magnitude < 5 then
+	local on = ClockMotion.IsOn(2, 2, workspace:GetServerTimeNow())
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if character and humanoid and root and root:IsA("BasePart") then
+			if root.Position.Y < 12 then
+				character:PivotTo(CFrame.new(0, 25, -5)) -- fell off: back to the start
+			elseif on and (root.Position - steam.Position).Magnitude < 5 then
 				humanoid:TakeDamage(40 * dt)
 			end
 		end
@@ -91,7 +98,7 @@ end)
 print("[CourseBuilder] ready")
 ```
 
-What it does: it builds two floors with a gap, a platform, a wall and a steam jet, in an empty Baseplate. The server moves the platform and hurts players in the steam.
+What it does: it builds two floors with a gap, a platform, a wall and a steam jet, in an empty Baseplate. The server hurts players in the steam and brings back who falls.
 
 ## Step 2 — Camera, glass and models on the client
 
@@ -134,7 +141,17 @@ Gaxia.Camera.StartRig({
 -- 2. Parts tagged SeeThrough turn glassy while they hide the player.
 Gaxia.SeeThrough.Start()
 
--- 3. A model over the grey platform. Use your own MeshPart here.
+-- 3. The platform follows the clock. Its velocity carries who stands on it.
+local base = platform:GetAttribute("Base") :: Vector3
+local by = platform:GetAttribute("By") :: Vector3
+local period = platform:GetAttribute("Period") :: number
+RunService.PreSimulation:Connect(function(dt: number)
+	local now = workspace:GetServerTimeNow()
+	platform.Position = Gaxia.ClockMotion.Swing(base, by, period, now)
+	platform.AssemblyLinearVelocity = Gaxia.ClockMotion.SwingVelocity(base, by, period, now, dt)
+end)
+
+-- 4. A model over the grey platform. Use your own MeshPart here.
 local deck = Instance.new("Part")
 deck.Size, deck.Color, deck.Material = platform.Size + Vector3.new(0.2, 0.2, 0.2), Color3.fromRGB(200, 140, 80), Enum.Material.WoodPlanks
 deck.Anchored, deck.CanCollide, deck.CanQuery, deck.CanTouch = true, false, false, false
@@ -144,7 +161,7 @@ Gaxia.Skin.Cover(deck, { platform }, function(loaded: boolean)
 	print(`[CourseView] platform model loaded: {loaded}`)
 end)
 
--- 4. The steam shows by the clock, exactly when the server's steam hurts.
+-- 5. The steam shows by the clock, exactly when the server's steam hurts.
 RunService.RenderStepped:Connect(function()
 	local on, off = steam:GetAttribute("On"), steam:GetAttribute("Off")
 	if type(on) == "number" and type(off) == "number" then
@@ -152,7 +169,7 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- 5. A WAVE button on the screen: the same action as the E key.
+-- 6. A WAVE button on the screen: the same action as the E key.
 local gui = Instance.new("ScreenGui")
 gui.Name = "CourseGui"
 gui.ResetOnSpawn = false
@@ -168,14 +185,12 @@ Gaxia.Input.AddButton("Wave", button)
 print("[CourseView] ready")
 ```
 
-What it does: the player walks as usual, because Roblox's controls turn with the camera. Nothing here changes the game for others.
-
 ## Check that it works
 
 1. Press **Play**. Output shows `[CourseBuilder] ready`, `[CourseView] ready`, `[CourseView] platform model loaded: true` and no red errors.
 2. Walk forward past the wall: it turns glassy while it hides you, and solid again when it does not.
 3. Walk to the end of the first floor and to the right: the camera turns a quarter and comes closer.
-4. Stand on the wooden platform. It carries you over the gap and rests at both ends.
+4. Stand on the wooden platform. It carries you over the gap and rests at both ends. Fall into the gap: you are back at the start.
 5. The steam hurts only while it shows.
 6. Hold **E**, then the **WAVE** button: it is green for as long as you hold.
 
@@ -184,18 +199,16 @@ What it does: the player walks as usual, because Roblox's controls turn with the
 | Wrong | Right | Why |
 |---|---|---|
 | `os.clock()` or `tick()` for `ClockMotion` | `workspace:GetServerTimeNow()` on both sides | Each device has its own `os.clock()`. |
-| Tweening the platform on the server and guessing on the client | `ClockMotion.Swing` on both | Two guesses drift apart. |
+| Moving the platform on the server and on the client | Move it in one place, from the clock | The server's copy arrives late and pulls the part back. |
 | Camera areas with a gap wider than `Blend` | Let areas touch or overlap | In a gap the view stays as it was, then turns late. |
 | Tagging the floor `SeeThrough` with no attribute | Give it the attribute `SeeThrough` = `"Under"` | Then it stays solid while the player stands on it. |
 | A `Skin` model with `CanCollide` on | Turn off `CanCollide`, `CanQuery`, `CanTouch` | The grey part is the collider. |
-| A second listener on the button for the same action | `Input.AddButton` | Key and button together would fire twice. |
 
 ## Change it
 
-- To hide Roblox's jump button when you show your own: `local show = Gaxia.Input.HideJumpButton()`. Bind `"Jump"` and add your button to it.
+- To hide Roblox's jump button when you show your own: `local show = Gaxia.Input.HideJumpButton()`. Then make yours jump, or phones cannot: `Gaxia.Input.Bind("Jump", {}, function(_name, state) if state == "Begin" and humanoid.FloorMaterial ~= Enum.Material.Air then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end end)` and `Gaxia.Input.AddButton("Jump", jumpButton)`.
 - To keep a long body in view: `SeeThrough.Start({ Points = function() return { head.Position, tail.Position } end })`.
 - To read a quick tap in a simulation step: `Gaxia.Input.IsHeld("Wave", 0.05)`.
-- To push something where the stick points, use the camera's `Gaxia.Camera.GetYaw()`.
 - To hide the server's corrections of something you predict (Server Authority), install `Smoother`, then every frame draw at the result:
   `model.Position = smoother:Step(root.Position, root.AssemblyLinearVelocity, dt)`. Make one with `Gaxia.Smoother.new()`. Call `smoother:Clear()` when you respawn it.
 - To judge a long performance test, use package `Perf`: `local meter = Gaxia.RateMeter.new(30)`, then `meter:Add(Gaxia.Perf.GetFPS())` once a second. `meter.Lowest` is the worst minute.

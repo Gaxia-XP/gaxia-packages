@@ -28,6 +28,9 @@ end
 -- Its velocity over the `dt` seconds that end at `t`. An anchored part has none of its own: set its
 -- AssemblyLinearVelocity to this, and what stands on it is carried along.
 function ClockMotion.SwingVelocity(base: Vector3, by: Vector3, period: number, t: number, dt: number, phase: number?, rest: number?): Vector3
+	if dt <= 0 then
+		return Vector3.zero
+	end
 	local now = ClockMotion.Swing(base, by, period, t, phase, rest)
 	return (now - ClockMotion.Swing(base, by, period, t - dt, phase, rest)) / dt
 end

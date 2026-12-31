@@ -11,7 +11,7 @@ this framework uses a single rolling version until a public release cut.
 ### Added — a camera that turns with the course, glassy walls, clock-driven parts, models over grey parts, on-screen buttons
 
 - `Gaxia.Camera.StartRig` takes `Areas = { Tag?, Blend? }`: parts tagged `CameraArea` set `Yaw`, `Pitch` and `Zoom` where
-  they lie, and the view blends between two of them. `SnapDistance` shows a respawn at once instead of sweeping over the
+  they lie, and the view blends between two of them (put a 90° area in a U-turn for a calm view). `SnapDistance` shows a respawn at once instead of sweeping over the
   map. `Camera.GetYaw()` tells which way the rig looks now. The maths is `CameraRigMath.AreaView` and `ShortTurn`.
 - New package `SeeThrough` (client): parts with the tag turn glassy while they stand between the camera and the player.
 - New package `ClockMotion` (shared): `Swing`, `SwingVelocity` and `IsOn` give a platform's place and a trap's state from

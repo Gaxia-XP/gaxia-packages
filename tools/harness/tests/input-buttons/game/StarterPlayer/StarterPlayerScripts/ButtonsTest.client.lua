@@ -62,6 +62,30 @@ Input.AddButton("Grip", button)
 Input.Bind("Grip", { Enum.KeyCode.E }, function() end)
 local grip = (Players.LocalPlayer:FindFirstChild("GaxiaInput") :: Instance):FindFirstChild("Grip") :: Instance
 check(#grip:GetChildren() == 2, "a button added before Bind is lost")
+-- a button that goes while it is held (a gui that resets) leaves nothing held
+local states: { string } = {}
+Input.Bind("Grip", { Enum.KeyCode.E }, function(_name: string, state: string)
+	table.insert(states, state)
+end)
+local function gripAction(): InputAction
+	return (Players.LocalPlayer:FindFirstChild("GaxiaInput") :: Instance):FindFirstChild("Grip") :: InputAction
+end
+gripAction():Fire(true)
+task.wait()
+button:Destroy()
+task.wait()
+check(not Input.IsHeld("Grip") and table.concat(states, ",") == "Begin,End", `after the button went: {table.concat(states, ",")}`)
+check(#gripAction():GetChildren() == 1, "a destroyed button stays bound")
+
+-- a remove from before Unbind leaves the new binding alone
+local again = Instance.new("TextButton")
+again.Parent = gui
+local old = Input.AddButton("Grip", again)
+Input.Unbind("Grip")
+Input.Bind("Grip", { Enum.KeyCode.E }, function() end)
+Input.AddButton("Grip", again)
+old()
+check(#gripAction():GetChildren() == 2, "an old remove took the new button off")
 Input.Unbind("Grip")
 Input.Bind("Grip", { Enum.KeyCode.E }, function() end)
 grip = (Players.LocalPlayer:FindFirstChild("GaxiaInput") :: Instance):FindFirstChild("Grip") :: Instance
@@ -84,7 +108,12 @@ second.Visible = true
 second.Parent = touchGui
 task.wait()
 check(not second.Visible, "a jump button made later shows")
+local unwanted = jump:Clone()
+unwanted.Visible = false
+unwanted.Parent = touchGui
+task.wait()
 show()
 check(jump.Visible, "show did not bring it back")
+check(not unwanted.Visible, "show brought back a button that Roblox had hidden itself")
 
 print(if #failed == 0 then "[ButtonsTest] ok" else "[ButtonsTest] FAIL: " .. table.concat(failed, " | "))

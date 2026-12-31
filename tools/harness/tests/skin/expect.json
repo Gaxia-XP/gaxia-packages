@@ -1,7 +1,7 @@
 {
   "description": "(skin) Skin hides a stand-in only when the model has loaded, keeps it when an asset fails, and models follow moving parts",
   "players": 1,
-  "seconds": 8,
+  "seconds": 16,
   "exit": 0,
   "errorCount": 0,
   "prints": [

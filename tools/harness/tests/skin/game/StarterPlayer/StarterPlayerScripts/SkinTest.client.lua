@@ -49,6 +49,38 @@ Skin.Cover(model("rbxassetid://123"), { early })()
 task.wait(1)
 check(early.Transparency == 0, "undo before the end of loading was ignored")
 
+-- two models over one part, and a part named twice
+local shared = part(Vector3.zero, 0.5)
+local undoA = Skin.Cover(model("rbxassetid://123"), { shared, shared })
+local undoB = Skin.Cover(model("rbxassetid://123"), { shared })
+task.wait(1)
+undoA()
+undoA()
+check(shared.Transparency == 1, "undoing one model shows a part that another still covers")
+undoB()
+check(shared.Transparency == 0.5, `after both undos the part is at {shared.Transparency}`)
+
+-- no model, no hidden part: destroyed while loading, and later
+for _, wait_ in { 0, 1 } do
+	local floor2, over = part(Vector3.zero), model("rbxassetid://123")
+	Skin.Cover(over, { floor2 })
+	task.wait(wait_)
+	over:Destroy()
+	task.wait(1)
+	check(floor2.Transparency == 0, `the model was destroyed after {wait_} s and its floor is invisible`)
+end
+
+-- the server's value comes back (streaming): the part stays hidden, and undo gives the newest one
+local streamed = part(Vector3.zero)
+local undoStreamed = Skin.Cover(model("rbxassetid://123"), { streamed })
+task.wait(1)
+streamed.Transparency = 0.3
+task.wait()
+check(streamed.Transparency == 1, "a part whose transparency was set again shows")
+undoStreamed()
+task.wait()
+check(streamed.Transparency == 0.3, `undo gave {streamed.Transparency}, not 0.3`)
+
 -- Follow
 local lift, cab = part(Vector3.zero), part(Vector3.new(0, 3, 0))
 local stop = Skin.Follow(cab, lift)
@@ -72,6 +104,15 @@ Skin.Follow(group, lift, CFrame.new(0, 7, 0))
 RunService.RenderStepped:Wait()
 task.wait()
 check((group:GetPivot().Position - Vector3.new(20, 7, 0)).Magnitude < 1e-3, "a Model with its own offset does not follow")
+-- streamed out and back in: the same part returns
+lift.Parent = nil
+RunService.RenderStepped:Wait()
+task.wait()
+lift.Position = Vector3.new(50, 0, 0)
+lift.Parent = workspace
+RunService.RenderStepped:Wait()
+task.wait()
+check(math.abs(group:GetPivot().Position.X - 50) < 1e-3, "it does not follow a part that streamed out and back")
 lift:Destroy()
 RunService.RenderStepped:Wait()
 task.wait()

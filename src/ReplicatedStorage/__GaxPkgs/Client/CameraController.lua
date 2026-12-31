@@ -39,7 +39,8 @@ export type RigConfig = {
 	UsePointer : boolean?, -- default true when the Pointer package is installed
 	-- Parts in the world that say how to look at what is in them: tagged Tag (default "CameraArea"), with
 	-- number attributes Yaw, Pitch and Zoom (each optional; Zoom in the unit of Zoom.Start). Between two
-	-- areas the view blends over Blend studs (default 10); outside all of them it stays as it was.
+	-- areas the view blends over Blend studs (default 10); outside all of them it stays as it was. An area
+	-- with Zoom sets the zoom every frame, so SetZoom and pinching do nothing in it.
 	Areas      : { Tag: string?, Blend: number? }?,
 	-- With Smoothing: when the focus is this many studs away (a respawn), show it at once (default: never)
 	SnapDistance : number?,

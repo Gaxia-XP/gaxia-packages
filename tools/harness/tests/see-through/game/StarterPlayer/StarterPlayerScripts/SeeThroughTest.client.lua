@@ -49,6 +49,8 @@ check(SeeThrough.IsBetween(between, Vector3.new(5.5, 4, 30), Vector3.new(5.5, 4,
 check(not SeeThrough.IsBetween(between, Vector3.new(0, 4, 30), Vector3.new(0, 4, 7)), "a point just before the wall")
 turned:Destroy()
 
+local picture = Instance.new("Decal")
+picture.Parent = between
 local points = { Vector3.zero }
 local stop = SeeThrough.Start({ Points = function() return points end, Transparency = 0.8 })
 wait_(1)
@@ -56,6 +58,7 @@ local soon = between.LocalTransparencyModifier
 check(soon > 0 and soon < 0.5, `it does not fade in over time: {soon}`)
 wait_(90)
 check(math.abs(between.LocalTransparencyModifier - 0.8) < 0.01, `the wall in the way is at {between.LocalTransparencyModifier}`)
+check(math.abs(picture.LocalTransparencyModifier - 0.8) < 0.01, "the picture on the wall stays solid")
 check(beside.LocalTransparencyModifier == 0 and behind.LocalTransparencyModifier == 0, "a wall that hides nothing faded")
 check(plain.LocalTransparencyModifier == 0, "a part without the tag faded")
 
@@ -64,6 +67,7 @@ CollectionService:AddTag(plain, "SeeThrough")
 CollectionService:RemoveTag(between, "SeeThrough")
 wait_(90)
 check(plain.LocalTransparencyModifier > 0.7, "a part tagged later does not fade")
+check(picture.LocalTransparencyModifier == 0, "the picture stays faded")
 check(between.LocalTransparencyModifier == 0, "a part without its tag stays faded")
 
 -- any one point is enough

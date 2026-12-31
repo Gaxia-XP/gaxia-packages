@@ -58,4 +58,11 @@ still:Step(Vector3.zero, Vector3.zero, DT)
 check(still:Step(X * 4, Vector3.zero, DT) == X * 4, "MinJump was ignored")
 check(still:Step(X * 4, Vector3.zero, 0) == X * 4, "a frame of 0 s")
 
+-- a thing whose speed is never told does not leave its drawing behind for good
+local untold, most = Smoother.new(), 0
+for i = 0, 300 do
+	most = math.max(most, (untold:Step(X * i, Vector3.zero, DT) - X * i).Magnitude)
+end
+check(most <= 8, `the drawing fell {most} studs behind`)
+
 print(if #failed == 0 then "[SmootherTest] ok" else "[SmootherTest] FAIL: " .. table.concat(failed, " | "))

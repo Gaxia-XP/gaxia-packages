@@ -62,10 +62,10 @@ end
 -- What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom,
 -- each optional. It counts fully above and below its box (the height does not matter) and less and less up
 -- to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the
--- short way round: 350 and 10 give 0.
+-- short way round: 350 and 10 give 0. Yaw is between -180 and 180.
 function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View
 	local pitch, pitchTotal, zoom, zoomTotal = 0, 0, 0, 0
-	local yawX, yawY = 0, 0
+	local yaw, yawTotal, firstYaw = 0, 0, 0
 	for _, area in areas do
 		local p = area.CFrame:PointToObjectSpace(at)
 		local dx = math.max(0, math.abs(p.X) - area.Size.X / 2)
@@ -81,8 +81,11 @@ function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number)
 			pitchTotal += weight
 		end
 		if type(y1) == "number" then
-			yawX += math.cos(math.rad(y1)) * weight
-			yawY += math.sin(math.rad(y1)) * weight
+			if yawTotal == 0 then
+				firstYaw = y1
+			end
+			yaw += CameraRigMath.ShortTurn(y1 - firstYaw) * weight -- counted from the first area
+			yawTotal += weight
 		end
 		if type(z1) == "number" then
 			zoom += z1 * weight
@@ -91,7 +94,7 @@ function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number)
 	end
 	return {
 		Pitch = if pitchTotal > 0 then pitch / pitchTotal else nil,
-		Yaw = if math.abs(yawX) + math.abs(yawY) > 1e-6 then math.deg(math.atan2(yawY, yawX)) else nil,
+		Yaw = if yawTotal > 0 then CameraRigMath.ShortTurn(firstYaw + yaw / yawTotal) else nil,
 		Zoom = if zoomTotal > 0 then zoom / zoomTotal else nil,
 	}
 end

@@ -73,7 +73,8 @@ export type RigConfig = {
     UsePointer : boolean?, -- default true when the Pointer package is installed
     -- Parts in the world that say how to look at what is in them: tagged Tag (default "CameraArea"), with
     -- number attributes Yaw, Pitch and Zoom (each optional; Zoom in the unit of Zoom.Start). Between two
-    -- areas the view blends over Blend studs (default 10); outside all of them it stays as it was.
+    -- areas the view blends over Blend studs (default 10); outside all of them it stays as it was. An area
+    -- with Zoom sets the zoom every frame, so SetZoom and pinching do nothing in it.
     Areas      : { Tag: string?, Blend: number? }?,
     -- With Smoothing: when the focus is this many studs away (a respawn), show it at once (default: never)
     SnapDistance : number?,
@@ -127,7 +128,7 @@ local CameraRigMath = Gaxia.CameraRigMath
 - `CameraRigMath.ShortTurn(degrees: number): number`
   An angle in degrees between -180 and 180: the short way round.
 - `CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View`
-  What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom, each optional. It counts fully above and below its box (the height does not matter) and less and less up to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the short way round: 350 and 10 give 0.
+  What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom, each optional. It counts fully above and below its box (the height does not matter) and less and less up to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the short way round: 350 and 10 give 0. Yaw is between -180 and 180.
 
 ### Types
 

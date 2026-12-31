@@ -32,7 +32,7 @@ local Input = Gaxia.Input
 - `Input.IsHeld(name: string, atLeast: number?): boolean`
   True while the action's primary state is Begin. Useful for per-frame movement code that doesn't want to maintain its own UserInputService listener. With atLeast (seconds) every press counts for at least that long: code that looks only now and then (a simulation step) misses no quick tap. 0.05 covers a step of 1/30 s.
 - `Input.AddButton(name: string, button: GuiButton): () -> ()`
-  Lets an on-screen button press the action `name` too: it is held for as long as the finger holds the button. The callback, OnAction and IsHeld work as for a key. The action may be bound before or after; Rebind keeps the button, Unbind forgets it. Returns a function that takes the button off the action; a destroyed button comes off by itself.
+  Lets an on-screen button press the action `name` too: it is held for as long as the finger holds the button. The callback, OnAction and IsHeld work as for a key. The action may be bound before or after; Rebind keeps the button, Unbind forgets it. Returns a function that takes the button off the action; a destroyed button comes off by itself. Adding the same button twice is the same as once.
 - `Input.HideJumpButton(): () -> ()`
   Hides Roblox's own jump button on touch screens, which would lie on top of yours, and keeps it hidden. Returns a function that shows it again.
 - `Input.GetBindings(): { [string]: { InputKey } }`

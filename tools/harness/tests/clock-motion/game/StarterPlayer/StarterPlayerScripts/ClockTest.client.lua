@@ -31,5 +31,6 @@ check(speed.X > 1 and near(at + speed / 60, ClockMotion.Swing(BASE, BY, 16, 6)),
 check(ClockMotion.IsOn(2, 1.5, 0) and ClockMotion.IsOn(2, 1.5, 1.99) and ClockMotion.IsOn(2, 1.5, 3.51), "off when it should be on")
 check(not ClockMotion.IsOn(2, 1.5, 2.01) and not ClockMotion.IsOn(2, 1.5, 3.49), "on when it should be off")
 check(ClockMotion.IsOn(2, 1.5, 0.99, 1) and not ClockMotion.IsOn(2, 1.5, 1.01, 1), "the phase does not move the pulse on")
+check(ClockMotion.SwingVelocity(BASE, BY, 16, 6, 0) == Vector3.zero, "a step of 0 s")
 
 print(if #failed == 0 then "[ClockTest] ok" else "[ClockTest] FAIL: " .. table.concat(failed, " | "))

@@ -75,7 +75,8 @@ local bindings : { [string]: InputBinding } = {}
 local actions  : { [string]: { action: InputAction, connections: { RBXScriptConnection } } } = {}
 local held     : { [string]: boolean } = {}
 local pressedAt: { [string]: number } = {} -- os.clock() of the last press
-local buttons  : { [string]: { [GuiButton]: boolean } } = {} -- on-screen buttons; they outlive Rebind
+type ScreenButton = { remove: () -> (), destroying: RBXScriptConnection }
+local buttons  : { [string]: { [GuiButton]: ScreenButton } } = {} -- on-screen buttons; they outlive Rebind
 local context  : InputContext? = nil
 
 -- (name, state)
@@ -213,7 +214,13 @@ function InputManager.Unbind(name: string): ()
 	bindings[name] = nil
 	held[name] = nil
 	pressedAt[name] = nil
+	local onScreen = buttons[name]
 	buttons[name] = nil
+	if onScreen then
+		for _, entry in onScreen do
+			entry.remove()
+		end
+	end
 end
 
 -- ── Rebind ──
@@ -245,34 +252,48 @@ end
 -- Lets an on-screen button press the action `name` too: it is held for as long as the finger holds the
 -- button. The callback, OnAction and IsHeld work as for a key. The action may be bound before or after;
 -- Rebind keeps the button, Unbind forgets it. Returns a function that takes the button off the action; a
--- destroyed button comes off by itself.
+-- destroyed button comes off by itself. Adding the same button twice is the same as once.
 function InputManager.AddButton(name: string, button: GuiButton): () -> ()
 	local list = buttons[name] or {}
 	buttons[name] = list
-	local entry = actions[name]
-	if not list[button] then
-		list[button] = true
-		if entry then
-			addButtonBinding(entry.action, button)
-		end
+	local present = list[button]
+	if present then
+		return present.remove
 	end
-	local destroying: RBXScriptConnection
-	local function remove(): ()
-		destroying:Disconnect()
-		if buttons[name] then
-			buttons[name][button] = nil
-		end
-		local current = actions[name]
-		if current then
+	local entry: ScreenButton
+	entry = {
+		remove = function(): ()
+			if list[button] ~= entry then
+				return
+			end
+			list[button] = nil
+			entry.destroying:Disconnect()
+			local current = actions[name]
+			if buttons[name] ~= list or current == nil then
+				return
+			end
 			for _, child in current.action:GetChildren() do
 				if child:IsA("InputBinding") and (child :: any).UIButton == button then
 					child:Destroy()
 				end
 			end
-		end
+			-- Its release may never come (a gui that resets while a finger holds the button): build the
+			-- action again, which ends the hold.
+			local binding = bindings[name]
+			if held[name] and binding then
+				InputManager.Bind(name, binding.keys, binding.callback)
+			end
+		end,
+		destroying = button.Destroying:Connect(function()
+			entry.remove()
+		end),
+	}
+	list[button] = entry
+	local bound = actions[name]
+	if bound then
+		addButtonBinding(bound.action, button)
 	end
-	destroying = button.Destroying:Connect(remove)
-	return remove
+	return entry.remove
 end
 
 -- ── HideJumpButton ──
@@ -281,13 +302,16 @@ end
 function InputManager.HideJumpButton(): () -> ()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local hidden: { [GuiObject]: RBXScriptConnection } = {}
+	local wanted: { [GuiObject]: boolean } = {} -- whether Roblox wants it to show
 	local function hide(d: Instance): ()
 		if d.Name ~= "JumpButton" or not d:IsA("GuiObject") or not d:FindFirstAncestor("TouchGui") or hidden[d] then
 			return
 		end
+		wanted[d] = d.Visible
 		d.Visible = false
 		-- Roblox's control script shows it again after a respawn
 		hidden[d] = d:GetPropertyChangedSignal("Visible"):Connect(function()
+			wanted[d] = wanted[d] or d.Visible
 			d.Visible = false
 		end)
 	end
@@ -299,7 +323,7 @@ function InputManager.HideJumpButton(): () -> ()
 		added:Disconnect()
 		for d, connection in hidden do
 			connection:Disconnect()
-			d.Visible = true
+			d.Visible = wanted[d]
 		end
 		table.clear(hidden)
 	end

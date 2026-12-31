@@ -59,6 +59,9 @@ function Smoother.Step(self: Smoother, position: Vector3, velocity: Vector3, dt:
 			self.offset = Vector3.zero
 		elseif jump.Magnitude > self.minJump then
 			self.offset -= jump
+			if self.offset.Magnitude > self.restartDistance then
+				self.offset = Vector3.zero -- corrections that pile up faster than they fade
+			end
 		end
 	end
 	local size = self.offset.Magnitude

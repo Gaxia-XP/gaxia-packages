@@ -3,7 +3,8 @@
 -- Module:   SeeThrough
 -- Location: ReplicatedStorage/__GaxPkgs/Client/SeeThrough
 -- Purpose:  Walls and roofs that stand between the camera and the player turn glassy, and solid again
---           when they no longer do. Only parts with the tag take part. For cameras that a script moves
+--           when they no longer do. Only parts with the tag take part: tag each part, a tagged Model is
+--           left out. For cameras that a script moves
 --           (Gaxia.Camera.StartRig); with Roblox's own camera, StarterPlayer.DevCameraOcclusionMode =
 --           Invisicam does the same without this. It changes LocalTransparencyModifier only, so the
 --           parts' own Transparency stays, and other players see nothing of it.
@@ -89,6 +90,16 @@ local function hides(part: BasePart, camera: Vector3, points: { Vector3 }): bool
 	return false
 end
 
+-- A picture on a part (Decal, Texture) has a transparency of its own.
+local function show(part: BasePart, transparency: number): ()
+	part.LocalTransparencyModifier = transparency
+	for _, child in part:GetChildren() do
+		if child:IsA("Decal") then
+			child.LocalTransparencyModifier = transparency
+		end
+	end
+end
+
 local function ownRoot(): { Vector3 }
 	local character = Players.LocalPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -116,7 +127,7 @@ function SeeThrough.Start(options: Options?): () -> ()
 		local part = instance :: BasePart
 		if shown[part] ~= nil then
 			shown[part] = nil
-			part.LocalTransparencyModifier = 0
+			show(part, 0)
 		end
 	end
 	local connections = {
@@ -141,7 +152,7 @@ function SeeThrough.Start(options: Options?): () -> ()
 				now = goal
 			end
 			shown[part] = now
-			part.LocalTransparencyModifier = now
+			show(part, now)
 		end
 	end)
 
@@ -155,7 +166,7 @@ function SeeThrough.Start(options: Options?): () -> ()
 			connection:Disconnect()
 		end
 		for part in shown do
-			part.LocalTransparencyModifier = 0
+			show(part, 0)
 		end
 		table.clear(shown)
 	end

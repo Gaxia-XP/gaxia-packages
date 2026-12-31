@@ -24,9 +24,9 @@ local Skin = Gaxia.Skin
 ### Functions
 
 - `Skin.Cover(model: Instance, parts: { BasePart }, onDone: ((loaded: boolean) -> ())?): () -> ()`
-  Loads the meshes and pictures of `model` (and of everything in it), then hides `parts` (Transparency 1; their collision stays). If one of them cannot be loaded the parts stay visible. onDone(loaded) says how it went. Returns undo(), which shows the parts again as they were, also while it is still loading.
+  Loads the meshes and pictures of `model` (and of everything in it), then hides `parts` (Transparency 1; their collision stays). If one of them cannot be loaded the parts stay visible. onDone(loaded) says how it went. Returns undo(), which shows the parts again as they were, also while it is still loading; then onDone is not called. Destroying the model undoes it too. Several models may cover the same part.
 - `Skin.Follow(model: PVInstance, part: BasePart, offset: CFrame?): () -> ()`
-  Keeps an anchored `model` on a part that moves (a weld does not move an anchored part). `offset` is its place seen from the part (default: where it is now). It ends when one of the two is removed, or with the stop() that this returns.
+  Keeps an anchored `model` on a part that moves (a weld does not move an anchored part). `offset` is its place seen from the part (default: where it is now). It ends when one of the two is destroyed, or with the stop() that this returns.
 
 ### Types
 
