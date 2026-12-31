@@ -26,24 +26,30 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
 assert(Gaxia.IsInstalled("ClockMotion"), "CourseBuilder needs the ClockMotion package: install it (playbooks/start/01-install-packages.md)")
 local ClockMotion = Gaxia.ClockMotion
 
 local course = Instance.new("Folder")
 course.Name = "Course"
-
 local function part(name: string, size: Vector3, at: Vector3, tag: string?): Part
 	local p = Instance.new("Part")
 	p.Name, p.Size, p.Position, p.Anchored = name, size, at, true
-	p.TopSurface = Enum.SurfaceType.Smooth
 	if tag then
 		CollectionService:AddTag(p, tag)
 	end
 	p.Parent = course
 	return p
 end
-
+-- Tells the AntiCheat first: it flags ("Combat") every loss of health it was not told about.
+local function hurt(humanoid: Humanoid, damage: number)
+	local combat = if GaxiaServer.IsInstalled("AntiCheat") then GaxiaServer.AntiCheat.Combat else nil
+	if combat then
+		combat.RegisterDamage(humanoid, damage)
+	end
+	humanoid:TakeDamage(damage)
+end
 -- A camera area: an unseen box over the ground. Yaw in degrees, Zoom in studs.
 local function cameraArea(size: Vector3, at: Vector3, yaw: number, zoom: number)
 	local area = part("Area", size, at, "CameraArea")
@@ -51,13 +57,11 @@ local function cameraArea(size: Vector3, at: Vector3, yaw: number, zoom: number)
 	area:SetAttribute("Yaw", yaw)
 	area:SetAttribute("Zoom", zoom)
 end
-
 part("Start", Vector3.new(20, 2, 60), Vector3.new(0, 20, -30))
 part("Wall", Vector3.new(10, 12, 2), Vector3.new(0, 27, -20), "SeeThrough")
 part("Turn", Vector3.new(60, 2, 20), Vector3.new(60, 20, -50))
 cameraArea(Vector3.new(20, 1, 40), Vector3.new(0, 20, -20), 0, 30) -- looks along -Z
 cameraArea(Vector3.new(80, 1, 20), Vector3.new(50, 20, -50), -90, 24) -- looks along +X
-
 local spawnPoint = Instance.new("SpawnLocation")
 spawnPoint.Size, spawnPoint.Position, spawnPoint.Anchored = Vector3.new(6, 1, 6), Vector3.new(0, 21.5, -5), true
 spawnPoint.Parent = course
@@ -66,20 +70,17 @@ for _, other in workspace:GetDescendants() do -- the Baseplate may have a spawn 
 		other.Enabled = other == spawnPoint
 	end
 end
-
 -- The platform between the two floors. The clients move it, each one its own copy.
 local platform = part("Platform", Vector3.new(8, 1, 8), Vector3.new(14, 20.5, -50))
 platform:SetAttribute("Base", platform.Position)
 platform:SetAttribute("By", Vector3.new(12, 0, 0))
 platform:SetAttribute("Period", 8)
-
 -- The steam jet: on for 2 seconds, off for 2. The clients read On and Off to show it.
 local steam = part("Steam", Vector3.new(6, 8, 6), Vector3.new(60, 25, -50))
 steam.CanCollide, steam.CanTouch, steam.Transparency = false, false, 0.5
 steam:SetAttribute("On", 2)
 steam:SetAttribute("Off", 2)
 course.Parent = workspace
-
 RunService.Heartbeat:Connect(function(dt: number)
 	local on = ClockMotion.IsOn(2, 2, workspace:GetServerTimeNow())
 	for _, player in Players:GetPlayers() do
@@ -90,7 +91,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 			if root.Position.Y < 12 then
 				character:PivotTo(CFrame.new(0, 25, -5)) -- fell off: back to the start
 			elseif on and (root.Position - steam.Position).Magnitude < 5 then
-				humanoid:TakeDamage(40 * dt)
+				hurt(humanoid, 40 * dt)
 			end
 		end
 	end
@@ -137,7 +138,6 @@ Gaxia.Camera.StartRig({
 		return lastSeen
 	end,
 })
-
 -- 2. Parts tagged SeeThrough turn glassy while they hide the player.
 Gaxia.SeeThrough.Start()
 
@@ -191,7 +191,7 @@ print("[CourseView] ready")
 2. Walk forward past the wall: it turns glassy while it hides you, and solid again when it does not.
 3. Walk to the end of the first floor and to the right: the camera turns a quarter and comes closer.
 4. Stand on the wooden platform. It carries you over the gap and rests at both ends. Fall into the gap: you are back at the start.
-5. The steam hurts only while it shows.
+5. The steam hurts only while it shows. For the first seconds after a spawn it does not hurt: Roblox gives each new character a ForceField.
 6. Hold **E**, then the **WAVE** button: it is green for as long as you hold.
 
 ## Common mistakes
