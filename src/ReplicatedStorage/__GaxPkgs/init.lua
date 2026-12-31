@@ -76,6 +76,8 @@ export type GaxiaPackage = {
 	DashMath        : typeof(require(script.Shared.DashMath)),
 	HitboxMath      : typeof(require(script.Shared.HitboxMath)),
 	HitboxChrono    : typeof(require(script.Shared.HitboxChrono)),
+	RoleQueue       : typeof(require(script.Shared.RoleQueue)),
+	BreakableMath   : typeof(require(script.Shared.BreakableMath)),
 
 	-- ── Shared/Util ──
 	Util : {
@@ -131,6 +133,11 @@ export type GaxiaPackage = {
 	Pointer  : typeof(require(script.Client.Pointer)),
 	Sprite   : typeof(require(script.Client.Sprite)),
 	Placement : typeof(require(script.Client.PlacementClient)),
+	SoftShutdown : typeof(require(script.Client.SoftShutdownController)),
+	Tips : typeof(require(script.Client.TipsController)),
+	Breakable : typeof(require(script.Client.BreakableController)),
+	WreckingCrane : typeof(require(script.Client.WreckingCraneController)),
+	Portrait : typeof(require(script.Client.Portrait)),
 
 	-- ── Convenience helpers ──
 	Tween : (instance: Instance, info: TweenInfo, props: { [string]: any }) -> Tween,
@@ -164,6 +171,11 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Pointer      = "Pointer",
 	Sprite       = "Sprite",
 	Placement    = "PlacementClient",
+	SoftShutdown = "SoftShutdownController",
+	Tips = "TipsController",
+	Breakable = "BreakableController",
+	WreckingCrane = "WreckingCraneController",
+	Portrait = "Portrait",
 }
 
 -- Maps short shared-side keys to their full ModuleScript names. Lets callers

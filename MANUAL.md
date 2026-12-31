@@ -13,14 +13,16 @@
 5. [Shared Modules](#5-shared-modules)
 6. [Util Modules](#6-util-modules)
 7. [Client UI](#7-client-ui)
-8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.56 จัดกลุ่ม:
+8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.62 จัดกลุ่ม:
    - **Core (8.1–8.15):** DataManager · PlayerService · ItemService · EconomyService · ToolService · ZoneService · ChatCommandSystem · AdminCommands · QuestSystem · AchievementSystem · LevelSystem · DataMigration · LeaderboardService · CrossServerMessaging · WebhookService
    - **Moderation (8.16–8.21):** Ban · Analytics · Journal · AntiCheatAdmin · Protection · Lifecycle
    - **Economy (8.22–8.28):** Vault · Shop · Monetization · Trade · Inventory · Loot · ItemDef
    - **Live-ops (8.29–8.35):** Idle · DailyReward · Mail · Raid · Party · Event · Visit
    - **Rounds (8.54):** Round
    - **Hits (8.55):** Hitbox
-   - **2D + daily quests (8.56):** SideView · Sprite · Playback · DailyQuests
+   - **อัปเดตและผู้เล่น (8.56–8.58):** SoftShutdown · Participants + RoleQueue · Tips
+   - **ของพังได้และภาพ 3 มิติ (8.59–8.61):** Breakable · WreckingCrane · Portrait
+   - **2D + daily quests (8.62):** SideView · Sprite · Playback · DailyQuests
    - **Social (8.50–8.52):** Friend · Guild · Party invites (extension of 8.33)
    - **Engines (8.36–8.42):** Codex · Refine · Placement (+ 8.38.1 Camera rig + Pointer) · Teleport · Cooldown · Interaction · Settings
    - **Utility + Juice (8.43–8.49):** Memory · AI · VFX · SFX · Anim · Motion3D · Ragdoll
@@ -3082,7 +3084,117 @@ if Gaxia.Hitbox.Swing("Sword") then playAnimation() end
 
 ---
 
-### 8.56 เกม 2D มุมข้าง + เควสรายวัน — SideView · Sprite · Playback · DailyQuests
+### 8.56 SoftShutdown — อัปเดตเกมโดยผู้เล่นไม่หลุด
+
+```lua
+-- ServerStorage.GaxiaFeatures
+Services = if GaxiaServer.SoftShutdown.IsReservedServer() then {} else { "Data", "Player" }
+
+-- สคริปต์หลักของเกม
+GaxiaServer.SoftShutdown.Start({ HoldSeconds = 5, OnMoving = function(stage) end })
+if GaxiaServer.SoftShutdown.IsWaitingServer() then return end   -- เซิร์ฟเวอร์พัก: ไม่เริ่มเกม
+
+-- client
+Gaxia.SoftShutdown.OnMoving(function(stage) showUpdateScreen() end)   -- "Leaving" | "Waiting"
+```
+
+- เซิร์ฟเวอร์เก่าย้ายผู้เล่นไปเซิร์ฟเวอร์พัก (reserved) ซึ่งเป็นเวอร์ชันใหม่ แล้วส่งกลับเข้าเกมปกติ
+- ย้ายไม่สำเร็จจะลองใหม่จนครบ `MaxWait` (25 วินาที) · Studio เทเลพอร์ตจริงไม่ได้ ใช้ `SetTransport` ทดสอบแทน
+- `IsWaitingServer()` แยกจากห้องแข่งที่เกมจองเองได้ (ดูจากข้อมูลที่ติดมากับผู้เล่น) จึงรอผู้เล่นคนแรกก่อนตอบ
+- ผู้เล่นในเซิร์ฟเวอร์ส่วนตัว (VIP) จะกลับไปที่เซิร์ฟเวอร์สาธารณะ ไม่ใช่เซิร์ฟเวอร์เดิม
+
+ตัวอย่างเต็ม: [playbooks/game/update-without-disconnects.md](playbooks/game/update-without-disconnects.md)
+
+### 8.57 Participants + RoleQueue — ผู้เล่นและบอทในรายชื่อเดียว, คิวบทบาทที่ยุติธรรม
+
+```lua
+local Participants = GaxiaServer.Participants
+Participants.FillTo(6, function(number) return makeBotModel(number), `Bot {number}` end)   -- ระหว่างรอบเท่านั้น
+Participants.SetRole(who, "It")                       -- who = { Id, Name, Player?, Bot?, Role, Memory }
+for _, runner in Participants.WithRole("Runner") do end
+Participants.MoveTo(who, CFrame.new(0, 5, 0))
+Participants.WatchRole("It", { IdleAfter = 15, WarnAfter = 8, OnVacant = function(who, reason) end })   -- "left" | "idle"
+
+local queue = Gaxia.RoleQueue.new({ Needed = 1, Fill = function(missing, chosen) return bots end })
+queue:Add(who); queue:Remove(who)
+local chosen = queue:Pick()                           -- เรียกครั้งเดียวต่อรอบ
+```
+
+- ทุกคนได้เล่นบทพิเศษครบก่อนถึงจะวนซ้ำ · ออกแล้วเข้าใหม่ไม่ได้ลัดคิว · เล่นคนเดียวจะได้ทุก `SoloEvery` รอบ
+- `MarkActive(who)` เมื่อผู้เล่นใช้ปุ่มจริง ไม่งั้นถูกนับว่าไม่ขยับ
+- `Memory` เก็บแผนของบอทต่อรอบ ล้างด้วย `ForgetMemory()`
+
+ตัวอย่างเต็ม: [playbooks/game/bots-and-role-turns.md](playbooks/game/bots-and-role-turns.md)
+
+### 8.58 Tips — คำแนะนำผู้เล่นใหม่พร้อมลูกศร
+
+```lua
+local _ = GaxiaServer.Tips          -- server: เก็บว่าใครเห็นอะไรแล้ว (HasSeen, MarkSeen, Reset)
+
+Gaxia.Tips.Define({                 -- client: แสดงทีละอัน ตามลำดับ
+    { Id = "OpenShop", Text = "กดปุ่มนี้เพื่อเปิดร้าน", Target = shopButton },
+    { Id = "Welcome", Text = "ขอให้สนุก!", Seconds = 5 },
+})
+Gaxia.Tips.Done("OpenShop")         -- เรียกเมื่อผู้เล่น "ทำ" แล้ว ไม่ใช่เมื่ออ่าน
+```
+
+- ไม่แสดงอะไรจนกว่าจะรู้ข้อมูลที่เซฟไว้ คนเก่าจึงไม่เห็นซ้ำแม้โหลดช้า
+- `Target` เป็นปุ่ม, Part, Model, Vector3 หรือฟังก์ชัน · `When` คือเงื่อนไข ห้าม yield
+- ห้ามใช้ `Id` เดิมกับคำแนะนำใหม่
+
+ตัวอย่างเต็ม: [playbooks/game/new-player-tips.md](playbooks/game/new-player-tips.md)
+
+### 8.59 Breakable — โครงสร้างที่พัง ร่วง และซ่อมได้
+
+```lua
+local wall = GaxiaServer.Breakable.new(blocks, { Holders = { floor }, Strength = 18 })
+wall:HitAhead(ball, dt)             -- ทุก physics step สำหรับลูกที่กำลังเคลื่อนที่
+wall:HitPart(block, 30, player)     -- ระเบิด, อาวุธ, เครื่องมือ
+local ok, reason = wall:RepairBy(player, block)
+wall.Loosened:Connect(function(block, by) end)
+wall:Destroy()                      -- จบรอบ
+
+-- client
+local aim = Gaxia.Breakable.StartAim({ Folder = workspace.Wall, OnPick = function(block) end })
+aim:SetActive(true)
+```
+
+- ชิ้นที่หน้าติดกันจะยึดกันเอง · `Holders` คือของที่ยึดไว้กับโลก (ต้อง Anchored) · ไม่มีอะไรรองรับ = ร่วง
+- ซ่อมได้เฉพาะชิ้นที่ยังอยู่ใกล้ที่เดิม (`MaxDrift`), อยู่ในระยะ (`Reach`) และพ้น `Cooldown`
+- Terrain ใช้เป็น `Holders` ไม่ได้ ให้วาง Part บาง ๆ ที่มองไม่เห็นแทน
+
+### 8.60 WreckingCrane — เครนลูกตุ้มที่ผู้เล่นบังคับ
+
+```lua
+local crane = GaxiaServer.WreckingCrane.new({ Hub = hub, Tip = tip, Ball = ball, Rope = rope, LookAt = target })
+crane:Take(player)                  -- nil = server บังคับ (ใช้ SteerTo)
+crane:Input(player, turn, hoist, swing)   -- จาก remote ของเกม, ตรวจค่าให้แล้ว
+crane.BeforePhysics:Connect(function(ball, dt) wall:HitAhead(ball, dt) end)
+
+-- client
+Gaxia.WreckingCrane.StartControls({ Send = function(turn, hoist, swing) end, Stick = stick, Up = up, Down = down, Swing = swing })
+```
+
+- ฐาน (`Hub`) เท่านั้นที่ Anchored · แขนและปลายแขน weld กับฐาน · ลูกแขวนด้วย RopeConstraint
+- ปุ่ม A/D หมุน, W/S สายเคเบิล, Space เหวี่ยง · ยังไม่รองรับจอย (gamepad)
+
+ตัวอย่างเต็มของ 8.59 และ 8.60: [playbooks/game/breakable-and-wrecking-crane.md](playbooks/game/breakable-and-wrecking-crane.md)
+
+### 8.61 Portrait — ภาพ 3 มิติของไอเทมในการ์ด (client)
+
+```lua
+Gaxia.Portrait.Show(viewportFrame, model)                       -- พอดีการ์ดเสมอ ไม่ว่าโมเดลใหญ่แค่ไหน
+Gaxia.Portrait.Show(viewportFrame, character, { Fit = "Body" })  -- ตัวละคร: อาวุธยาวไม่ทำให้ตัวเล็ก
+Gaxia.Portrait.Clear(viewportFrame)
+```
+
+- ส่งฟังก์ชันที่โหลดโมเดลได้ แต่ต้องใส่ `Key` · `Prepare(copy)` แต่งเฉพาะตัวสำเนา
+
+ตัวอย่างเต็ม: [playbooks/game/pictures-of-models.md](playbooks/game/pictures-of-models.md)
+
+---
+
+### 8.62 เกม 2D มุมข้าง + เควสรายวัน — SideView · Sprite · Playback · DailyQuests
 
 - `Gaxia.SideView` แปลง stud ↔ pixel และเลื่อนฉากซ้ายขวา (ไม่หลุดขอบด่าน)
 - `Gaxia.Sprite` ตัดรูปจาก sprite sheet มาเป็น ImageLabel: กลับด้าน, เห็นแค่ครึ่งบน, กรอบ 9-slice

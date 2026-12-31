@@ -121,8 +121,11 @@ I.define("DataModel", {
 		JobId = function()
 			return ""
 		end,
+		PrivateServerId = function()
+			return if H.options.reserved then "harness-reserved-server" else ""
+		end,
 	},
-	defaults = { PlaceVersion = 0, PrivateServerId = "", PrivateServerOwnerId = 0, CreatorType = Enum.CreatorType.User },
+	defaults = { PlaceVersion = 0, PrivateServerOwnerId = 0, CreatorType = Enum.CreatorType.User },
 	events = { "Loaded" },
 })
 

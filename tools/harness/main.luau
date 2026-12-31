@@ -187,9 +187,10 @@ end
 local harness = {}
 -- userId (optional): join with this UserId, e.g. the UserId of a player who left
 -- (a rejoin to the same server). Default: the next free UserId.
-function harness.join(name, userId)
+-- `teleportData`: what the teleport that brought the player carried (Player:GetJoinData().TeleportData).
+function harness.join(name, userId, teleportData)
 	name = name or ("Player" .. (#P.list + 1))
-	local plr = P.join(name, userId)
+	local plr = P.join(name, userId, teleportData)
 	S.flush()
 	return plr
 end
@@ -847,18 +848,33 @@ local function boot()
 	S.flush()
 end
 
+-- game:BindToClose: every callback runs once, with the reason the server closes.
+local closeThreads = nil
+local function runCloseCallbacks(reason)
+	if closeThreads then
+		return
+	end
+	closeThreads = {}
+	for _, cb in H.closeCallbacks do
+		table.insert(closeThreads, S.spawn(cb.fn, cb.world, reason))
+	end
+	S.flush()
+end
+-- The server closes while players are in it, as when the game is updated. The players stay until
+-- the scenario makes them leave.
+function harness.close()
+	runCloseCallbacks(D.Enum.CloseReason.DeveloperUpdate)
+end
+
 local function shutdown()
 	for _, p in harness.players() do
 		P.leave(p, "left")
 	end
 	S.flush()
 	S.advance(1)
-	-- game:BindToClose: every callback runs; the server waits up to 30 s for them
-	local threads = {}
-	for _, cb in H.closeCallbacks do
-		table.insert(threads, S.spawn(cb.fn, cb.world))
-	end
-	S.flush()
+	-- the server waits up to 30 s for the callbacks
+	runCloseCallbacks(nil)
+	local threads = closeThreads
 	local waited = 0
 	local function pending()
 		for _, co in threads do

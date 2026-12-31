@@ -77,7 +77,7 @@ Why `CharacterAdded` plus the `if player.Character` check: the first character m
 | Available on the client (`Gaxia.…`) | Not available on the client |
 |---|---|
 | UI: `Gaxia.UI.Toast`, `Gaxia.UI.NotificationService`, `Gaxia.UI.HUDController`, `Gaxia.UI.Components`, … | The server package `__GaxPkgs_Server` (requiring it errors) |
-| Client systems: `Gaxia.Input`, `Gaxia.Camera`, `Gaxia.Sound`, `Gaxia.Effects`, `Gaxia.Dash`, `Gaxia.Dialog`, `Gaxia.Tooltip` | Server services: Data, Economy, Item, Shop, Quest, … |
+| Client systems: `Gaxia.Input`, `Gaxia.Camera`, `Gaxia.Sound`, `Gaxia.Effects`, `Gaxia.Dash`, `Gaxia.Portrait`, `Gaxia.Dialog`, `Gaxia.Tooltip` | Server services: Data, Economy, Item, Shop, Quest, … |
 | Shared: `Gaxia.Signal`, `Gaxia.Trove`, `Gaxia.Util`, `Gaxia.TweenUtil`, `Gaxia.Net`, `Gaxia.State`, `Gaxia.Theme` | Anything in `ServerStorage` or `ServerScriptService` (the client cannot see them) |
 
 - The client never changes coins, items or data. It **asks** the server through `Gaxia.Net` remotes: [Client ↔ server communication](04-client-server-communication.md).

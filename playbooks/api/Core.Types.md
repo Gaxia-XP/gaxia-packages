@@ -86,6 +86,11 @@ export type ServiceName =
 	| "InviteQueue" | "Pet" | "AntiCheat" | "Enforcement"
 	| "Round"
 	| "Hitbox"
+	| "SoftShutdown"
+	| "Participants"
+	| "Tips"
+	| "Breakable"
+	| "WreckingCrane"
 
 -- Every GaxiaServer.<Key> the loader resolves: services plus framework utilities.
 export type ModuleKey = ServiceName | "Lifecycle" | "EConfig"

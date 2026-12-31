@@ -58,6 +58,33 @@ this framework uses a single rolling version until a public release cut.
 - `harness.passes("fail" | "ok")` makes game pass lookups fail and work again. New self-test cases: `data-import`,
   `leaderboard-best`, `pass-watch`, `daily-quests`, `playback`, `side-view`.
 
+### Added — update without disconnects, bots and fair turns, tips, breakable structures, a wrecking crane, model pictures
+
+- New package `SoftShutdown`. When a server closes for an update, `GaxiaServer.SoftShutdown.Start` moves its players to a
+  reserved waiting server on the new version and back to the public game. Refused teleports are tried again until
+  25 seconds have passed. `IsReservedServer()` is for `ServerStorage.GaxiaFeatures`, `IsWaitingServer()` for the game's
+  main script: a server reserved for a match is not mistaken for a waiting one. `Gaxia.SoftShutdown.OnMoving` shows
+  the player a screen, without a remote.
+- New package `RoleQueue`: `Gaxia.RoleQueue.new({ Needed, Fill, SoloEvery })` gives everybody a turn before anybody gets
+  a second one. Leaving and coming back does not help. `Preview` tells who is next.
+- New package `Participants`: players and bots in one list with roles. `FillTo` tops up with bots, `MoveTo` moves either
+  kind safely, `WatchRole` tells once when somebody with a role left or did nothing for too long.
+- New package `Tips`: one tip at a time for new players, with an arrow over a button, a part or a point. Seen tips are
+  saved (key `SeenTips`), and nothing shows before the save file is known.
+- New package `Breakable`: parts that stand face to face hold each other. A hit frees them, and what nothing holds up
+  falls. `HitAhead` breaks what a ball is about to hit, so fast balls do not jump through thin walls. `RepairBy` checks
+  distance and cooldown. `Gaxia.Breakable.StartAim` is the repair tool's aim for mouse and touch.
+- New package `WreckingCrane`: a crane that a player or the server drives. The server owns the physics and checks every
+  input. `Gaxia.WreckingCrane.StartControls` has keys, a stick and buttons. It has no gamepad controls.
+- New package `Portrait` (client): `Gaxia.Portrait.Show(viewport, model)` draws a model in the middle of a
+  ViewportFrame and fills it, whatever its size.
+- **What changes for games:** nothing until you use them. Only `Tips` is in the list of services that start at boot, and
+  it does nothing without tips. A game with a picked install adds the names to its pick to get them.
+- Harness: `harness.join` takes teleport data, `harness.close()` closes the server while players are in it,
+  `--reserved` runs a reserved server, and `Players:CreateHumanoidModelFromDescriptionAsync` works.
+- New playbooks: `update-without-disconnects`, `bots-and-role-turns`, `new-player-tips`, `breakable-and-wrecking-crane`
+  and `pictures-of-models` in `playbooks/game/`.
+
 ### Added — hits that land where the player saw them
 
 - New package `Hitbox`. `GaxiaServer.Hitbox.Define` describes an attack, `Gaxia.Hitbox.Swing` (client) uses it, and the

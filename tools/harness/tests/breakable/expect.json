@@ -1,0 +1,8 @@
+{
+  "description": "(breakable) a structure breaks where it is strong enough hit, what nothing holds falls, loose parts are removed and never pile up over rounds, repairs are checked, and Stop and Destroy end it",
+  "seconds": 14,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Breakable] ok" }],
+  "notPrints": ["[Breakable] FAIL"]
+}

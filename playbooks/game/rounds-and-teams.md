@@ -436,4 +436,4 @@ What it does: the round sends the phase and the time it ends once per phase. `ma
 ## See also
 
 - [API: Round](../api/Round.md) · [API: Player](../api/Player.md) · [API: State](../api/Core.ReplicatedState.md) · [API: Trove](../api/Core.Trove.md) · [API: Economy](../api/Economy.md)
-- [Waves on each player's plot](waves-per-plot.md) · [Show values on screen](show-values-on-screen.md) · [Zones and interactions](zones-and-interactions.md) · [Signals, cleanup and timing](signals-cleanup-and-timing.md) · [Troubleshooting](../troubleshooting.md)
+- [Bots, and turns in a special role](bots-and-role-turns.md) · [Waves on each player's plot](waves-per-plot.md) · [Show values on screen](show-values-on-screen.md) · [Zones and interactions](zones-and-interactions.md) · [Signals, cleanup and timing](signals-cleanup-and-timing.md) · [Troubleshooting](../troubleshooting.md)
