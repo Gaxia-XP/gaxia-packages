@@ -59,6 +59,11 @@ local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
+-- Whether `input` ends what `held` began: the same finger, or the mouse button.
+local function isSame(held: InputObject, input: InputObject): boolean
+	return input == held or (input.UserInputType == Enum.UserInputType.MouseButton1 and held.UserInputType == Enum.UserInputType.MouseButton1)
+end
+
 -- Starts reading keys and the GUI objects you give. Call it when the player gets the crane, and
 -- Destroy it when their turn ends: that also sends a last "let go".
 function WreckingCraneController.StartControls(options: ControlOptions): Controls
@@ -161,7 +166,7 @@ function WreckingCraneController.StartControls(options: ControlOptions): Control
 			end
 		end)
 		trove:Connect(UserInputService.InputEnded, function(input: InputObject)
-			if finger ~= nil and input == finger then
+			if finger ~= nil and isSame(finger, input) then
 				finger = nil
 				stick = 0
 				if knob then
@@ -184,7 +189,7 @@ function WreckingCraneController.StartControls(options: ControlOptions): Control
 			end
 		end)
 		trove:Connect(UserInputService.InputEnded, function(input: InputObject)
-			if finger ~= nil and input == finger then
+			if finger ~= nil and isSame(finger, input) then
 				finger = nil
 				set(false)
 			end

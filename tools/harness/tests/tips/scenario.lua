@@ -58,6 +58,7 @@ check("saved", harness.runServer([[
 check("what a cheater sends", client([[
 	local Net = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.NetService)
 	return Net.Client.Invoke("Tips.MarkSeen", { id = string.rep("x", 41) }).ok or Net.Client.Invoke("Tips.MarkSeen", { id = 5 }).ok
+		or Net.Client.Invoke("Tips.MarkSeen", { id = "\255\254" }).ok -- not UTF-8: no save would work any more
 ]]), false)
 
 harness.leave(p)

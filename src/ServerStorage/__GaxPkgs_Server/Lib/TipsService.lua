@@ -28,7 +28,8 @@ local MAX_IDS      : number = 200 -- per player, so that a cheater cannot fill t
 -- ── Helpers ──
 
 local function isId(value: any): boolean
-	return type(value) == "string" and #value > 0 and #value <= MAX_ID_BYTES
+	-- Text that is not UTF-8 cannot be saved: it would make every save of this player fail.
+	return type(value) == "string" and #value > 0 and #value <= MAX_ID_BYTES and utf8.len(value) ~= nil
 end
 
 local function seenOf(player: Player): { [string]: boolean }
