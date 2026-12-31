@@ -1,0 +1,8 @@
+{
+  "description": "a project of the game itself (--build): a service that is one $path, properties of a service, and modules required by a path",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[server] shared ServerScriptService false" }, { "contains": "[client] shared" }, { "contains": "[game] shared" }, { "contains": "[insets] -58 0" },
+    { "contains": "could not resolve child component \"Missing\"" }]
+}

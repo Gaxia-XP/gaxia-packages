@@ -16,6 +16,7 @@ H.worldList = {}
 local function compile(raw, world)
 	local env = setmetatable({}, { __index = world.globals })
 	env.script = I.wrap(world, raw)
+	env.require = W.requireOf(world, raw)
 	local name = I.fullName(raw)
 	if raw.source == nil then
 		return nil, name .. ": the script has no source"
@@ -28,6 +29,41 @@ local function compile(raw, world)
 end
 
 -- ── require ──────────────────────────────────────────────────────────────────
+-- The module that a script means by a path like Roblox's require("./Name"), or nil and why there is none.
+function W.resolve(from, path: string, world)
+	local parts = string.split(path, "/")
+	local node
+	if parts[1] == "." then
+		node = from.Parent
+	elseif parts[1] == ".." then
+		node = from.Parent and from.Parent.Parent
+	elseif parts[1] == "@self" then
+		node = from
+	elseif parts[1] == "@game" then
+		node = H.game
+	else
+		return nil, "require path must start with a valid prefix: ./, ../, or @"
+	end
+	for i = 2, #parts do
+		if node == nil then
+			break
+		elseif parts[i] == ".." then
+			node = node.Parent
+		elseif parts[i] ~= "." then
+			node = I.findChild(node, parts[i], world)
+			if node == nil then
+				return nil, `could not resolve child component "{parts[i]}"`
+			end
+		end
+	end
+	if node == nil then
+		return nil, "could not get parent of a module that has none"
+	elseif node.ClassName ~= "ModuleScript" then
+		return nil, `{I.fullName(node)} is a {node.ClassName}, not a ModuleScript`
+	end
+	return node
+end
+
 local MODULE_FAILED = "Requested module experienced an error while loading"
 
 local loadingIn = setmetatable({}, { __mode = "k" }) -- module body thread -> its record
@@ -116,6 +152,28 @@ function W.require(world, raw)
 		return rec.value
 	end
 	error(rec.message, 3)
+end
+
+-- The require of one script; `from` is nil for code that is in no script.
+function W.requireOf(world, from)
+	return function(m)
+		if type(m) == "number" then
+			H.note("unmodeled require(assetId) — the harness cannot load modules from the website")
+			error("require(assetId) cannot load from the website in the harness", 2)
+		end
+		if type(m) == "string" and from then
+			local found, why = W.resolve(from, m, world)
+			if found == nil then
+				error(`error requiring module "{m}": {why}`, 2)
+			end
+			return W.require(world, found)
+		end
+		local raw = if type(m) == "string" then nil else I.rawOf(m)
+		if raw == nil or raw.ClassName ~= "ModuleScript" then
+			error("Attempted to call require with invalid argument(s).", 2)
+		end
+		return W.require(world, raw)
+	end
 end
 
 -- ── globals ──────────────────────────────────────────────────────────────────
@@ -363,21 +421,7 @@ function W.makeGlobals(world)
 	end
 
 	-- Roblox world
-	g.require = function(m)
-		if type(m) == "number" then
-			H.note("unmodeled require(assetId) — the harness cannot load modules from the website")
-			error("require(assetId) cannot load from the website in the harness", 2)
-		end
-		if type(m) == "string" then
-			H.note("unmodeled require(\"path\") (string require)")
-			error("Attempted to call require with invalid argument(s).", 2)
-		end
-		local raw = I.rawOf(m)
-		if raw == nil or raw.ClassName ~= "ModuleScript" then
-			error("Attempted to call require with invalid argument(s).", 2)
-		end
-		return W.require(world, raw)
-	end
+	g.require = W.requireOf(world, nil)
 	g.game = I.wrap(world, H.game)
 	g.Game = g.game
 	g.workspace = I.wrap(world, I.service("Workspace"))

@@ -13,7 +13,7 @@
 5. [Shared Modules](#5-shared-modules)
 6. [Util Modules](#6-util-modules)
 7. [Client UI](#7-client-ui)
-8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.61 จัดกลุ่ม:
+8. [Server Services](#8-server-services) — **Config / EConfig / Flags** (อ่านก่อน) + API modules ในหัวข้อ 8.1–8.62 จัดกลุ่ม:
    - **Core (8.1–8.15):** DataManager · PlayerService · ItemService · EconomyService · ToolService · ZoneService · ChatCommandSystem · AdminCommands · QuestSystem · AchievementSystem · LevelSystem · DataMigration · LeaderboardService · CrossServerMessaging · WebhookService
    - **Moderation (8.16–8.21):** Ban · Analytics · Journal · AntiCheatAdmin · Protection · Lifecycle
    - **Economy (8.22–8.28):** Vault · Shop · Monetization · Trade · Inventory · Loot · ItemDef
@@ -22,6 +22,7 @@
    - **Hits (8.55):** Hitbox
    - **อัปเดตและผู้เล่น (8.56–8.58):** SoftShutdown · Participants + RoleQueue · Tips
    - **ของพังได้และภาพ 3 มิติ (8.59–8.61):** Breakable · WreckingCrane · Portrait
+   - **2D + daily quests (8.62):** SideView · Sprite · Playback · DailyQuests
    - **Social (8.50–8.52):** Friend · Guild · Party invites (extension of 8.33)
    - **Engines (8.36–8.42):** Codex · Refine · Placement (+ 8.38.1 Camera rig + Pointer) · Teleport · Cooldown · Interaction · Settings
    - **Utility + Juice (8.43–8.49):** Memory · AI · VFX · SFX · Anim · Motion3D · Ragdoll
@@ -1153,7 +1154,19 @@ end)
 
 -- ฟัง release
 Data.OnReleased:Connect(function(player) end)
+
+-- ก่อนเซฟครั้งสุดท้าย (ออก / โดนเตะ / server ปิด): Get / Set ยังใช้ได้ ห้าม wait
+Data.OnReleasing:Connect(function(player, data) end)
+
+-- เกมที่เคยเซฟด้วย DataStore ของตัวเอง: ดึงเซฟเก่าเข้ามาตอนโหลด (อ่านอย่างเดียว ไม่เขียนของเก่า)
+Data.AddImport({
+    Name = "PlayerSaves", EveryJoin = true,
+    Read = function(player) return oldStore:GetAsync(`player_{player.UserId}`) end,
+    Merge = function(data, old) data.Wins = math.max(data.Wins or 0, old.wins or 0) end,
+})
 ```
+
+- `AddImport`: ถ้า store เก่ายังไม่ตอบ จะถามซ้ำและถือว่าข้อมูลยังไม่โหลด → ไม่มีใครเริ่มจากศูนย์เพราะ store ล่ม. `EveryJoin` = รวมทุกครั้งที่เข้า (ใช้ค่าที่ดีกว่า ห้ามบวกกัน)
 
 > **Schema อยู่ใน DataManager.lua** — แก้ `DEFAULT_PROFILE` ได้, มี ProfileStore `Reconcile` ทำให้ field ใหม่ใส่ค่า default อัตโนมัติ
 
@@ -1637,6 +1650,11 @@ local store = LB.GetStore("WeeklyCoins")  -- OrderedDataStore
 
 -- Signal
 LB.OnUpdate:Connect(function(name, userId, value) end)
+
+-- กระดาน "สถิติดีที่สุด": Record ไม่ลดคะแนน และลองเขียนซ้ำจนสำเร็จ
+LB.Record("BestWave", player.UserId, 42)
+local board = LB.GetBoard("BestWave", player, { Count = 10, Own = 42 })
+-- board = { failed, rows = { { rank, userId, name, value, mine } }, value, rank }
 ```
 
 **กลไก:**
@@ -1980,6 +1998,10 @@ Mon.PromptProduct(player, 123456)
 if Mon.OwnsGamePass(player, 9999) then end          -- ซื้อแล้ว หรือกำลัง free trial
 if Mon.HasPurchasedGamePass(player, 9999) then end  -- ซื้อจริง (ใช้ก่อนให้ของถาวร)
 Mon.OnPurchase:Connect(function(player, productId, receipt) end)
+
+-- ให้เฝ้า pass ให้: ยิงครั้งเดียวต่อคนต่อ pass ตอนเข้าเกม หรือทันทีที่ซื้อ (ไม่นับ free trial)
+Mon.OnGamePassOwned:Connect(function(player, gamePassId, justBought) end)
+Mon.WatchGamePasses({ 9999, 9998 })
 ```
 
 **กลไก:**
@@ -2393,6 +2415,9 @@ Pointer.Configure({ DragPixels = 10, TapSeconds = 0.3, WheelStep = 0.1 }) -- ค
 Pointer.Tap:Connect(function(pos, owner) end)          -- กดสั้น แทบไม่ขยับ
 Pointer.Drag:Connect(function(pos, delta, owner) end)  -- ลากเกิน DragPixels (DragStart / DragEnd ด้วย)
 Pointer.Zoom:Connect(function(factor, pos) end)        -- wheel หรือ pinch (< 1 = เข้าใกล้)
+local unbind = Pointer.BindButton(cardButton, "Card")  -- เริ่มลากจากปุ่ม UI ได้ (ลากการ์ดไปวางในสนาม)
+Pointer.CancelPress()                                  -- จบการกดโดยไม่มี Tap (เช่น เมนูเด้งขึ้นมา)
+Pointer.Configure({ Pinch = false })                   -- เกมที่ไม่มีซูม: นิ้วที่สองไม่ยกเลิกการลาก
 local remove = Pointer.AddGrabber("MyBuilding", function(pos) return isOnMyBuilding(pos) end, 0)
 
 Camera.StartRig({
@@ -3166,6 +3191,17 @@ Gaxia.Portrait.Clear(viewportFrame)
 - ส่งฟังก์ชันที่โหลดโมเดลได้ แต่ต้องใส่ `Key` · `Prepare(copy)` แต่งเฉพาะตัวสำเนา
 
 ตัวอย่างเต็ม: [playbooks/game/pictures-of-models.md](playbooks/game/pictures-of-models.md)
+
+---
+
+### 8.62 เกม 2D มุมข้าง + เควสรายวัน — SideView · Sprite · Playback · DailyQuests
+
+- `Gaxia.SideView` แปลง stud ↔ pixel และเลื่อนฉากซ้ายขวา (ไม่หลุดขอบด่าน)
+- `Gaxia.Sprite` ตัดรูปจาก sprite sheet มาเป็น ImageLabel: กลับด้าน, เห็นแค่ครึ่งบน, กรอบ 9-slice
+- `Gaxia.Playback` ให้ server คิดการต่อสู้ฝ่ายเดียว แล้ว client เล่น snapshot ให้ลื่น เร่ง ×2 หรือหยุดได้ทั้งฉาก
+- `Gaxia.DailyQuests` สุ่มเควสวันละชุดจากรายการของเกม ทุก server ได้เหมือนกัน; เกมเซฟและจ่ายเอง (เควสที่เริ่มทีละอันใช้ `Quest` §8.9)
+
+ตัวอย่างเต็ม: [playbooks/game/side-view-2d.md](playbooks/game/side-view-2d.md) · [playbooks/game/live-ops.md](playbooks/game/live-ops.md) Step 5
 
 ---
 

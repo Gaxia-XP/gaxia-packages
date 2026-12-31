@@ -1,0 +1,10 @@
+{
+  "name": "service-paths",
+  "tree": {
+    "$className": "DataModel",
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "ReplicatedStorage": { "$path": "src/shared" },
+    "ServerScriptService": { "$path": "src/server" },
+    "StarterPlayer": { "StarterPlayerScripts": { "$path": "src/client" } }
+  }
+}

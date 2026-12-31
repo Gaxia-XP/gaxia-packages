@@ -1,0 +1,8 @@
+{
+  "description": "(data-import) Data.AddImport brings an older store over before the data counts as loaded: once per player, again on every join with EveryJoin, waiting out a store that does not answer, never losing what the player has when Merge errors; and what OnReleasing sets is in the last save",
+  "studio": false,
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Import] ok" }]
+}

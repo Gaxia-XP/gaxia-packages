@@ -87,6 +87,7 @@ harness.autoBuy(true)                     -- from now on, purchase prompts are "
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
 harness.memoryStore("fail")               -- the same for MemoryStore
+harness.passes("fail")                    -- from now on every GetPassOwnershipAsync call errors; "ok" ends it
 harness.badWords({ "rude" })              -- the text filter turns these words into "#" (default: it changes nothing)
 harness.textFilter("fail")                -- from now on every FilterStringAsync call errors; "ok" ends it
 harness.noPaidRandom(p, true)             -- PolicyService: this player may not buy paid random items
@@ -159,6 +160,7 @@ It tries hard to give **only errors the game would also get in Roblox**:
   (except the physics of its own character), so "trusting the client" bugs show up as in Roblox.
 - An `UnreliableRemoteEvent` payload over 1,000 bytes is dropped, as in Roblox (the size is estimated on the large side, and a `note` says so).
 - Signals are **Deferred** (Roblox's default): handlers run at the end of the current step. `--signals immediate` switches.
+- `require` takes a ModuleScript or a path (`"./Name"`, `"../Folder/Name"`, `"@self/Child"`, `"@game/ReplicatedStorage/Name"`).
 - Yielding where Roblox cannot (`task.wait` in a metamethod, `UpdateAsync` callbacks) errors as in Roblox.
 - A script that never yields stops the run with `Script timeout` when no progress is seen for 60 s of real
   time (`--timeout`); the report names the script that was running.

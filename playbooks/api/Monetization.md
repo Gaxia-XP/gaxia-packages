@@ -31,6 +31,8 @@ local Monetization = GaxiaServer.Monetization
   Can the player use the game pass now (bought, or on a free trial)? Call it every time access matters: a trial ends without any event. Only a purchase is cached; otherwise it yields on GetPassOwnershipAsync. A failed Roblox check returns false. Do not give a permanent reward on this answer: use HasPurchasedGamePass. Refunds or revokes of a purchase are only seen after the player rejoins.
 - `Monetization.HasPurchasedGamePass(player: Player, gamePassId: number): boolean`
   Did the player buy the game pass? False during a free trial. Check this before a permanent reward (saved items, currency). Yields unless the purchase is already cached; a failed Roblox check returns false.
+- `Monetization.WatchGamePasses(gamePassIds: { number }): ()`
+  Tells through OnGamePassOwned which players have bought these passes: every player here now or later, and at once whoever buys one here. When Roblox does not answer, or does not know of a purchase yet, it is asked again for as long as the player is here. A free trial does not count. Connect to OnGamePassOwned first, then call this once at the top of a Script. It may be called again with more passes.
 
 ### Signals
 
@@ -42,6 +44,8 @@ Connect with `:Connect(function(...) end)`; the parameters are the payload types
   (player, gamePassId) when a player buys a game pass in this server, after Roblox confirms the purchase (GetPassOwnershipAsync Owned). Starting a free trial does not fire it.
 - `Monetization.OnGamePassTrialStarted` — `Signal<Player, number>`
   (player, gamePassId) when a player starts a free trial of a game pass in this server. Give temporary perks only, and check OwnsGamePass again when they are used: a trial ends without any event.
+- `Monetization.OnGamePassOwned` — `Signal<Player, number, boolean>`
+  (player, gamePassId, justBought) once for each watched pass (WatchGamePasses) that a player has bought: soon after they join, or in the moment Roblox confirms a purchase made here (justBought).
 
 ### Fields
 

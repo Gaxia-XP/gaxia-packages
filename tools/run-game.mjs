@@ -652,6 +652,7 @@ async function selfTest() {
     const report = await runGame({
       bare: expect.framework === false,
       packages: expect.packages,
+      build: fs.existsSync(path.join(caseDir, 'build')) ? path.join(caseDir, 'build') : undefined,
       game: fs.existsSync(path.join(caseDir, 'game')) ? path.join(caseDir, 'game') : undefined,
       scenario: fs.existsSync(path.join(caseDir, 'scenario.lua')) ? path.join(caseDir, 'scenario.lua') : undefined,
       players: expect.players,

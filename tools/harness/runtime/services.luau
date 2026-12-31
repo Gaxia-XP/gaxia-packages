@@ -742,6 +742,11 @@ I.define("GuiService", {
 		GetGuiInset = function()
 			return D.Vector2.new(0, 58), D.Vector2.zero
 		end,
+		-- Counted from below the top bar, like AbsolutePosition. The simulated screen has no notch.
+		GetInsetArea = function(_, insets)
+			local top = if insets == Enum.ScreenInsets.CoreUISafeInsets then 0 else -58
+			return D.Rect.new(0, top, 1920, if insets == Enum.ScreenInsets.TopbarSafeInsets then 0 else 1080 - 58)
+		end,
 		IsTenFootInterface = function()
 			return false
 		end,

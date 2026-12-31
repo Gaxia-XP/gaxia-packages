@@ -28,6 +28,22 @@ do
 	check(ev[1] ~= nil and ev[1].pos == P0 + Vector2.new(4, 0) and ev[1].owner == nil, "tap: pos and nil owner")
 end
 
+-- Cancel: never a tap, and a drag ends as cancelled; a release does not.
+do
+	local t = PointerGestures.new(10, math.huge)
+	t:Begin(P0, 0)
+	check(kinds(t:Cancel()) == "" and kinds(t:End(P0, 0.1)) == "", "cancel: a press is gone without a tap")
+	t:Begin(P0, 0, "card")
+	t:Move(P0 + Vector2.new(20, 0), 0.1)
+	local ev = t:Cancel()
+	check(kinds(ev) == "DragEnd" and ev[1].cancelled == true and ev[1].owner == "card", "cancel: DragEnd says so")
+	t:Begin(P0, 0)
+	t:Move(P0 + Vector2.new(20, 0), 0.1)
+	check(t:End(P0, 0.2)[1].cancelled == nil, "cancel: a release is not one")
+	t:Begin(P0, 0)
+	check(kinds(t:End(P0, 9999)) == "Tap", "a tap however long, with TapSeconds = math.huge")
+end
+
 -- Moving past DragPixels starts a drag; release ends it.
 do
 	local t = PointerGestures.new(10, 0.3)

@@ -472,6 +472,12 @@ local Packages: Types.PackageManifest = {
 			Requires = {},
 		},
 		{
+			Name = "Sprite", Category = "Client systems",
+			Description = "Pictures cut out of sprite sheets: whole, mirrored, partly, or as a stretching frame.",
+			Replicated = { "Client/Sprite" },
+			Requires = {},
+		},
+		{
 			Name = "Sound", Category = "Client systems",
 			Description = "Pooled sound playback with a 3-bus mixer, and crossfading music with its own volume and speed per track.",
 			Replicated = { "Client/SoundController" },
@@ -665,6 +671,24 @@ local Packages: Types.PackageManifest = {
 			Name = "Spring", Category = "Shared utilities",
 			Description = "Springs for smooth motion, with or without a bounce past the target.",
 			Replicated = { "Shared/Spring" },
+			Requires = {},
+		},
+		{
+			Name = "DailyQuests", Category = "Shared utilities",
+			Description = "A few quests a day per player, drawn from the game's own list and the same on every server.",
+			Replicated = { "Shared/DailyQuests" },
+			Requires = {},
+		},
+		{
+			Name = "Playback", Category = "Shared utilities",
+			Description = "Plays back a server-run fight from snapshots: smooth between messages, events on time, faster, slower or paused.",
+			Replicated = { "Shared/Playback" },
+			Requires = {},
+		},
+		{
+			Name = "SideView", Category = "Shared utilities",
+			Description = "The camera of a 2D game seen from the side: studs to pixels and back, panning between the ends of a level.",
+			Replicated = { "Shared/SideView" },
 			Requires = {},
 		},
 		{

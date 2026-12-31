@@ -19,6 +19,8 @@
 --   if Gaxia.Monetization.HasPurchasedGamePass(player, 9999) then ... end      -- bought: safe for permanent rewards
 --   Gaxia.Monetization.OnGamePassPurchased:Connect(function(player, passId) ... end)
 --   Gaxia.Monetization.OnGamePassTrialStarted:Connect(function(player, passId) ... end)
+--   Gaxia.Monetization.OnGamePassOwned:Connect(function(player, passId, justBought) ... end)
+--   Gaxia.Monetization.WatchGamePasses({ 9999, 9998 })                          -- then OnGamePassOwned tells who has them
 -- ─────────────────────────────────────────────────────────────
 local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
@@ -72,6 +74,10 @@ Monetization.OnGamePassPurchased = Signal.new() :: Signal.Signal<Player, number>
 -- any event.
 Monetization.OnGamePassTrialStarted = Signal.new() :: Signal.Signal<Player, number>
 
+-- (player, gamePassId, justBought) once for each watched pass (WatchGamePasses) that a player has
+-- bought: soon after they join, or in the moment Roblox confirms a purchase made here (justBought).
+Monetization.OnGamePassOwned = Signal.new() :: Signal.Signal<Player, number, boolean>
+
 local productGrants : { [number]: GrantFn } = {}
 -- PurchaseIds whose grant is running, and those recorded but not confirmed as saved yet.
 local granting : { [string]: boolean } = {}
@@ -84,6 +90,19 @@ local gamePassCache : { [Player]: { [number]: boolean } } = setmetatable({}, { _
 local announced : { [Player]: { [number]: "trial" | "bought" } } = {}
 -- Seconds between asks when a finished prompt does not show in the ownership answer yet.
 local PASS_CONFIRM_DELAYS : { number } = { 1, 2, 4, 8 }
+-- A watched pass is asked about until Roblox knows of the purchase, for as long as the player is
+-- here: they may have paid. Seconds between those later asks (the last one repeats).
+local WATCHED_CONFIRM_DELAYS : { number } = { 15, 30, 60 }
+-- Seconds before each further ask after a join, while Roblox does not answer (the last one repeats).
+local WATCH_JOIN_DELAYS : { number } = { 2, 8, 30, 60 }
+
+-- Passes of WatchGamePasses, and which of them each player was reported to own.
+local watched : { [number]: boolean } = {}
+local reported : { [Player]: { [number]: boolean } } = {}
+-- Finished prompts that are being confirmed: one lookup per player and pass. `restart` = the
+-- prompt finished once more meanwhile.
+type Confirming = { restart: boolean }
+local confirming : { [Player]: { [number]: Confirming } } = {}
 
 -- ── Public API ──
 
@@ -149,12 +168,78 @@ function Monetization.HasPurchasedGamePass(player: Player, gamePassId: number): 
 	return owned == true
 end
 
--- The prompt also reports success when a free trial starts, so ask what really happened.
-local function onGamePassPurchaseFinished(player: Player, gamePassId: number, wasPurchased: boolean): ()
-	if not wasPurchased then
+-- Fires OnGamePassOwned, once per player and pass, for a watched pass.
+local function reportOwned(player: Player, gamePassId: number, justBought: boolean): ()
+	local seen = reported[player]
+	if not watched[gamePassId] or seen == nil or seen[gamePassId] then
 		return
 	end
-	for attempt = 1, #PASS_CONFIRM_DELAYS + 1 do
+	seen[gamePassId] = true
+	Monetization.OnGamePassOwned:Fire(player, gamePassId, justBought)
+end
+
+-- Looks up one watched pass of a player who has just come. Only a missing answer is asked for again.
+local function lookUpWatched(player: Player, gamePassId: number): ()
+	local try = 0
+	while player.Parent do
+		local owned = passOwnership(player, gamePassId)
+		if not player.Parent then
+			return
+		end
+		if owned then
+			reportOwned(player, gamePassId, false)
+		end
+		if owned ~= nil then
+			return
+		end
+		try += 1
+		task.wait(WATCH_JOIN_DELAYS[math.min(try, #WATCH_JOIN_DELAYS)])
+	end
+end
+
+local function watchPlayer(player: Player): ()
+	if reported[player] then
+		return
+	end
+	reported[player] = {}
+	for gamePassId in watched do
+		task.spawn(lookUpWatched, player, gamePassId)
+	end
+end
+
+-- Tells through OnGamePassOwned which players have bought these passes: every player here now or
+-- later, and at once whoever buys one here. When Roblox does not answer, or does not know of a
+-- purchase yet, it is asked again for as long as the player is here. A free trial does not count.
+-- Connect to OnGamePassOwned first, then call this once at the top of a Script. It may be
+-- called again with more passes.
+function Monetization.WatchGamePasses(gamePassIds: { number }): ()
+	for _, gamePassId in gamePassIds do
+		if typeof(gamePassId) ~= "number" or gamePassId <= 0 then
+			warn(`[Monetization] WatchGamePasses: {gamePassId} is no game pass id (ignored)`)
+			continue
+		end
+		if watched[gamePassId] then
+			continue
+		end
+		watched[gamePassId] = true
+		for player in reported do
+			task.spawn(lookUpWatched, player, gamePassId)
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+end
+
+-- The prompt also reports success when a free trial starts, so ask what really happened.
+local function confirmPurchase(player: Player, gamePassId: number, state: Confirming): ()
+	local attempt = 0
+	while true do
+		attempt += 1
+		if state.restart then
+			state.restart = false
+			attempt = 1
+		end
 		local owned, active = passOwnership(player, gamePassId)
 		if not player.Parent then
 			return
@@ -174,6 +259,7 @@ local function onGamePassPurchaseFinished(player: Player, gamePassId: number, wa
 				seen[gamePassId] = "bought"
 				Monetization.OnGamePassPurchased:Fire(player, gamePassId)
 			end
+			reportOwned(player, gamePassId, true)
 			return
 		end
 		-- Keep asking after a trial: a purchase made during a trial that started in another
@@ -182,16 +268,47 @@ local function onGamePassPurchaseFinished(player: Player, gamePassId: number, wa
 			seen[gamePassId] = "trial"
 			Monetization.OnGamePassTrialStarted:Fire(player, gamePassId)
 		end
-		local delay = PASS_CONFIRM_DELAYS[attempt]
+		local delay: number? = PASS_CONFIRM_DELAYS[attempt]
+		if delay == nil then
+			local late = attempt - #PASS_CONFIRM_DELAYS
+			if late == 1 and not seen[gamePassId] then
+				warn(`[Monetization] game pass {gamePassId} for {player.Name}: the prompt finished but Roblox does not report a purchase or trial`)
+			end
+			-- Also after a trial: what was bought during it can take longer to show.
+			if watched[gamePassId] then
+				delay = WATCHED_CONFIRM_DELAYS[math.min(late, #WATCHED_CONFIRM_DELAYS)]
+			elseif not state.restart then
+				return
+			end
+		end
 		if delay then
-			task.wait(delay)
+			-- A prompt that finishes meanwhile is looked at right away.
+			local waited = 0
+			while waited < delay and not state.restart do
+				waited += task.wait(math.min(1, delay - waited))
+			end
 		end
 	end
-	local seen = announced[player]
-	if seen and seen[gamePassId] then
+end
+
+local function onGamePassPurchaseFinished(player: Player, gamePassId: number, wasPurchased: boolean): ()
+	if not wasPurchased then
 		return
 	end
-	warn(`[Monetization] game pass {gamePassId} for {player.Name}: the prompt finished but Roblox does not report a purchase or trial`)
+	local mine = confirming[player]
+	if mine == nil then
+		mine = {}
+		confirming[player] = mine
+	end
+	local running = mine[gamePassId]
+	if running then
+		running.restart = true
+		return
+	end
+	local state: Confirming = { restart = false }
+	mine[gamePassId] = state
+	confirmPurchase(player, gamePassId, state)
+	mine[gamePassId] = nil
 end
 
 -- ── ProcessReceipt (idempotent) ──
@@ -315,6 +432,13 @@ Lifecycle.Define(Monetization, {
 		MarketplaceService.PromptGamePassPurchaseFinished:Connect(onGamePassPurchaseFinished)
 		Players.PlayerRemoving:Connect(function(player: Player)
 			announced[player] = nil
+			confirming[player] = nil
+			reported[player] = nil
+		end)
+		Players.PlayerAdded:Connect(function(player: Player)
+			if next(watched) ~= nil then
+				watchPlayer(player)
+			end
 		end)
 	end,
 })
