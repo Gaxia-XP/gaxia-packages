@@ -86,6 +86,9 @@ type Piece = {
 -- A part that the ball is about to touch: the share of its way until then, and where.
 type Contact = { piece: Piece, share: number, at: Vector3 }
 
+-- A part that withstood the ball: where the ball touches it, and the direction it stops.
+type Wall = { at: Vector3, normal: Vector3 }
+
 local BreakableService = {}
 
 -- ── Constants ──
@@ -95,6 +98,7 @@ local TOUCH_GAP  : number = 0.1 -- studs between two faces that still count as t
 local SKIN       : number = 0.2 -- studs added to the ball, so a hit is seen just before the engine sees it
 local MIN_SPEED  : number = 4 -- studs/s; anything slower is leaning, not hitting
 local LOOK_AHEAD : number = 2 -- physics steps
+local BEHIND     : number = 0.05 -- studs; a part this much further than one that holds is behind it
 local TIDY_EVERY : number = 0.25 -- s between two rounds of tidying
 
 -- ── Helpers ──
@@ -270,8 +274,9 @@ function BreakableService.new(parts: { BasePart }, options: Options): Structure
 	end
 
 	-- Looks where the ball will be within the next two physics steps and breaks what it is about to
-	-- hit, so the parts are already free when the engine makes them collide. Call it in
-	-- RunService.PreSimulation. Returns how many parts came loose.
+	-- hit, so the parts are already free when the engine makes them collide. A part that withstands
+	-- the ball covers what stands behind it. Call it in RunService.PreSimulation. Returns how many
+	-- parts came loose.
 	function self.HitAhead(_self: any, ball: BasePart, dt: number): number
 		if not running then
 			return 0
@@ -287,7 +292,7 @@ function BreakableService.new(parts: { BasePart }, options: Options): Structure
 		local now = os.clock()
 		local reached : { Contact } = {}
 		for _, piece in order do
-			if not piece.loose and now - piece.hitAt >= repeatDelay then
+			if not piece.loose then
 				local share, at = BreakableMath.Reach(piece.box, from, way, radius)
 				if share and at then
 					table.insert(reached, { piece = piece, share = share, at = at })
@@ -299,19 +304,32 @@ function BreakableService.new(parts: { BasePart }, options: Options): Structure
 			return if a.share ~= b.share then a.share < b.share else (a.at - from).Magnitude < (b.at - from).Magnitude
 		end)
 		local broke = false
+		local walls : { Wall } = {}
 		for _, contact in reached do
 			local towards = contact.at - from
 			local normal = if towards.Magnitude > 0.01 then towards.Unit else velocity.Unit
-			local speed = velocity:Dot(normal)
+			-- What is left of the ball's speed after the parts in front that did not give way.
+			local left = velocity
+			for _, wall in walls do
+				if (contact.at - wall.at):Dot(wall.normal) > BEHIND then
+					left -= wall.normal * math.max(0, left:Dot(wall.normal))
+				end
+			end
+			local speed = left:Dot(normal)
 			if speed < MIN_SPEED then
 				continue
 			end
 			local piece = contact.piece
-			piece.hitAt = now
-			self.Hit:Fire(piece.part, contact.at, speed, ball)
-			if breakFrom(piece, speed) then
-				broke = true
-				velocity -= normal * math.min(speed, piece.strength) * slow
+			if now - piece.hitAt >= repeatDelay then
+				piece.hitAt = now
+				self.Hit:Fire(piece.part, contact.at, speed, ball)
+				if breakFrom(piece, speed) then
+					broke = true
+					velocity -= normal * math.min(speed, piece.strength) * slow
+				end
+			end
+			if #piece.grounds > 0 or next(piece.joints) ~= nil then
+				table.insert(walls, { at = contact.at, normal = normal })
 			end
 		end
 		if not broke then

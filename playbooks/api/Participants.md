@@ -44,7 +44,7 @@ local Participants = GaxiaServer.Participants
 - `Participants.RemoveBot(who: Participant): ()`
   Removes a bot and destroys its model.
 - `Participants.FillTo(total: number, makeBot: (number: number) -> (Model, string?)): ()`
-  Adds or removes bots until players and bots together are `total`. A bot that is dead or fell apart is replaced. `makeBot(number)` returns a model in the Workspace, and a name if you like. Call it between rounds, not in the middle of one.
+  Adds or removes bots until players and bots together are `total`. A bot that is dead or fell apart is replaced. `makeBot(number)` returns a model in the Workspace, and a name if you like. `makeBot` may yield: whoever joins or leaves meanwhile counts too. Call it between rounds, not in the middle of one.
 - `Participants.ForgetMemory(): ()`
   Empties everybody's Memory. Call it when a round starts, so that no bot follows last round's plan.
 - `Participants.MarkActive(who: Participant): ()`

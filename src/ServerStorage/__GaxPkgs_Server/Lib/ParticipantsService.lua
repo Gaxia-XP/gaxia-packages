@@ -327,26 +327,40 @@ end
 
 -- Adds or removes bots until players and bots together are `total`. A bot that is dead or fell
 -- apart is replaced. `makeBot(number)` returns a model in the Workspace, and a name if you like.
--- Call it between rounds, not in the middle of one.
+-- `makeBot` may yield: whoever joins or leaves meanwhile counts too. Call it between rounds, not in
+-- the middle of one.
 function ParticipantsService.FillTo(total: number, makeBot: (number: number) -> (Model, string?)): ()
-	local real = 0
-	local bots : { Participant } = {}
 	for _, who in table.clone(list) do
-		if who.Player then
-			real += 1
-		elseif isStanding(who) then
-			table.insert(bots, who)
-		else
+		if who.Bot and not isStanding(who) then
 			ParticipantsService.RemoveBot(who)
 		end
 	end
-	local wanted = math.max(0, total - real)
-	while #bots > wanted do
-		ParticipantsService.RemoveBot(table.remove(bots) :: Participant)
+	-- Takes away the bots that are too many, and tells whether one is missing.
+	local function isShort(): boolean
+		local real = 0
+		local bots : { Participant } = {}
+		for _, who in list do
+			if who.Player then
+				real += 1
+			else
+				table.insert(bots, who)
+			end
+		end
+		local wanted = math.max(0, total - real)
+		while #bots > wanted do
+			ParticipantsService.RemoveBot(table.remove(bots) :: Participant)
+		end
+		return #bots < wanted
 	end
-	for _ = #bots + 1, wanted do
+	local made = 0
+	while isShort() and made < total do
+		made += 1
 		local model, name = makeBot(botCount + 1)
-		ParticipantsService.AddBot(model, name)
+		if isShort() then
+			ParticipantsService.AddBot(model, name)
+		elseif byBot[model] == nil then
+			model:Destroy() -- a player took the place while it was made
+		end
 	end
 end
 

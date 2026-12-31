@@ -35,14 +35,50 @@ check("their models are gone", server("return workspace:FindFirstChild('Bot1') =
 server("P.FillTo(1, _G.makeBot)")
 check("shrinks, but keeps players", server("local a, b = P.Count() return a .. '+' .. b"), "2+0")
 
+-- A model that takes a while: whoever joins or leaves meanwhile counts too.
+server([[
+	_G.made = 0
+	task.spawn(function()
+		P.FillTo(3, function(number)
+			_G.made += 1
+			local model, name = _G.makeBot(number)
+			model.Name = "Slow"
+			task.wait(1)
+			return model, name
+		end)
+		_G.filled = true
+	end)
+]])
+harness.advance(0.5)
+local cleo = harness.join("Cleo")
+harness.advance(1.5)
+check("a player joined while a bot was made", server("local a, b = P.Count() return a .. '+' .. b .. ' ' .. tostring(_G.filled)"), "3+0 true")
+check("the bot that is not needed is gone", server("return workspace:FindFirstChild('Slow') == nil"), true)
+server([[
+	_G.filled = false
+	task.spawn(function()
+		P.FillTo(4, function(number)
+			local model, name = _G.makeBot(number)
+			task.wait(1)
+			return model, name
+		end)
+		_G.filled = true
+	end)
+]])
+harness.advance(0.5)
+harness.leave(cleo)
+harness.advance(2.5)
+check("a player left while a bot was made", server("local a, b = P.Count() return a .. '+' .. b .. ' ' .. tostring(_G.filled)"), "2+2 true")
+server("P.FillTo(2, _G.makeBot)")
+
 -- Roles are attributes that clients can read.
 server("P.FillTo(4, _G.makeBot) for _, w in P.GetAll() do P.SetRole(w, 'Builder') end")
 check("the client reads the role", harness.runClient(ana, "return game.Players.LocalPlayer:GetAttribute('Role')"), "Builder")
 check("all builders", server("return #P.WithRole('Builder')"), 4)
 
 -- Memory does not outlive a round.
-server("by('Robo 6').Memory.plan = 'left'; P.ForgetMemory()")
-check("Memory emptied", server("return by('Robo 6').Memory.plan"), nil)
+server("by('Robo 8').Memory.plan = 'left'; P.ForgetMemory()")
+check("Memory emptied", server("return by('Robo 8').Memory.plan"), nil)
 
 -- An idle role holder: warned once, reported once, activity resets it.
 server([[
@@ -53,7 +89,7 @@ server([[
 		OnVacant = function(who, reason) table.insert(_G.watch, `{who.Name} {reason}`) end,
 	})
 	P.SetRole(by("Ana"), "Driver")
-	P.SetRole(by("Robo 6"), "Driver")
+	P.SetRole(by("Robo 8"), "Driver")
 ]])
 harness.advance(3)
 check("warned", server("return table.concat(_G.watch, ', ')"), "warn Ana 3")
@@ -74,7 +110,7 @@ check("the list", server("local a, b = P.Count() return a .. '+' .. b"), "0+2")
 
 -- A move: out of the seat, standing still, a bot forgets where it was going.
 check("MoveTo", server([[
-	local bot = by("Robo 6")
+	local bot = by("Robo 8")
 	local model, root, humanoid = P.GetBody(bot)
 	humanoid.Sit = true
 	root.AssemblyLinearVelocity = Vector3.new(50, 0, 0)

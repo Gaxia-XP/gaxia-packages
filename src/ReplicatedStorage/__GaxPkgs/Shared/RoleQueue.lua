@@ -53,6 +53,7 @@ local function take(state: State, needed: number, soloEvery: number, key: (any) 
 		state.soloPicks += 1
 		if needed > 0 and state.soloPicks % soloEvery == 0 then
 			chosen[1] = members[1]
+			state.hadTurn[key(members[1])] = true -- whoever joins now is next
 		end
 		return chosen
 	end

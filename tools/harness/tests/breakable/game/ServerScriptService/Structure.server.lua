@@ -157,6 +157,31 @@ check(built:HitAhead(ball, 1 / 60) == 2, "a very fast ball jumps over the parts"
 built:Destroy()
 f:ClearAllChildren()
 
+-- A part that holds covers a weak one behind it, on every frame, but not one beside it.
+local front = part("front", Vector3.new(4, 2, 0), Vector3.new(1, 4, 4), f)
+local rear = part("rear", Vector3.new(5.1, 2, 0), Vector3.new(1, 4, 4), f)
+local beside = part("beside", Vector3.new(4, 2, 4.2), Vector3.new(1, 4, 4), f)
+local rest = { { front, 200 }, { rear, 10 }, { beside, 10 } } :: { { any } }
+built = Breakable.new({ front, rear, beside }, { Holders = { floor }, Spread = 0, Strength = function(thing: BasePart): number
+	for _, entry in rest do
+		if entry[1] == thing then
+			return entry[2]
+		end
+	end
+	return 0
+end })
+ball.CFrame = CFrame.new(1, 2, 1)
+for _ = 1, 20 do
+	ball.AssemblyLinearVelocity = Vector3.new(90, 0, 0)
+	built:HitAhead(ball, 1 / 60)
+	task.wait(1 / 60)
+	ball.CFrame = CFrame.new(1, 2, 1)
+end
+check(not built:IsLoose(front) and not built:IsLoose(rear), "a ball hits through a part that holds")
+check(built:IsLoose(beside), "a part beside one that holds is spared")
+built:Destroy()
+f:ClearAllChildren()
+
 -- Twenty rounds leave nothing behind.
 local before = #workspace:GetDescendants()
 for _ = 1, 20 do
