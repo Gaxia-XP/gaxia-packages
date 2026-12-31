@@ -1,0 +1,7 @@
+{
+  "description": "(wrecking-crane) the driver's controls send nothing while nothing is held, once per swing, and nothing after Destroy",
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[Controls] ok" }],
+  "notPrints": ["[Controls] FAIL"]
+}

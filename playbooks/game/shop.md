@@ -205,4 +205,4 @@ It gives every tester at least 500 Coins on each Play, only in Studio, so you ca
 ## See also
 
 - [API: Shop](../api/Shop.md) · [API: Economy](../api/Economy.md) · [API: Item](../api/Item.md)
-- [Coins and leaderstats](currency-and-leaderstats.md) · [Items and inventory](items-and-inventory.md) · [Robux purchases](robux-purchases.md) · [Client ↔ server](../start/04-client-server-communication.md) · [Troubleshooting](../troubleshooting.md)
+- [3D pictures on cards](pictures-of-models.md) · [Coins and leaderstats](currency-and-leaderstats.md) · [Items and inventory](items-and-inventory.md) · [Robux purchases](robux-purchases.md) · [Client ↔ server](../start/04-client-server-communication.md) · [Troubleshooting](../troubleshooting.md)

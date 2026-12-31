@@ -1,0 +1,14 @@
+{
+  "description": "(soft-shutdown) a waiting server loads no player data, tells the screen although the game's remotes don't exist, and sends everybody back until they are gone",
+  "studio": false,
+  "reserved": true,
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "kicks": 0,
+  "prints": [
+    { "contains": "[SoftShutdown] waiting ok" },
+    { "contains": "[SoftShutdown] client Waiting", "world": "client:Ana" }
+  ],
+  "notPrints": ["[SoftShutdown] FAIL", "game started"]
+}

@@ -46,6 +46,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Memory](Memory.md) |  | Cross-server short-lived storage over MemoryStoreService (sorted maps, queues). |
 | [Messages](Messages.md) |  | Cross-server messaging over MessagingService with JSON payloads. |
 | [Teleport](Teleport.md) |  | Hardened TeleportService wrapper: retries, reserved servers, teleport data. |
+| [SoftShutdown](SoftShutdown.md) |  | Updates without disconnects: when a server closes, its players go to a waiting server and back to the new version. |
 
 ### Economy & items
 
@@ -77,6 +78,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Analytics](Analytics.md) | yes | Typed event funnel: Economy / Level / Quest events routed to one sink. |
 | [Idle](Idle.md) | yes | Passive and offline earnings (idle / tycoon loop). |
 | [Round](Round.md) |  | Rounds and waves: ordered phases with timers, several rounds per server, synced to clients. |
+| [Tips](Tips.md) | yes | Short tips for new players, each shown once: a text and an arrow over a button or a place, remembered in the save file. |
 
 ### Gameplay & world
 
@@ -92,7 +94,11 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Raid](Raid.md) |  | Raid / heist state machine. |
 | [AI](AI.md) |  | NPC movement over PathfindingService. |
 | [Pet](Pet.md) | yes | Stat-boost pets: hatch from eggs, equip, client pet panel (P key). |
+| [RoleQueue](RoleQueue.md) |  | Fair turns for a special role: nobody gets a second turn before everybody had one. |
 | [Hitbox](Hitbox.md) | yes | Hits judged by what the player saw, for players, NPCs and moving traps. |
+| [Participants](Participants.md) |  | Players and bots in one list, with a role each: fill up with bots, replace broken ones, notice a role holder who left or went idle. |
+| [Breakable](Breakable.md) |  | Structures that break where they are hit, fall when nothing holds them up, and can be put back piece by piece. |
+| [WreckingCrane](WreckingCrane.md) |  | A crane with a ball on a rope that a player or the server drives: turn, hoist and swing, moved by the server only. |
 
 ### Effects
 
@@ -136,6 +142,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Sound](Sound.md) |  | Pooled sound playback with a 3-bus mixer, and crossfading music with its own volume and speed per track. |
 | [Effects](Effects.md) |  | Particle / beam / trail bursts, pop-up cartoon words and landing rings. |
 | [Dash](Dash.md) |  | A quick dash for the player's character that slides along walls instead of bouncing off. |
+| [Portrait](Portrait.md) |  | 3D pictures of models in ViewportFrames, framed to fit, for shop cards and inventories. |
 | [Dialog](Dialog.md) |  | Branching NPC dialog with typewriter text and choices. |
 | [Cutscene](Cutscene.md) |  | Sequenced cutscenes: camera tweens, dialog, fades. |
 | [Prompt](Prompt.md) |  | Tracks the active ProximityPrompt, manual hold controls (touch buttons) and a highlight on its model (Gaxia.Prompt). |

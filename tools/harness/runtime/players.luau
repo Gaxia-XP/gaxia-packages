@@ -139,6 +139,18 @@ I.define("Players", {
 			H.asyncYield()
 			return wrap(world, I.new("HumanoidDescription", nil))
 		end,
+		CreateHumanoidModelFromDescription = function(self, description, rig)
+			local _, world = self_(self, "CreateHumanoidModelFromDescription")
+			H.checkObject(description, 1, 2)
+			H.asyncYield()
+			return wrap(world, P.humanoidModel(world, rig))
+		end,
+		CreateHumanoidModelFromDescriptionAsync = function(self, description, rig)
+			local _, world = self_(self, "CreateHumanoidModelFromDescriptionAsync")
+			H.checkObject(description, 1, 2)
+			H.asyncYield()
+			return wrap(world, P.humanoidModel(world, rig))
+		end,
 		GetCharacterAppearanceInfoAsync = function()
 			H.asyncYield()
 			return { assets = {}, bodyColors = {}, scales = {}, playerAvatarType = "R15" }
@@ -278,8 +290,9 @@ I.define("Player", {
 		HasAppearanceLoaded = function()
 			return true
 		end,
-		GetJoinData = function()
-			return { LaunchData = "", SourcePlaceId = 0, SourceGameId = 0, Members = {} }
+		GetJoinData = function(self)
+			local raw = self_(self, "GetJoinData")
+			return { LaunchData = "", SourcePlaceId = 0, SourceGameId = 0, Members = {}, TeleportData = raw.teleportData }
 		end,
 		RequestStreamAroundAsync = function() end,
 		DistanceFromCharacter = function(self, pos)
@@ -343,6 +356,12 @@ local function defaultCharacter()
 	table.insert(hum.children, animator)
 	model.props.PrimaryPart = root
 	return model
+end
+
+-- A default character with nobody behind it, for Players:CreateHumanoidModelFromDescriptionAsync. Its parts
+-- are always the R15 ones, whatever the description says.
+function P.humanoidModel(world, _rig)
+	return I.clone(defaultCharacter(), H.ownerFor(world))
 end
 
 local function spawnCFrame()
@@ -458,12 +477,13 @@ end
 local nextUserId = 0
 P.list = {}
 
-function P.join(name: string, userId: number?)
+function P.join(name: string, userId: number?, teleportData: any)
 	nextUserId += 1
 	local plr = I.new("Player", nil)
 	plr.Name = name
 	plr.props.UserId = userId or (H.options.firstUserId or 1) + nextUserId - 1
 	plr.props.DisplayName = name
+	plr.teleportData = teleportData
 	local world = W.new("client:" .. name, "client", plr)
 	plr.clientWorld = world
 	for _, cls in { "Backpack", "PlayerGui", "StarterGear" } do

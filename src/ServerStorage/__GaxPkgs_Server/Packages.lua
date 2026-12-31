@@ -406,10 +406,50 @@ local Packages: Types.PackageManifest = {
 			Requires = {},
 		},
 		{
+			Name = "RoleQueue", Category = "Gameplay & world",
+			Description = "Fair turns for a special role: nobody gets a second turn before everybody had one.",
+			Replicated = { "Shared/RoleQueue" },
+			Requires = {},
+		},
+		{
 			Name = "Hitbox", Category = "Gameplay & world", Boot = true,
 			Description = "Hits judged by what the player saw, for players, NPCs and moving traps.",
 			Server = { "Lib/HitboxService" },
 			Replicated = { "Shared/Chrono", "Shared/HitboxChrono", "Shared/HitboxMath", "Client/HitboxController" },
+			Requires = {},
+		},
+		{
+			Name = "SoftShutdown", Category = "Data & players",
+			Description = "Updates without disconnects: when a server closes, its players go to a waiting server and back to the new version.",
+			Server = { "Lib/SoftShutdownService" },
+			Replicated = { "Client/SoftShutdownController" },
+			Requires = { "Teleport" },
+		},
+		{
+			Name = "Participants", Category = "Gameplay & world",
+			Description = "Players and bots in one list, with a role each: fill up with bots, replace broken ones, notice a role holder who left or went idle.",
+			Server = { "Lib/ParticipantsService" },
+			Requires = {},
+		},
+		{
+			Name = "Tips", Category = "Progression & live ops", Boot = true,
+			Description = "Short tips for new players, each shown once: a text and an arrow over a button or a place, remembered in the save file.",
+			Server = { "Lib/TipsService" },
+			Replicated = { "Client/TipsController" },
+			Requires = { "Data" },
+		},
+		{
+			Name = "Breakable", Category = "Gameplay & world",
+			Description = "Structures that break where they are hit, fall when nothing holds them up, and can be put back piece by piece.",
+			Server = { "Lib/BreakableService" },
+			Replicated = { "Client/BreakableController", "Shared/BreakableMath" },
+			Requires = {},
+		},
+		{
+			Name = "WreckingCrane", Category = "Gameplay & world",
+			Description = "A crane with a ball on a rope that a player or the server drives: turn, hoist and swing, moved by the server only.",
+			Server = { "Lib/WreckingCraneService" },
+			Replicated = { "Client/WreckingCraneController" },
 			Requires = {},
 		},
 		-- ── Client systems ───────────────────────────────────
@@ -447,6 +487,12 @@ local Packages: Types.PackageManifest = {
 			Name = "Dash", Category = "Client systems",
 			Description = "A quick dash for the player's character that slides along walls instead of bouncing off.",
 			Replicated = { "Client/DashController", "Shared/DashMath" },
+			Requires = {},
+		},
+		{
+			Name = "Portrait", Category = "Client systems",
+			Description = "3D pictures of models in ViewportFrames, framed to fit, for shop cards and inventories.",
+			Replicated = { "Client/Portrait" },
 			Requires = {},
 		},
 		{
