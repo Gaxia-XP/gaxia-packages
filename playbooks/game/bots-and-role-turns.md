@@ -31,6 +31,7 @@ local Participants = GaxiaServer.Participants
 local FILL_TO = 4 -- players and bots together
 local ROUND_SECONDS = 30
 local TAG_DISTANCE = 6
+local FIELD = 60 -- bots stay within this many studs of the middle
 
 -- 1. A bot is any model with a Humanoid and a HumanoidRootPart, in the Workspace.
 local function makeBot(number: number): (Model, string?)
@@ -99,7 +100,8 @@ local function think(who: Participant)
 	end
 	if nearest then
 		local way = nearest.Position - root.Position
-		humanoid:MoveTo(root.Position + (if who.Role == "It" then way else -way))
+		local goal = root.Position + (if who.Role == "It" then way else -way)
+		humanoid:MoveTo(Vector3.new(math.clamp(goal.X, -FIELD, FIELD), goal.Y, math.clamp(goal.Z, -FIELD, FIELD)))
 	end
 end
 

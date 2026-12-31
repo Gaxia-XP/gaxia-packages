@@ -49,10 +49,10 @@ wall.Parent = workspace
 local crane = Instance.new("Model")
 crane.Name = "Crane"
 local yellow = Color3.fromRGB(240, 180, 40)
-local hub = part("Hub", Vector3.new(4, 4, 4), AT + Vector3.new(0, 42, 38), yellow, crane)
+local hub = part("Hub", Vector3.new(4, 4, 4), AT + Vector3.new(0, 42, 42), yellow, crane)
 local arm = part("Arm", Vector3.new(2, 2, 34), hub.Position + Vector3.new(0, 0, -17), yellow, crane)
 local tip = part("Tip", Vector3.new(2, 1, 2), hub.Position + Vector3.new(0, -1.5, -34), yellow, crane)
-part("Mast", Vector3.new(3, 40, 3), AT + Vector3.new(0, 20, 38), yellow, crane)
+part("Mast", Vector3.new(3, 40, 3), AT + Vector3.new(0, 20, 42), yellow, crane)
 local ball = part("Ball", Vector3.new(7, 7, 7), tip.Position - Vector3.new(0, 12, 0), Color3.fromRGB(60, 60, 70), crane)
 ball.Shape = Enum.PartType.Ball
 ball.CustomPhysicalProperties = PhysicalProperties.new(4, 0.3, 0.2)
@@ -115,20 +115,27 @@ Net.Server.RegisterFunction("RepairBlock", {
 	rate = 5,
 })
 
--- 5. The first player drives. When they leave, the server does.
-local function chooseDriver()
-	local player = Players:GetPlayers()[1]
-	driver:Take(player) -- nil = the server
-	for _, other in Players:GetPlayers() do
-		other:SetAttribute("DrivesCrane", other == player)
+-- 5. Who drives: whoever asks first, held in place meanwhile. Without a driver, the server steers.
+local function drive(player: Player, wants: boolean)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if wants and root and driver:GetDriver() == nil then
+		driver:Take(player)
+	elseif not wants and driver:GetDriver() == player then
+		driver:Take(nil)
 	end
+	local drives = driver:GetDriver() == player
+	if root then root.Anchored = drives end -- the keys that drive also walk
+	player:SetAttribute("DrivesCrane", drives)
 end
-Players.PlayerAdded:Connect(chooseDriver)
-Players.PlayerRemoving:Connect(function()
-	task.defer(chooseDriver)
+Net.OnServer("DriveCrane", function(player: Player, wants: any)
+	drive(player, wants == true)
+end, { rate = 2, burst = 4 })
+Players.PlayerRemoving:Connect(function(player)
+	drive(player, false)
 end)
+driver:Take(nil)
 newRound()
-chooseDriver()
 print("[Demolition] ready")
 
 local roundEnds = os.clock() + 90
@@ -186,7 +193,8 @@ knob.Position = UDim2.fromScale(0.5, 0.5)
 knob.Size = UDim2.fromOffset(50, 50)
 knob.BackgroundColor3 = Color3.fromRGB(240, 180, 40)
 knob.Parent = stick
-local up, down, swing, repair = button("Up", -110), button("Down", -10), button("Swing", 90), button("Repair", 190)
+local up, down, swing = button("Up", -110), button("Down", -10), button("Swing", 90)
+local repair, driving = button("Repair", 190), button("Drive", 290)
 
 -- 1. The crane, while this player drives it. Also A and D, W and S, Space.
 type Controls = typeof(Gaxia.WreckingCrane.StartControls({ Send = function() end }))
@@ -209,6 +217,9 @@ local function driveOrNot()
 	end
 end
 player:GetAttributeChangedSignal("DrivesCrane"):Connect(driveOrNot)
+driving.Activated:Connect(function()
+	Gaxia.Net.FireServer("DriveCrane", player:GetAttribute("DrivesCrane") ~= true)
+end)
 driveOrNot()
 
 -- 2. The repair tool: take it out, then click or tap an outlined block.
@@ -228,13 +239,13 @@ print("[DemolitionControls] ready")
 
 ## Check that it works
 
-1. Press **Play**. Output shows `[Demolition] ready` and `[DemolitionControls] ready`, and no red errors. A wall and a crane stand in front of the spawn.
-2. Hold **S** to let the ball down and press **Space** when it swings towards the wall. Blocks come loose where it hits. Output names them.
+1. Press **Play**. Output shows `[Demolition] ready` and `[DemolitionControls] ready`, and no red errors. A wall and a crane stand in front of the spawn. The server steers the crane, and blocks come loose.
+2. Press **Drive**: your character stands still and the crane is yours. Hold **S** to let the ball down, **A** and **D** to turn, and press **Space** when the ball swings towards the wall. Output names the blocks that come loose.
 3. Hit the bottom row: the blocks above fall too, unless they still hang on their neighbours.
-4. Press **Repair** and walk up to a loose block that lies near its place. It gets a green outline. Click it: it jumps back, and Output shows `repair: ok`.
-5. Click again at once: `repair: Cooldown`. Stand in the gap: `repair: SomeoneThere`.
+4. Press **Drive** again, then **Repair**, and walk up to a loose block that lies near its place. It gets a green outline. Click it: it jumps back, and Output shows `repair: ok`.
+5. Click another one at once: `repair: Cooldown`. Stand in the gap: `repair: SomeoneThere`.
 6. Loose blocks are gone after 12 seconds. After 90 seconds a new wall stands there.
-7. **Test → Clients and Servers → 2 players**: close the driver's client. The other player drives.
+7. **Test → Clients and Servers → 2 players**: while one drives, **Drive** does nothing for the other. Close the driver's client: the server steers again.
 
 ## Common mistakes
 
@@ -242,6 +253,8 @@ print("[DemolitionControls] ready")
 |---|---|---|
 | `ball.Touched` to break blocks | `HitAhead` in `BeforePhysics` | `Touched` comes after the ball has bounced, and misses thin parts when it is fast. |
 | An anchored arm or tip | Weld them to the hub, `Anchored = false` | They would stay where they are when the hub turns. |
+| A driver who can walk | `Anchored = true` on their root, or a seat | W, A, S, D and Space also move the character. |
+| The ball hangs right in front of the wall | About 8 studs before it | Without room to swing it only leans on the wall, too slow to break anything. |
 | No `Destroy` at the end of a round | `structure:Destroy()`, then clear the folder | Loose blocks and joints would pile up round after round. |
 | The client says "I repaired it" | `RepairBy` on the server | A cheater would repair everything from anywhere. |
 | A picture glued to a block with its own Anchored part | Weld it to the block | It would hang in the air when the block falls. |
