@@ -774,7 +774,6 @@ Gaxia.DashMath.LookAhead(speed: number): number   → Dash.md
 Gaxia.DashMath.WallNormal(normal: Vector3, maxSlopeDeg: number): Vector3?   → Dash.md
 Gaxia.DashMath.Limit(velocity: Vector3, wall: Wall): Vector3   → Dash.md
 Gaxia.DashMath.Slide(velocity: Vector3, findWall: (velocity: Vector3) -> Wall?): Vector3   → Dash.md
-Gaxia.Portrait.FitDistance(size: Vector3, view: CFrame, fieldOfView: number, aspect: number): number   → Portrait.md
 Gaxia.Portrait.Clear(viewport: ViewportFrame): ()   → Portrait.md
 Gaxia.Portrait.Show(viewport: ViewportFrame, source: (Model | BasePart) | (() -> Instance?), options: Options?): boolean   → Portrait.md
 Gaxia.Dialog.IsOpen(): boolean   → Dialog.md

@@ -23,8 +23,6 @@ local Portrait = Gaxia.Portrait
 
 ### Functions
 
-- `Portrait.FitDistance(size: Vector3, view: CFrame, fieldOfView: number, aspect: number): number`
-  How far the camera must be from the middle of a box so that all of it is in the picture. `view` is the camera's rotation relative to the box, `fieldOfView` in degrees, `aspect` = width / height.
 - `Portrait.Clear(viewport: ViewportFrame): ()`
   Empties the picture.
 - `Portrait.Show(viewport: ViewportFrame, source: (Model | BasePart) | (() -> Instance?), options: Options?): boolean`
@@ -52,6 +50,5 @@ export type Options = {
 export type PortraitType = {
     Show : (viewport: ViewportFrame, source: (Model | BasePart) | (() -> Instance?), options: Options?) -> boolean,
     Clear : (viewport: ViewportFrame) -> (),
-    FitDistance : (size: Vector3, view: CFrame, fieldOfView: number, aspect: number) -> number,
 }
 ```

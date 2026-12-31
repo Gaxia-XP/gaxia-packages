@@ -55,6 +55,22 @@ for _, size in { Vector3.new(4, 4, 4), Vector3.new(1, 30, 1), Vector3.new(40, 2,
 	end
 end
 
+-- The model fills the picture: something touches the margin, whatever the angle. A ball counts as round.
+do
+	local v = viewport(100, 100)
+	local crate = part("Crate", Vector3.zero, Vector3.new(4, 4, 4))
+	Portrait.Show(v, crate)
+	check(reach(v) > 0.83 and reach(v) < 0.85, `a crate reaches {reach(v)}`)
+	local ball = part("Ball", Vector3.new(9, 9, 9), Vector3.new(6, 6, 6))
+	ball.Shape = Enum.PartType.Ball
+	Portrait.Show(v, ball, { Yaw = 50 })
+	local camera = v.CurrentCamera :: Camera
+	local far = (camera.CFrame.Position - ball.Position).Magnitude
+	local edge = math.tan(math.asin(3 / far)) / math.tan(math.rad(camera.FieldOfView) / 2)
+	check(math.abs(edge - 0.84) < 0.001, `a ball reaches {edge}`)
+	v:Destroy()
+end
+
 -- The front: a nose on the -Z side is nearer to the camera than the back.
 local v = viewport(100, 100)
 local statue = Instance.new("Model")

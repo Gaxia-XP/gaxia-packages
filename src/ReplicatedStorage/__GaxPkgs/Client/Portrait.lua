@@ -34,7 +34,6 @@ export type Options = {
 export type PortraitType = {
 	Show : (viewport: ViewportFrame, source: (Model | BasePart) | (() -> Instance?), options: Options?) -> boolean,
 	Clear : (viewport: ViewportFrame) -> (),
-	FitDistance : (size: Vector3, view: CFrame, fieldOfView: number, aspect: number) -> number,
 }
 
 -- Client-only: pictures are drawn on the player's own screen.
@@ -54,14 +53,15 @@ end
 
 -- ── State (per ViewportFrame; forgotten with it) ──
 type Shown = { key: any, ready: boolean, world: WorldModel?, refit: RBXScriptConnection? } -- not ready: `world` is still the picture before
+type Point = { at: Vector3, radius: number }
 local shown : { [ViewportFrame]: Shown } = setmetatable({}, { __mode = "k" }) :: any
 
 local Portrait = {}
 
 -- ── Helpers ──
 
--- The box around some parts, along the axes of `frame`.
-local function boxAround(parts: { BasePart }, frame: CFrame): (CFrame, Vector3)
+-- The middle of the box around some parts, along the axes of `frame`.
+local function middleOf(parts: { BasePart }, frame: CFrame): CFrame
 	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, part in parts do
 		local place = frame:ToObjectSpace(part.CFrame)
@@ -71,11 +71,11 @@ local function boxAround(parts: { BasePart }, frame: CFrame): (CFrame, Vector3)
 		low = low:Min(place.Position - reach)
 		high = high:Max(place.Position + reach)
 	end
-	return frame * CFrame.new((low + high) / 2), high - low
+	return frame * CFrame.new((low + high) / 2)
 end
 
--- What the camera frames: its middle, turned like the model, and its size.
-local function boundsOf(thing: Instance, fit: Fit): (CFrame, Vector3)
+-- What the camera frames: the parts that count, and their middle, turned like the model.
+local function framed(thing: Instance, fit: Fit): ({ BasePart }, CFrame)
 	local parts : { BasePart } = {}
 	local body : { BasePart } = {}
 	local function add(part: BasePart): ()
@@ -95,34 +95,45 @@ local function boundsOf(thing: Instance, fit: Fit): (CFrame, Vector3)
 		end
 	end
 	local frame = if thing:IsA("PVInstance") then thing:GetPivot() else CFrame.identity
-	if fit == "Body" and #body > 0 then
-		return boxAround(body, frame)
-	elseif #parts > 0 then
-		return boxAround(parts, frame)
-	end
-	return frame, Vector3.one
+	local counted = if fit == "Body" and #body > 0 then body else parts
+	return counted, if #counted > 0 then middleOf(counted, frame) else frame
 end
 
--- ── Public API ──
+-- The points that must be in the picture, as the camera sees them from the middle: the corners of
+-- every part, and the middle of every ball with its radius.
+local function pointsOf(parts: { BasePart }, eye: CFrame): { Point }
+	local points : { Point } = {}
+	for _, part in parts do
+		local place = eye:ToObjectSpace(part.CFrame)
+		if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+			table.insert(points, { at = place.Position, radius = math.min(part.Size.X, part.Size.Y, part.Size.Z) / 2 })
+			continue
+		end
+		local half = part.Size / 2
+		for i = 0, 7 do
+			local corner = Vector3.new(if i % 2 == 0 then half.X else -half.X, if i // 2 % 2 == 0 then half.Y else -half.Y, if i < 4 then half.Z else -half.Z)
+			table.insert(points, { at = (place * CFrame.new(corner)).Position, radius = 0 })
+		end
+	end
+	return points
+end
 
--- How far the camera must be from the middle of a box so that all of it is in the picture. `view` is
--- the camera's rotation relative to the box, `fieldOfView` in degrees, `aspect` = width / height.
-function Portrait.FitDistance(size: Vector3, view: CFrame, fieldOfView: number, aspect: number): number
+-- How far back from the middle the camera must stand to have all points in the picture.
+local function distanceFor(points: { Point }, fieldOfView: number, aspect: number): number
 	local tanUp = math.tan(math.rad(fieldOfView) / 2)
 	local tanSide = tanUp * math.max(aspect, 0.01)
-	local half = size / 2
+	local roundUp, roundSide = math.sqrt(1 + tanUp * tanUp), math.sqrt(1 + tanSide * tanSide) -- a ball touches the edge with its side
 	local distance = 0
-	for _, x in { -1, 1 } do
-		for _, y in { -1, 1 } do
-			for _, z in { -1, 1 } do
-				local corner = view:VectorToObjectSpace(Vector3.new(half.X * x, half.Y * y, half.Z * z))
-				-- the camera looks along -Z: a corner with a positive Z is nearer to it
-				distance = math.max(distance, corner.Z + math.abs(corner.X) / tanSide, corner.Z + math.abs(corner.Y) / tanUp)
-			end
-		end
+	for _, point in points do
+		-- the camera looks along -Z: a point with a positive Z is nearer to it
+		distance = math.max(distance,
+			point.at.Z + (math.abs(point.at.X) + point.radius * roundSide) / tanSide,
+			point.at.Z + (math.abs(point.at.Y) + point.radius * roundUp) / tanUp)
 	end
 	return distance
 end
+
+-- ── Public API ──
 
 -- Empties the picture.
 function Portrait.Clear(viewport: ViewportFrame): ()
@@ -210,15 +221,17 @@ function Portrait.Show(viewport: ViewportFrame, source: (Model | BasePart) | (()
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 
-	local center, size = boundsOf(copy, o.Fit or "Bounds")
+	local parts, center = framed(copy, o.Fit or "Bounds")
 	-- From the front: the model looks along its -Z, so the camera stands there and looks back.
 	local view = CFrame.Angles(0, math.pi - math.rad(o.Yaw or 30), 0) * CFrame.Angles(-math.rad(o.Pitch or 15), 0, 0)
+	local points = pointsOf(parts, center * view)
 	local room = 1 - math.clamp(o.Margin or 0.08, 0, 0.45) * 2
 	local function refit(): ()
 		local frame = viewport.AbsoluteSize
 		local aspect = if frame.X > 0 and frame.Y > 0 then frame.X / frame.Y else 1
-		local distance = Portrait.FitDistance(size / room, view, camera.FieldOfView, aspect)
-		camera.CFrame = center * view * CFrame.new(0, 0, distance)
+		-- `room` narrows the picture: what fills the narrower one leaves the margin free.
+		local narrow = math.deg(2 * math.atan(math.tan(math.rad(camera.FieldOfView) / 2) * room))
+		camera.CFrame = center * view * CFrame.new(0, 0, distanceFor(points, narrow, aspect))
 		camera.Focus = center
 	end
 	refit()
