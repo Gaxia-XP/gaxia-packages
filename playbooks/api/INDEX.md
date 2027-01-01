@@ -130,7 +130,9 @@ GaxiaServer.Data.IsLoaded(player: Player): boolean   → Data.md
 GaxiaServer.Data.Save(player: Player): ()   → Data.md
 GaxiaServer.Data.SaveAndWait(player: Player, isSaved: (savedData: { [string]: any }) -> boolean): boolean   → Data.md
 GaxiaServer.Data.SetDefaults(defaults: { [string]: any }): boolean   → Data.md
+GaxiaServer.Data.AddImport(spec: ImportSpec): boolean   → Data.md
 GaxiaServer.Data.OnLoaded : Signal<Player, PlayerData>   → Data.md
+GaxiaServer.Data.OnReleasing : Signal<Player, PlayerData>   → Data.md
 GaxiaServer.Data.OnReleased : Signal<Player>   → Data.md
 GaxiaServer.Data.OnDataChanged : Signal<Player, string, any>   → Data.md
 GaxiaServer.Migration.Register(fromVersion: number, toVersion: number, fn: MigrationFn): ()   → Migration.md
@@ -224,9 +226,11 @@ GaxiaServer.Monetization.PromptProduct(player: Player, productId: number): ()   
 GaxiaServer.Monetization.PromptGamePass(player: Player, gamePassId: number): ()   → Monetization.md
 GaxiaServer.Monetization.OwnsGamePass(player: Player, gamePassId: number): boolean   → Monetization.md
 GaxiaServer.Monetization.HasPurchasedGamePass(player: Player, gamePassId: number): boolean   → Monetization.md
+GaxiaServer.Monetization.WatchGamePasses(gamePassIds: { number }): ()   → Monetization.md
 GaxiaServer.Monetization.OnPurchase : Signal<Player, number, ReceiptInfo>   → Monetization.md
 GaxiaServer.Monetization.OnGamePassPurchased : Signal<Player, number>   → Monetization.md
 GaxiaServer.Monetization.OnGamePassTrialStarted : Signal<Player, number>   → Monetization.md
+GaxiaServer.Monetization.OnGamePassOwned : Signal<Player, number, boolean>   → Monetization.md
 GaxiaServer.Trade.Request(from: Player, to: Player): (string?, string?)   → Trade.md
 GaxiaServer.Trade.GetActiveTrade(player: Player): string?   → Trade.md
 GaxiaServer.Trade.GetTrade(tradeId: string): Trade?   → Trade.md
@@ -335,6 +339,8 @@ GaxiaServer.Leaderboard.GetStore(name: string): OrderedDataStore   → Leaderboa
 GaxiaServer.Leaderboard.Update(name: string, userId: number, value: number): boolean   → Leaderboard.md
 GaxiaServer.Leaderboard.GetTop(name: string, count: number?): { LeaderboardEntry }   → Leaderboard.md
 GaxiaServer.Leaderboard.GetRank(name: string, userId: number): number?   → Leaderboard.md
+GaxiaServer.Leaderboard.Record(name: string, userId: number, value: number): ()   → Leaderboard.md
+GaxiaServer.Leaderboard.GetBoard(name: string, player: Player, options: BoardOptions?): Board   → Leaderboard.md
 GaxiaServer.Leaderboard.OnUpdate : Signal<string, number, number>   → Leaderboard.md
 GaxiaServer.Event.Define(eventId: string, def: EventDef): ()   → Event.md
 GaxiaServer.Event.GetData(eventId: string): any   → Event.md
@@ -654,6 +660,7 @@ GaxiaServer.Round.Created : Signal<Round>   → Round.md
 Gaxia.Round.Watch(name: string): View?   → Round.md
 Gaxia.Round.Mine(): { View }   → Round.md
 Gaxia.Round.Added : Signal<string>   → Round.md
+Gaxia.RoleQueue.new<T>(options: Options<T>?): RoleQueue<T>   → RoleQueue.md
 GaxiaServer.Hitbox.Track(thing: Model | BasePart, options: TrackOptions?): () -> ()   → Hitbox.md
 GaxiaServer.Hitbox.PlayersIn(from: Model | BasePart, offset: CFrame, size: Vector3): { Player }   → Hitbox.md
 GaxiaServer.Hitbox.Define(name: string, def: AttackDef): ()   → Hitbox.md
@@ -668,6 +675,53 @@ Gaxia.HitboxMath.NextSwing(nextAt: number, now: number, cooldown: number): (bool
 Gaxia.HitboxMath.InHitWindow(clientElapsed: number, serverElapsed: number, delay: number, duration: number, maxRewind: number): WindowResult   → Hitbox.md
 Gaxia.HitboxMath.GapAllowed(gap: number, speed: number, baseGap: number, lag: number): boolean   → Hitbox.md
 Gaxia.Hitbox.Swing(name: string): boolean   → Hitbox.md
+GaxiaServer.SoftShutdown.IsReservedServer(): boolean   → SoftShutdown.md
+GaxiaServer.SoftShutdown.IsWaitingServer(): boolean   → SoftShutdown.md
+GaxiaServer.SoftShutdown.SetTransport(custom: { Reserve: (() -> string?)?, ToWaiting: ((players: { Player }, code: string) -> boolean)?, ToPublic: ((player: Player) -> boolean)? }?): ()   → SoftShutdown.md
+GaxiaServer.SoftShutdown.MoveOut(): boolean   → SoftShutdown.md
+GaxiaServer.SoftShutdown.ReturnToPublic(player: Player): ()   → SoftShutdown.md
+GaxiaServer.SoftShutdown.Start(startOptions: Options?): ()   → SoftShutdown.md
+Gaxia.SoftShutdown.GetStage(): Stage?   → SoftShutdown.md
+Gaxia.SoftShutdown.OnMoving(fn: (stage: Stage) -> ()): () -> ()   → SoftShutdown.md
+GaxiaServer.Participants.GetAll(): { Participant }   → Participants.md
+GaxiaServer.Participants.Count(): (number, number)   → Participants.md
+GaxiaServer.Participants.Get(thing: Player | Model): Participant?   → Participants.md
+GaxiaServer.Participants.WithRole(role: string): { Participant }   → Participants.md
+GaxiaServer.Participants.Observe(fn: (who: Participant) -> (() -> ())?): () -> ()   → Participants.md
+GaxiaServer.Participants.GetBody(who: Participant): (Model?, BasePart?, Humanoid?)   → Participants.md
+GaxiaServer.Participants.SetRole(who: Participant, role: string): ()   → Participants.md
+GaxiaServer.Participants.MoveTo(who: Participant, target: CFrame): ()   → Participants.md
+GaxiaServer.Participants.AddBot(model: Model, name: string?): Participant   → Participants.md
+GaxiaServer.Participants.RemoveBot(who: Participant): ()   → Participants.md
+GaxiaServer.Participants.FillTo(total: number, makeBot: (number: number) -> (Model, string?)): ()   → Participants.md
+GaxiaServer.Participants.ForgetMemory(): ()   → Participants.md
+GaxiaServer.Participants.MarkActive(who: Participant): ()   → Participants.md
+GaxiaServer.Participants.GetIdleTime(who: Participant): number   → Participants.md
+GaxiaServer.Participants.WatchRole(role: string, options: WatchOptions): () -> ()   → Participants.md
+GaxiaServer.Participants.Added : Signal<Participant>   → Participants.md
+GaxiaServer.Participants.Removed : Signal<Participant>   → Participants.md
+GaxiaServer.Participants.Spawned : Signal<Participant>   → Participants.md
+GaxiaServer.Participants.Died : Signal<Participant>   → Participants.md
+GaxiaServer.Participants.RoleChanged : Signal<Participant, string>   → Participants.md
+GaxiaServer.Tips.HasSeen(player: Player, id: string): boolean   → Tips.md
+GaxiaServer.Tips.MarkSeen(player: Player, id: string): boolean   → Tips.md
+GaxiaServer.Tips.Reset(player: Player, id: string?): boolean   → Tips.md
+Gaxia.Tips.Define(newTips: { Tip }, newLook: Look?): ()   → Tips.md
+Gaxia.Tips.Done(id: string): ()   → Tips.md
+Gaxia.Tips.IsSeen(id: string): boolean   → Tips.md
+Gaxia.Tips.GetCurrent(): string?   → Tips.md
+Gaxia.Tips.SetPaused(value: boolean): ()   → Tips.md
+Gaxia.Tips.Shown : Signal<string>   → Tips.md
+Gaxia.Tips.Finished : Signal<string>   → Tips.md
+GaxiaServer.Breakable.new(parts: { BasePart }, options: Options): Structure   → Breakable.md
+Gaxia.Breakable.FindLoose(folder: Instance, from: Vector3, reach: number, maxDrift: number): { BasePart }   → Breakable.md
+Gaxia.Breakable.StartAim(options: AimOptions): Aim   → Breakable.md
+Gaxia.BreakableMath.FacesTouch(a: Box, b: Box, gap: number): boolean   → Breakable.md
+Gaxia.BreakableMath.NearestPoint(box: Box, point: Vector3): Vector3   → Breakable.md
+Gaxia.BreakableMath.Reach(box: Box, from: Vector3, way: Vector3, radius: number): (number?, Vector3?)   → Breakable.md
+Gaxia.BreakableMath.Connected<T>(starts: { T }, neighbours: (item: T) -> { [T]: any }): { [T]: boolean }   → Breakable.md
+GaxiaServer.WreckingCrane.new(options: Options): Crane   → WreckingCrane.md
+Gaxia.WreckingCrane.StartControls(options: ControlOptions): Controls   → WreckingCrane.md
 Gaxia.Input.Bind(name : string, keys : { InputKey }, callback : (name: string, state: ActionState) -> ()): ()   → Input.md
 Gaxia.Input.Unbind(name: string): ()   → Input.md
 Gaxia.Input.Rebind(name: string, newKeys: { InputKey }): boolean   → Input.md
@@ -695,6 +749,9 @@ Gaxia.CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: numbe
 Gaxia.CameraRigMath.ShortTurn(degrees: number): number   → Camera.md
 Gaxia.CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View   → Camera.md
 Gaxia.Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()   → Pointer.md
+Gaxia.Pointer.BindButton(button: GuiButton, name: string): () -> ()   → Pointer.md
+Gaxia.Pointer.CancelPress(): ()   → Pointer.md
+Gaxia.Pointer.IsTouch(): boolean   → Pointer.md
 Gaxia.Pointer.Claim(name: string): ()   → Pointer.md
 Gaxia.Pointer.Configure(opts: PointerOptions): ()   → Pointer.md
 Gaxia.Pointer.SetEnabled(on: boolean): ()   → Pointer.md
@@ -707,8 +764,11 @@ Tracker.Begin(self: Tracker, pos: Vector2, t: number, owner: string?): { Gesture
 Tracker.Move(self: Tracker, pos: Vector2, t: number): { GestureEvent }   → Pointer.md
 Tracker.End(self: Tracker, pos: Vector2, t: number): { GestureEvent }   → Pointer.md
 Tracker.Claim(self: Tracker, owner: string, pos: Vector2): { GestureEvent }   → Pointer.md
+Tracker.Cancel(self: Tracker): { GestureEvent }   → Pointer.md
 Tracker.CancelForPinch(self: Tracker): { GestureEvent }   → Pointer.md
 Tracker.SetFingers(self: Tracker, n: number): ()   → Pointer.md
+Gaxia.Sprite.Set(label: ImageLabel | ImageButton, picture: Picture, options: SpriteOptions?): ()   → Sprite.md
+Gaxia.Sprite.new(parent: Instance, name: string, picture: Picture, size: UDim2, position: UDim2, options: SpriteOptions?): ImageLabel   → Sprite.md
 Gaxia.Sound.Preload(soundIds: { string }): ()   → Sound.md
 Gaxia.Sound.Play(soundId: string, props: SoundProps?): Sound   → Sound.md
 Gaxia.Sound.PlayOnce(soundId: string, props: SoundProps?): ()   → Sound.md
@@ -735,6 +795,8 @@ Gaxia.SeeThrough.IsBetween(part: BasePart, from: Vector3, to: Vector3): boolean 
 Gaxia.SeeThrough.Start(options: Options?): () -> ()   → SeeThrough.md
 Gaxia.Skin.Cover(model: Instance, parts: { BasePart }, onDone: ((loaded: boolean) -> ())?): () -> ()   → Skin.md
 Gaxia.Skin.Follow(model: PVInstance, part: BasePart, offset: CFrame?): () -> ()   → Skin.md
+Gaxia.Portrait.Clear(viewport: ViewportFrame): ()   → Portrait.md
+Gaxia.Portrait.Show(viewport: ViewportFrame, source: (Model | BasePart) | (() -> Instance?), options: Options?): boolean   → Portrait.md
 Gaxia.Dialog.IsOpen(): boolean   → Dialog.md
 Gaxia.Dialog.Close(): ()   → Dialog.md
 Gaxia.Dialog.Show(config: DialogConfig): Promise<number>   → Dialog.md
@@ -972,6 +1034,23 @@ Gaxia.Smoother.Clear(self: Smoother): ()   → Smoother.md
 Gaxia.ClockMotion.Swing(base: Vector3, by: Vector3, period: number, t: number, phase: number?, rest: number?): Vector3   → ClockMotion.md
 Gaxia.ClockMotion.SwingVelocity(base: Vector3, by: Vector3, period: number, t: number, dt: number, phase: number?, rest: number?): Vector3   → ClockMotion.md
 Gaxia.ClockMotion.IsOn(on: number, off: number, t: number, phase: number?): boolean   → ClockMotion.md
+Gaxia.DailyQuests.Day(resetHour: number?, now: number?): number   → DailyQuests.md
+Gaxia.DailyQuests.ReadId(id: string): (string, string?)   → DailyQuests.md
+Gaxia.DailyQuests.IsDone(quest: Quest): boolean   → DailyQuests.md
+Gaxia.DailyQuests.Paid(list: { Quest }): number   → DailyQuests.md
+Gaxia.DailyQuests.new(options: Options): DailyQuestSet   → DailyQuests.md
+Gaxia.Playback.new(options: Options?): Playback   → Playback.md
+Gaxia.Playback.Now(self: Playback, real: number): number   → Playback.md
+Gaxia.Playback.GetRate(self: Playback): number   → Playback.md
+Gaxia.Playback.Stop(self: Playback): ()   → Playback.md
+Gaxia.Playback.Push(self: Playback, snapshot: Snapshot, real: number): ()   → Playback.md
+Gaxia.Playback.Sample(self: Playback, real: number): Sample?   → Playback.md
+Gaxia.SideView.new(width: number, height: number, studs: number, groundPx: number?): Camera   → SideView.md
+Gaxia.SideView.PixelsPerStud(camera: Camera): number   → SideView.md
+Gaxia.SideView.ToScreen(camera: Camera, x: number, y: number): (number, number)   → SideView.md
+Gaxia.SideView.ToWorld(camera: Camera, px: number, py: number): (number, number)   → SideView.md
+Gaxia.SideView.ClampX(camera: Camera, x: number, minX: number, maxX: number): number   → SideView.md
+Gaxia.SideView.Pan(camera: Camera, pixels: number, minX: number, maxX: number): ()   → SideView.md
 Gaxia.Raycaster.new(): Raycaster   → Raycaster.md
 Gaxia.Raycaster:Filter(instances: { Instance }): Raycaster   → Raycaster.md
 Gaxia.Raycaster:FilterType(kind: Enum.RaycastFilterType): Raycaster   → Raycaster.md

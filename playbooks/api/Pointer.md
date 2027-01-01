@@ -25,10 +25,16 @@ local Pointer = Gaxia.Pointer
 
 - `Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()`
   Adds a grabber: fn(pressPos) is asked at the start of each press, highest priority first (default 0), and the first that returns true owns the press (its name is the events' owner). fn must not yield; one that errors counts as false and warns once. Returns a function that removes it.
+- `Pointer.BindButton(button: GuiButton, name: string): () -> ()`
+  Lets a press begin on a GUI button too (a card dragged onto the field): presses that start on `button` belong to `name`, and give Tap, DragStart, Drag and DragEnd like any other, also after they leave the button. Without it the UI keeps such a press for itself. Returns a function that undoes it; a destroyed button undoes it by itself.
+- `Pointer.CancelPress(): ()`
+  Ends the press in progress as if nobody had let go: no Tap, and DragEnd with cancelled = true if it was dragging. For when a menu opens under the finger.
+- `Pointer.IsTouch(): boolean`
+  True when the press in progress, or in an event the one that it is about, is a finger's and not the mouse's: a finger hides what is under it, so draw what it drags a little higher.
 - `Pointer.Claim(name: string): ()`
   Makes name the owner of the press in progress (nothing when there is none). The previous owner gets DragEnd if it was dragging; the next move starts the drag again for name.
 - `Pointer.Configure(opts: PointerOptions): ()`
-  Changes the settings: DragPixels (default 10), TapSeconds (default 0.3), WheelStep (default 0.1).
+  Changes the settings: DragPixels (default 10), TapSeconds (default 0.3; math.huge = however long the press), WheelStep (default 0.1), Pinch (default true; false: a second finger does nothing, for games that do not zoom, where a thumb may rest on the screen).
 - `Pointer.SetEnabled(on: boolean): ()`
   Turns every pointer event on or off (walk mode, menus). Turning off ends a drag in progress (DragEnd).
 - `Pointer.IsEnabled(): boolean`
@@ -52,7 +58,7 @@ local Pointer = Gaxia.Pointer
 Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
-export type PointerOptions = { DragPixels: number?, TapSeconds: number?, WheelStep: number? }
+export type PointerOptions = { DragPixels: number?, TapSeconds: number?, WheelStep: number?, Pinch: boolean? }
 export type PointerType = {
     -- (pos, owner) — a short press that barely moved
     Tap        : Signal.Signal<Vector2, string?>,
@@ -60,14 +66,19 @@ export type PointerType = {
     DragStart  : Signal.Signal<Vector2, string?>,
     -- (pos, delta, owner) — delta = pos - last pos, in pixels; the first counts from the press position
     Drag       : Signal.Signal<Vector2, Vector2, string?>,
-    -- (pos, owner) — the drag ended (release, Claim, pinch or SetEnabled(false))
-    DragEnd    : Signal.Signal<Vector2, string?>,
+    -- (pos, owner, cancelled) — the drag ended (release, Claim, pinch or SetEnabled(false)). cancelled is
+    -- true when nobody let go: a pinch, CancelPress, SetEnabled(false) or a window that lost focus.
+    -- Put what was dragged back then.
+    DragEnd    : Signal.Signal<Vector2, string?, boolean>,
     -- (factor, pos) — multiply the camera distance by factor (< 1 = closer)
     Zoom       : Signal.Signal<number, Vector2>,
     -- (pos) — the mouse moved with no button held
     Hover      : Signal.Signal<Vector2>,
     AddGrabber : (name: string, fn: (Vector2) -> boolean, priority: number?) -> () -> (),
+    BindButton : (button: GuiButton, name: string) -> () -> (),
     Claim      : (name: string) -> (),
+    CancelPress : () -> (),
+    IsTouch    : () -> boolean,
     Configure  : (opts: PointerOptions) -> (),
     SetEnabled : (on: boolean) -> (),
     IsEnabled  : () -> boolean,
@@ -103,8 +114,10 @@ local PointerGestures = Gaxia.PointerGestures
   Releases the press at pos: DragEnd after a drag, Tap for a short still press, nothing for a hold.
 - `Tracker.Claim(self: Tracker, owner: string, pos: Vector2): { GestureEvent }`
   Gives the press in progress to owner. DragEnd for the old owner if it was dragging; the next move starts the drag again (DragStart, Drag) for the new owner. No press, or the same owner: nothing.
+- `Tracker.Cancel(self: Tracker): { GestureEvent }`
+  Ends the press in progress without a release (the window lost focus, a menu opened): DragEnd with cancelled = true if it was dragging, nothing otherwise. Never a Tap.
 - `Tracker.CancelForPinch(self: Tracker): { GestureEvent }`
-  A pinch began: ends the press (DragEnd if it was dragging), then blocks Begin until SetFingers(0).
+  A pinch began: cancels the press, then blocks Begin until SetFingers(0).
 - `Tracker.SetFingers(self: Tracker, n: number): ()`
   Tells the tracker how many fingers are down; 0 lifts the pinch block.
 
@@ -114,6 +127,6 @@ Exported types (use them in annotations: `local x: Module.TypeName`).
 
 ```lua
 export type GestureKind = "Tap" | "DragStart" | "Drag" | "DragEnd"
-export type GestureEvent = { kind: GestureKind, pos: Vector2, delta: Vector2?, owner: string? }
+export type GestureEvent = { kind: GestureKind, pos: Vector2, delta: Vector2?, owner: string?, cancelled: boolean? }
 export type Tracker = typeof(setmetatable({} :: TrackerState, Tracker))
 ```

@@ -72,10 +72,15 @@ export type GaxiaPackage = {
 	Smoother        : typeof(require(script.Shared.Smoother)),
 	ClockMotion     : typeof(require(script.Shared.ClockMotion)),
 	RateMeter       : typeof(require(script.Shared.RateMeter)),
+	DailyQuests     : typeof(require(script.Shared.DailyQuests)),
+	Playback        : typeof(require(script.Shared.Playback)),
+	SideView        : typeof(require(script.Shared.SideView)),
 	CameraRigMath   : typeof(require(script.Shared.CameraRigMath)),
 	DashMath        : typeof(require(script.Shared.DashMath)),
 	HitboxMath      : typeof(require(script.Shared.HitboxMath)),
 	HitboxChrono    : typeof(require(script.Shared.HitboxChrono)),
+	RoleQueue       : typeof(require(script.Shared.RoleQueue)),
+	BreakableMath   : typeof(require(script.Shared.BreakableMath)),
 
 	-- ── Shared/Util ──
 	Util : {
@@ -129,9 +134,15 @@ export type GaxiaPackage = {
 	Cutscene : typeof(require(script.Client.CutsceneSystem)),
 	Prompt   : typeof(require(script.Client.PromptManager)),
 	Pointer  : typeof(require(script.Client.Pointer)),
+	Sprite   : typeof(require(script.Client.Sprite)),
 	Placement : typeof(require(script.Client.PlacementClient)),
 	SeeThrough : typeof(require(script.Client.SeeThrough)),
 	Skin     : typeof(require(script.Client.Skin)),
+	SoftShutdown : typeof(require(script.Client.SoftShutdownController)),
+	Tips : typeof(require(script.Client.TipsController)),
+	Breakable : typeof(require(script.Client.BreakableController)),
+	WreckingCrane : typeof(require(script.Client.WreckingCraneController)),
+	Portrait : typeof(require(script.Client.Portrait)),
 
 	-- ── Convenience helpers ──
 	Tween : (instance: Instance, info: TweenInfo, props: { [string]: any }) -> Tween,
@@ -163,9 +174,15 @@ local CLIENT_KEY_MAP : { [string]: string } = {
 	Cutscene     = "CutsceneSystem",
 	Prompt       = "PromptManager",
 	Pointer      = "Pointer",
+	Sprite       = "Sprite",
 	Placement    = "PlacementClient",
 	SeeThrough   = "SeeThrough",
 	Skin         = "Skin",
+	SoftShutdown = "SoftShutdownController",
+	Tips = "TipsController",
+	Breakable = "BreakableController",
+	WreckingCrane = "WreckingCraneController",
+	Portrait = "Portrait",
 }
 
 -- Maps short shared-side keys to their full ModuleScript names. Lets callers

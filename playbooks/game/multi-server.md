@@ -217,4 +217,4 @@ end
 ## See also
 
 - [API: Teleport](../api/Teleport.md) · [API: Messages](../api/Messages.md) · [API: Memory](../api/Memory.md) · [API: Admin](../api/Admin.md)
-- [Friends, guilds and parties](social.md) · [Admin and chat commands](admin-and-chat-commands.md) · [Player data](player-data.md) · [Live ops and global leaderboards](live-ops.md)
+- [Update without disconnects](update-without-disconnects.md) · [Friends, guilds and parties](social.md) · [Admin and chat commands](admin-and-chat-commands.md) · [Player data](player-data.md) · [Live ops and global leaderboards](live-ops.md)

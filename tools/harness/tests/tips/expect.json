@@ -1,0 +1,8 @@
+{
+  "description": "(tips) tips show one at a time in order, only while their time has come and never before the save file is known; the arrow sits over its target at any UIScale, turns over at the top of the screen and hides with it; what was seen stays seen after a rejoin; a broken callback is one error",
+  "exit": 1,
+  "errorCount": 1,
+  "errors": [{ "contains": "[Tips] When of \"Broken\"" }],
+  "prints": [{ "contains": "[Tips] ok" }],
+  "notPrints": ["[Tips] FAIL"]
+}

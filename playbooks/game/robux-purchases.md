@@ -202,6 +202,7 @@ What it does: two buttons ask the server to open the Robux window. The VIP butto
 - To sell another product: add it to `PRODUCTS` (`Gems500 = 1234567`) and add one more `Monetization.RegisterProduct(PRODUCTS.Gems500, function(player, receipt) ... end)`.
   Then add its button in `RobuxButtons`, under the other two: `makeButton("Buy 500 Gems", 240, "Gems500")`.
 - To give an item instead of Gems: in `grantFn`, `local ok = GaxiaServer.Item.Give(player, "Sword", 1)` and `if not ok then error("Item.Give failed") end` ([items-and-inventory](items-and-inventory.md)).
+- To keep many passes (skins, perks) in step without checking each one yourself: connect `Monetization.OnGamePassOwned:Connect(function(player, gamePassId, justBought) ... end)`, then call `Monetization.WatchGamePasses({ 111, 222 })` once at the top of a Script. It fires once per player and pass, on join and after a purchase, and keeps asking while Roblox does not answer. A free trial does not count.
 - To open the window from server code (a Robux door, an NPC): `Monetization.PromptProduct(player, PRODUCTS.Gems100)` or `Monetization.PromptGamePass(player, GAME_PASSES.VIP)`.
 - To give VIP double Coins in `CoinPayout` ([currency-and-leaderstats](currency-and-leaderstats.md) Step 2): replace the line `if Economy.Add(player, "Coins", COINS_PER_PAYOUT) then` with:
   ```lua

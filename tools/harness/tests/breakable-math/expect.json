@@ -1,0 +1,8 @@
+{
+  "description": "(breakable) which boxes stand face to face (not edge to edge, also when turned), what a fast ball reaches first without jumping over a thin wall, and what is still held up",
+  "seconds": 1,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[BreakableMath] ok" }],
+  "notPrints": ["[BreakableMath] FAIL"]
+}

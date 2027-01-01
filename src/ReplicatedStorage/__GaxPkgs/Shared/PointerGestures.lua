@@ -13,11 +13,13 @@
 --          deltas sum to pos - press pos and nothing below DragPixels is lost.
 -- Hold   : released after TapSeconds without moving: no events.
 -- Owner  : given at Begin, carried by every event of that press until Claim changes it.
+-- Cancel : ends the press without a release: DragEnd with cancelled = true after a drag, never a Tap.
 -- Pinch  : CancelForPinch ends the press and blocks Begin until SetFingers(0).
 -- ─────────────────────────────────────────────────────────────
 
 export type GestureKind = "Tap" | "DragStart" | "Drag" | "DragEnd"
-export type GestureEvent = { kind: GestureKind, pos: Vector2, delta: Vector2?, owner: string? }
+-- cancelled (DragEnd only): the drag did not end with a release (Cancel, CancelForPinch).
+export type GestureEvent = { kind: GestureKind, pos: Vector2, delta: Vector2?, owner: string?, cancelled: boolean? }
 
 local PointerGestures = {}
 
@@ -156,9 +158,19 @@ function Tracker.Claim(self: Tracker, owner: string, pos: Vector2): { GestureEve
 	return events
 end
 
--- A pinch began: ends the press (DragEnd if it was dragging), then blocks Begin until SetFingers(0).
-function Tracker.CancelForPinch(self: Tracker): { GestureEvent }
+-- Ends the press in progress without a release (the window lost focus, a menu opened): DragEnd with
+-- cancelled = true if it was dragging, nothing otherwise. Never a Tap.
+function Tracker.Cancel(self: Tracker): { GestureEvent }
 	local events = endPress(self, self.lastPos)
+	for _, e in events do
+		e.cancelled = true
+	end
+	return events
+end
+
+-- A pinch began: cancels the press, then blocks Begin until SetFingers(0).
+function Tracker.CancelForPinch(self: Tracker): { GestureEvent }
+	local events = Tracker.Cancel(self)
 	self.blocked = true
 	return events
 end

@@ -1,0 +1,7 @@
+{
+  "description": "(leaderboard-best) Leaderboard.Record never lowers a score and gets through after an outage and a leave; GetBoard shows the list as the player sees it: his own best where it belongs, shared ranks, display names, and says so when it could never be read",
+  "exit": 0,
+  "errorCount": 0,
+  "hangCount": 0,
+  "prints": [{ "contains": "[Best] ok" }]
+}

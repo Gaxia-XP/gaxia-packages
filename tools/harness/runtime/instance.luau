@@ -390,6 +390,15 @@ function I.changed(raw, key: string)
 	if raw.propSigs and raw.propSigs[key] then
 		H.sig.fireVisible(raw.propSigs[key], raw)
 	end
+	if key == "Size" and raw.class.isA.GuiObject then
+		-- a new size on the screen, also for what is inside it
+		I.changed(raw, "AbsoluteSize")
+		for _, d in I.descendants(raw) do
+			if d.class.isA.GuiObject and d.propSigs and d.propSigs.AbsoluteSize then
+				H.sig.fireVisible(d.propSigs.AbsoluteSize, d)
+			end
+		end
+	end
 	if raw.sigs and raw.sigs.Changed then
 		if raw.class.isA.ValueBase then
 			if key == "Value" then

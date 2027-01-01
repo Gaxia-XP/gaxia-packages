@@ -30,7 +30,7 @@ Time is simulated (60 frames per second), so a 10 second run takes about one sec
 
 Useful options: `--players 2`, `--seconds 30`, `--fps 14` (a slow device), `--quiet` (hide prints), `--json report.json`,
 `--datastore fail` or `--datastore studio-off` (every DataStore call errors), `--memorystore fail` (every MemoryStore call errors), `--http` (HttpEnabled on),
-`--no-studio` (`RunService:IsStudio()` is false), `--scenario file.lua` (below). `--help` lists them all.
+`--no-studio` (`RunService:IsStudio()` is false), `--reserved` (a reserved server: `game.PrivateServerId` is set, `PrivateServerOwnerId` is 0), `--scenario file.lua` (below). `--help` lists them all.
 
 **Reading the report:** each error starts with `script:line — message`. When the error is raised inside
 Gaxia, a `your code: <script>:<line>` line names the line of the game that called it: fix that line.
@@ -79,6 +79,7 @@ The server has already started when the file runs. Everything after it (leave, B
 -- steps.lua — the lines marked "your name" need a button / remote your game has
 harness.advance(2)                        -- let 2 simulated seconds pass
 local p = harness.join("Player1")         -- a player joins (returns a handle); harness.join("Player1", 1) = with UserId 1 (a rejoin); harness.join("Bob", 123456789) sets the UserId
+-- harness.join("Player1", 1, { mode = "duel" })                -- arrives with teleport data (Player:GetJoinData().TeleportData)
 harness.advance(5)
 print(harness.buttons(p))                 -- paths of every PlayerGui button that has a click handler
 local clicked, skipped = harness.clickAll(p, 0.5) -- click each button a player can see, 0.5 s apart
@@ -86,6 +87,7 @@ harness.autoBuy(true)                     -- from now on, purchase prompts are "
 harness.purchase(p, 123456)               -- a developer product purchase: calls ProcessReceipt
 harness.dataStore("fail")                 -- from now on every DataStore call errors (an outage); "ok" ends it
 harness.memoryStore("fail")               -- the same for MemoryStore
+harness.passes("fail")                    -- from now on every GetPassOwnershipAsync call errors; "ok" ends it
 harness.badWords({ "rude" })              -- the text filter turns these words into "#" (default: it changes nothing)
 harness.textFilter("fail")                -- from now on every FilterStringAsync call errors; "ok" ends it
 harness.noPaidRandom(p, true)             -- PolicyService: this player may not buy paid random items
@@ -100,6 +102,7 @@ print(harness.runClient(p, [[return #game.Players.LocalPlayer.PlayerGui:GetChild
 -- harness.touch("Workspace.Button", "Workspace.Crate", 0.5)    -- two parts touch (not both Anchored), the touch ends 0.5 s later
 -- harness.activateTool(p, "Sword")                             -- your tool: equip it (from the Backpack) and click
 -- harness.prompt(p, "Workspace.Chest.ProximityPrompt")         -- your prompt: the player presses its key (E)
+-- harness.close()                                              -- the server closes while players are in it (an update): BindToClose runs; the players stay until the scenario makes them leave
 harness.leave(p)
 ```
 
@@ -157,6 +160,7 @@ It tries hard to give **only errors the game would also get in Roblox**:
   (except the physics of its own character), so "trusting the client" bugs show up as in Roblox.
 - An `UnreliableRemoteEvent` payload over 1,000 bytes is dropped, as in Roblox (the size is estimated on the large side, and a `note` says so).
 - Signals are **Deferred** (Roblox's default): handlers run at the end of the current step. `--signals immediate` switches.
+- `require` takes a ModuleScript or a path (`"./Name"`, `"../Folder/Name"`, `"@self/Child"`, `"@game/ReplicatedStorage/Name"`).
 - Yielding where Roblox cannot (`task.wait` in a metamethod, `UpdateAsync` callbacks) errors as in Roblox.
 - A script that never yields stops the run with `Script timeout` when no progress is seen for 60 s of real
   time (`--timeout`); the report names the script that was running.

@@ -57,13 +57,14 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | a first server script, run code when a player joins / สคริปต์ฝั่ง server | [start/02-server-script](playbooks/start/02-server-script.md) |
 | a first client script, UI code / สคริปต์ฝั่ง client | [start/03-client-script](playbooks/start/03-client-script.md) |
 | client ↔ server messages, buttons that do things on the server / remote | [start/04-client-server-communication](playbooks/start/04-client-server-communication.md) |
-| save progress, custom saved fields / เซฟข้อมูลผู้เล่น | [game/player-data](playbooks/game/player-data.md) |
+| save progress, custom saved fields, bring in saves of an older DataStore / เซฟข้อมูลผู้เล่น, ย้ายเซฟเก่า | [game/player-data](playbooks/game/player-data.md) |
 | coins, gems, money on the leaderboard / เงิน, เหรียญ, leaderstats | [game/currency-and-leaderstats](playbooks/game/currency-and-leaderstats.md) |
 | items, inventory, giving a Tool (sword, gear), trading / ไอเทม, กระเป๋า, ให้ดาบ / tool, เทรด | [game/items-and-inventory](playbooks/game/items-and-inventory.md) |
 | a shop that sells for coins / ร้านค้า | [game/shop](playbooks/game/shop.md) |
+| 3D pictures of items on shop cards, ViewportFrame / ภาพตัวอย่าง 3 มิติในร้าน, รูปตัวละครบนการ์ด | [game/pictures-of-models](playbooks/game/pictures-of-models.md) |
 | game passes, developer products, Robux / ขายของด้วย Robux | [game/robux-purchases](playbooks/game/robux-purchases.md) |
 | XP, levels, quests, achievements / เลเวล, เควส, ความสำเร็จ | [game/progression](playbooks/game/progression.md) |
-| daily rewards, timed events, mail, global leaderboards / รางวัลรายวัน, อีเวนต์ | [game/live-ops](playbooks/game/live-ops.md) |
+| daily rewards, daily quests, timed events, mail, global leaderboards / รางวัลรายวัน, เควสรายวัน, อีเวนต์ | [game/live-ops](playbooks/game/live-ops.md) |
 | show live values on the screen (coins, timer) / แสดงค่าบนจอ | [game/show-values-on-screen](playbooks/game/show-values-on-screen.md) |
 | notifications, menus, buttons, UI kit, a settings menu for players / แจ้งเตือน, เมนู, UI, หน้าตั้งค่า | [game/ui](playbooks/game/ui.md) |
 | areas that react when players enter, "press E" prompts / โซน, ปุ่มกด E | [game/zones-and-interactions](playbooks/game/zones-and-interactions.md) |
@@ -75,17 +76,22 @@ Start with the playbook, not the API pages. Each one is a numbered recipe with c
 | friends, guilds, parties / เพื่อน, กิลด์, ปาร์ตี้ | [game/social](playbooks/game/social.md) |
 | effects, sounds, music, camera shake, tweens, animations, ragdoll, moving/spinning parts / เอฟเฟกต์, เสียง, ท่า, แพลตฟอร์มเลื่อน | [game/effects-and-feel](playbooks/game/effects-and-feel.md) |
 | dash / dodge, a ring that warns where something lands, floating words, bouncy wobble / พุ่งหลบ, วงเตือนจุดตก, คำลอย, เด้งดึ๋ง | [game/dash-and-cartoon-effects](playbooks/game/dash-and-cartoon-effects.md) |
+| tips for new players, tutorial, an arrow over a button or place / สอนเล่น, คำแนะนำผู้เล่นใหม่, ลูกศรชี้ปุ่ม | [game/new-player-tips](playbooks/game/new-player-tips.md) |
 | events between scripts, cleanup, timers, promises / signal, cleanup | [game/signals-cleanup-and-timing](playbooks/game/signals-cleanup-and-timing.md) |
 | teleport between places, messages between servers / ข้ามเซิร์ฟเวอร์ | [game/multi-server](playbooks/game/multi-server.md) |
+| update the game without kicking players out, soft shutdown / อัปเดตเกมโดยผู้เล่นไม่หลุด, ปิดเซิร์ฟเวอร์ | [game/update-without-disconnects](playbooks/game/update-without-disconnects.md) |
 | Discord webhooks, analytics / webhook, analytics | [game/webhooks-and-analytics](playbooks/game/webhooks-and-analytics.md) |
 | an obby, checkpoints, kill bricks/lava, skip stage / ออบบี้, เช็คพอยต์, ลาวา, ข้ามด่าน | [game/obby-checkpoints](playbooks/game/obby-checkpoints.md) |
 | sword combat, enemy NPCs/mobs that chase and attack, kill rewards / ระบบต่อสู้, ดาบ, มอนสเตอร์, ซอมบี้ | [game/combat-and-npcs](playbooks/game/combat-and-npcs.md) |
 | hits that don't line up on laggy players, lag compensation, moving traps, saw blades / hitbox ไม่ตรง, ตีไม่โดน, กับดักเคลื่อนที่ | [game/hitboxes](playbooks/game/hitboxes.md) |
 | round-based games, intermission, teams, lobby → map → winner / รอบเกม, ทีม | [game/rounds-and-teams](playbooks/game/rounds-and-teams.md) |
+| bots that fill empty places, fair turns in a special role, a role holder who leaves or is AFK / บอทเติมคน, คิวสลับบทบาท, คนถือบทบาทหลุด | [game/bots-and-role-turns](playbooks/game/bots-and-role-turns.md) |
+| walls that break and fall, repairing them, a wrecking crane / กำแพงพังได้, ซ่อมกำแพง, เครนลูกตุ้ม | [game/breakable-and-wrecking-crane](playbooks/game/breakable-and-wrecking-crane.md) |
 | waves on each player's plot, tower defence, wave defence / เวฟ, ป้องกันฐาน | [game/waves-per-plot](playbooks/game/waves-per-plot.md) |
 | a tycoon: plots, droppers, buy buttons / ไทคูน, ดรอปเปอร์, ปุ่มซื้อ | [game/tycoon](playbooks/game/tycoon.md) |
 | top-down camera, drag to pan, pinch zoom, place and move buildings on a grid / กล้องมุมบน, ลากเลื่อน, ซูม, วางและย้ายอาคาร | [game/top-down-camera-and-building](playbooks/game/top-down-camera-and-building.md) |
 | camera that follows the player and turns with the course, walls that turn glassy, platforms and traps on a clock, models over grey parts, an on-screen button that is held / กล้องตามตัวที่หันตามด่าน, กำแพงใส, แพลตฟอร์มเลื่อนตามเวลา, ปุ่มกดค้างบนจอ | [game/follow-camera-and-moving-course](playbooks/game/follow-camera-and-moving-course.md) |
+| a 2D game seen from the side, sprite sheets, a fight that only the server runs, drag a card onto the field / เกม 2D มุมข้าง, สไปรต์, ลากการ์ดไปวาง | [game/side-view-2d](playbooks/game/side-view-2d.md) |
 | rebirth, multipliers, upgrades, auto-click, boosts for simulators / รีเบิร์ธ, ตัวคูณ, อัปเกรด | [game/simulator-extras](playbooks/game/simulator-extras.md) |
 | translate the game, Thai language, language setting / แปลเกม, ภาษาไทย, เปลี่ยนภาษา | [game/translation](playbooks/game/translation.md) |
 | a whole small game from scratch / ทำเกมทั้งเกม | [game/example-simulator](playbooks/game/example-simulator.md) |

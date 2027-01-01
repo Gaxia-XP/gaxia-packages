@@ -1,0 +1,12 @@
+{
+  "description": "(soft-shutdown) a closing server moves its players to one waiting server, tries again when Roblox refuses, sends whoever is still here again, tells the clients, and gives up in time",
+  "studio": false,
+  "exit": 0,
+  "errorCount": 0,
+  "kicks": 0,
+  "prints": [
+    { "contains": "[SoftShutdown] server ok" },
+    { "contains": "[SoftShutdown] client Leaving", "world": "client:Ana" }
+  ],
+  "notPrints": ["[SoftShutdown] FAIL"]
+}

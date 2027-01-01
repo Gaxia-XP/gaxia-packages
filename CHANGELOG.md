@@ -27,6 +27,83 @@ this framework uses a single rolling version until a public release cut.
   (`rbxassetid://0` fails).
 - New playbook: `playbooks/game/follow-camera-and-moving-course.md`.
 
+### Added — bring the saves of an older DataStore in, and write one last value
+
+- `Data.AddImport({ Name, Read, Merge, EveryJoin? })`: for a game that saved with its own DataStore before Gaxia. Each
+  player's old save is merged into their data as it loads, before `Data.WaitFor` returns it. While the old store does
+  not answer it is asked again, and the player's data counts as not loaded, so nobody starts from zero by mistake. The
+  old store is never written. `EveryJoin` keeps merging while servers of the old version still run.
+- `Data.OnReleasing` (player, data) fires just before the last save of a player's data (leave, kick, shutdown), while
+  `Get` and `Set` still work. `OnReleased` still fires after it, when they no longer do.
+- **What changes for games:** nothing until you call `AddImport`. The saved field `__imports` is reserved for it.
+- Playbook: `playbooks/game/player-data.md` Step 4.
+
+### Added — best-ever boards
+
+- `Leaderboard.Record(name, userId, value)`: raises a score and never lowers it. A write that fails is tried again
+  every 30 seconds and when the server closes, also after the player left.
+- `Leaderboard.GetBoard(name, player, { Count, Own, Record })`: the board as one player sees it. It has display names,
+  shared ranks for equal scores, the player's own row and rank, and `failed` when the list could not be read.
+- **What changes for games:** `Update`, `GetTop` and `GetRank` work as before.
+
+### Added — game passes that are watched for you
+
+- `Monetization.WatchGamePasses(ids)` and `Monetization.OnGamePassOwned` (player, gamePassId, justBought): tells once
+  per player and pass who has bought it, on join and right after a purchase. Roblox is asked again for as long as it
+  does not answer, or does not know of the purchase yet. A free trial does not count.
+- **What changes for games:** nothing until you call it. Passes that are not watched behave as before.
+
+### Added — daily quests, 2D games seen from the side, dragging from a button
+
+- New package `DailyQuests` (shared, pure): one quest a day from each tier of your own list, the same for a player on
+  every server. The game saves the list and pays.
+- New package `Playback` (shared, pure): shows a fight that only the server runs from small snapshots. Movement is
+  smooth, events come when they are due, and the whole stage can run faster, slower or stand still.
+- New package `SideView` (shared, pure): studs to pixels and back for a level seen from the side, with panning.
+- New package `Sprite` (client): one picture of a sprite sheet as an ImageLabel: mirrored, cut or as a 9-slice frame.
+- `Pointer.BindButton(button, name)`: a press may begin on a GUI button and be dragged off it. `Pointer.CancelPress()`
+  ends a press without a Tap. `Pointer.Configure({ Pinch = false })` ignores a second finger. `Pointer.IsTouch()`
+  tells a finger from the mouse.
+- Harness: `run-game.mjs --build` runs a game's own Rojo project too, where a service is one `$path`; it was built as
+  a folder beside the service, and its scripts never ran. Properties set on a service count.
+  `require("./Name")` and the other path forms work.
+- **What changes for games:** `Pointer.DragEnd` has a third argument, `cancelled`: true when nobody let go. A touch that
+  the system takes away (a call, a notification) now ends the press with it, and gives no Tap any more.
+  A game with a picked install adds the new packages to its pick to get them.
+- New playbook: `playbooks/game/side-view-2d.md`. Daily quests: `playbooks/game/live-ops.md` Step 5.
+
+### Added — harness
+
+- `harness.passes("fail" | "ok")` makes game pass lookups fail and work again. New self-test cases: `data-import`,
+  `leaderboard-best`, `pass-watch`, `daily-quests`, `playback`, `side-view`.
+
+### Added — update without disconnects, bots and fair turns, tips, breakable structures, a wrecking crane, model pictures
+
+- New package `SoftShutdown`. When a server closes for an update, `GaxiaServer.SoftShutdown.Start` moves its players to a
+  reserved waiting server on the new version and back to the public game. Refused teleports are tried again until
+  25 seconds have passed. `IsReservedServer()` is for `ServerStorage.GaxiaFeatures`, `IsWaitingServer()` for the game's
+  main script: a server reserved for a match is not mistaken for a waiting one. `Gaxia.SoftShutdown.OnMoving` shows
+  the player a screen, without a remote.
+- New package `RoleQueue`: `Gaxia.RoleQueue.new({ Needed, Fill, SoloEvery })` gives everybody a turn before anybody gets
+  a second one. Leaving and coming back does not help. `Preview` tells who is next.
+- New package `Participants`: players and bots in one list with roles. `FillTo` tops up with bots, `MoveTo` moves either
+  kind safely, `WatchRole` tells once when somebody with a role left or did nothing for too long.
+- New package `Tips`: one tip at a time for new players, with an arrow over a button, a part or a point. Seen tips are
+  saved (key `SeenTips`), and nothing shows before the save file is known.
+- New package `Breakable`: parts that stand face to face hold each other. A hit frees them, and what nothing holds up
+  falls. `HitAhead` breaks what a ball is about to hit, so fast balls do not jump through thin walls. `RepairBy` checks
+  distance and cooldown. `Gaxia.Breakable.StartAim` is the repair tool's aim for mouse and touch.
+- New package `WreckingCrane`: a crane that a player or the server drives. The server owns the physics and checks every
+  input. `Gaxia.WreckingCrane.StartControls` has keys, a stick and buttons. It has no gamepad controls.
+- New package `Portrait` (client): `Gaxia.Portrait.Show(viewport, model)` draws a model in the middle of a
+  ViewportFrame and fills it, whatever its size.
+- **What changes for games:** nothing until you use them. Only `Tips` is in the list of services that start at boot, and
+  it does nothing without tips. A game with a picked install adds the names to its pick to get them.
+- Harness: `harness.join` takes teleport data, `harness.close()` closes the server while players are in it,
+  `--reserved` runs a reserved server, and `Players:CreateHumanoidModelFromDescriptionAsync` works.
+- New playbooks: `update-without-disconnects`, `bots-and-role-turns`, `new-player-tips`, `breakable-and-wrecking-crane`
+  and `pictures-of-models` in `playbooks/game/`.
+
 ### Added — hits that land where the player saw them
 
 - New package `Hitbox`. `GaxiaServer.Hitbox.Define` describes an attack, `Gaxia.Hitbox.Swing` (client) uses it, and the

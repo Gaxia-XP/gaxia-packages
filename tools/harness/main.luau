@@ -75,6 +75,18 @@ local function convertProp(raw, key, value)
 	return v
 end
 
+local function setProps(raw, props)
+	for k, v in props or {} do
+		local cv = convertProp(raw, k, v)
+		if cv ~= nil then
+			if k == "Disabled" then
+				raw.props.Enabled = not cv
+			end
+			raw.props[k] = cv
+		end
+	end
+end
+
 local function build(node, parent)
 	local cls = node.c or "Folder"
 	local raw = I.new(cls, nil)
@@ -84,15 +96,7 @@ local function build(node, parent)
 	if not raw.class.known then
 		H.note("unmodeled class " .. cls .. " (generic instance that accepts any property)")
 	end
-	for k, v in node.p or {} do
-		local cv = convertProp(raw, k, v)
-		if cv ~= nil then
-			if k == "Disabled" then
-				raw.props.Enabled = not cv
-			end
-			raw.props[k] = cv
-		end
-	end
+	setProps(raw, node.p)
 	for k, v in node.a or {} do
 		raw.attrs[k] = v
 	end
@@ -129,7 +133,9 @@ H.userSettingsRaw = I.new("UserSettings", nil)
 P.setupChat()
 
 for _, node in tree.k or {} do
-	local svc = I.service(node.c or node.n)
+	-- like Rojo: a service that is only a $path is named by its key, not by the class of the folder
+	local svc = I.service(if node.c and node.c ~= "Folder" then node.c else node.n)
+	setProps(svc, node.p)
 	for k, v in node.a or {} do
 		svc.attrs[k] = v
 	end
@@ -181,9 +187,10 @@ end
 local harness = {}
 -- userId (optional): join with this UserId, e.g. the UserId of a player who left
 -- (a rejoin to the same server). Default: the next free UserId.
-function harness.join(name, userId)
+-- `teleportData`: what the teleport that brought the player carried (Player:GetJoinData().TeleportData).
+function harness.join(name, userId, teleportData)
 	name = name or ("Player" .. (#P.list + 1))
-	local plr = P.join(name, userId)
+	local plr = P.join(name, userId, teleportData)
 	S.flush()
 	return plr
 end
@@ -757,6 +764,11 @@ function harness.buyPass(p, id, delay)
 	end
 	passPromptFinished(p, id)
 end
+-- From now on every GetPassOwnershipAsync call works ("ok") or errors ("fail").
+function harness.passes(mode)
+	assert(mode == "ok" or mode == "fail", 'harness.passes(mode): mode is "ok" or "fail"')
+	H.options.passes = mode
+end
 -- From now on every DataStore call works ("ok") or errors ("fail"), like --datastore.
 function harness.dataStore(mode)
 	assert(mode == "ok" or mode == "fail", 'harness.dataStore(mode): mode is "ok" or "fail"')
@@ -836,18 +848,33 @@ local function boot()
 	S.flush()
 end
 
+-- game:BindToClose: every callback runs once, with the reason the server closes.
+local closeThreads = nil
+local function runCloseCallbacks(reason)
+	if closeThreads then
+		return
+	end
+	closeThreads = {}
+	for _, cb in H.closeCallbacks do
+		table.insert(closeThreads, S.spawn(cb.fn, cb.world, reason))
+	end
+	S.flush()
+end
+-- The server closes while players are in it, as when the game is updated. The players stay until
+-- the scenario makes them leave.
+function harness.close()
+	runCloseCallbacks(D.Enum.CloseReason.DeveloperUpdate)
+end
+
 local function shutdown()
 	for _, p in harness.players() do
 		P.leave(p, "left")
 	end
 	S.flush()
 	S.advance(1)
-	-- game:BindToClose: every callback runs; the server waits up to 30 s for them
-	local threads = {}
-	for _, cb in H.closeCallbacks do
-		table.insert(threads, S.spawn(cb.fn, cb.world))
-	end
-	S.flush()
+	-- the server waits up to 30 s for the callbacks
+	runCloseCallbacks(nil)
+	local threads = closeThreads
 	local waited = 0
 	local function pending()
 		for _, co in threads do

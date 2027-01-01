@@ -1,0 +1,8 @@
+{
+  "description": "(role-queue) everybody gets a turn before anybody gets a second one, also when players come, go and come back; one player alone alternates; stand-ins only fill what is left; Preview tells the next ones",
+  "seconds": 2,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [{ "contains": "[RoleQueue] ok" }],
+  "notPrints": ["[RoleQueue] FAIL"]
+}
