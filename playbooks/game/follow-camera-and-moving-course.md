@@ -3,7 +3,7 @@
 > The camera follows the player and turns where the course turns. A wall in the way turns glassy. A platform and a steam jet run by the clock, the same for everyone. A model lies over the grey platform once it has loaded.
 
 **Use this when** the user asks for: "follow camera", "camera that turns with the level", "camera zones", "see through walls", "fade walls in front of the player", "moving platform", "timed trap", "grey-box then models", "on-screen action button", "hide the jump button" (ไทย: "กล้องตามตัว", "กล้องหันตามด่าน", "กำแพงบังกล้อง", "กำแพงใส", "แพลตฟอร์มเลื่อน", "กับดักเปิดปิดตามเวลา", "วางโมเดลทับบล็อกเทา", "ปุ่มบนจอ", "ซ่อนปุ่มกระโดด").
-**Packages:** `Camera`, `SeeThrough`, `ClockMotion`, `Skin`, `Input`. The scripts stop with a clear message if one is missing.
+**Packages:** `Camera`, `SeeThrough`, `ClockMotion`, `Skin`, `Input`, `Player`. The scripts stop with a clear message if one is missing.
 **You will create:** a Script `ServerScriptService/CourseBuilder` and a LocalScript `StarterPlayer/StarterPlayerScripts/CourseView`.
 
 | Function | What it does |
@@ -28,7 +28,7 @@ local RunService = game:GetService("RunService")
 local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
 local GaxiaServer = require(game:GetService("ServerStorage").__GaxPkgs_Server)
 
-assert(Gaxia.IsInstalled("ClockMotion"), "CourseBuilder needs the ClockMotion package: install it (playbooks/start/01-install-packages.md)")
+assert(Gaxia.IsInstalled("ClockMotion") and GaxiaServer.IsInstalled("Player"), "CourseBuilder needs the ClockMotion and Player packages: install them (playbooks/start/01-install-packages.md)")
 local ClockMotion = Gaxia.ClockMotion
 
 local course = Instance.new("Folder")
@@ -87,9 +87,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local character = player.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		if character and humanoid and root and root:IsA("BasePart") then
+		if humanoid and root and root:IsA("BasePart") then
 			if root.Position.Y < 12 then
-				character:PivotTo(CFrame.new(0, 25, -5)) -- fell off: back to the start
+				GaxiaServer.Player.Teleport(player, CFrame.new(0, 25, -5)) -- fell off: back to the start
 			elseif on and (root.Position - steam.Position).Magnitude < 5 then
 				hurt(humanoid, 40 * dt)
 			end

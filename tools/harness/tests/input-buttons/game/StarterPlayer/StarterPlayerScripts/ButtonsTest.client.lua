@@ -77,6 +77,16 @@ task.wait()
 check(not Input.IsHeld("Grip") and table.concat(states, ",") == "Begin,End", `after the button went: {table.concat(states, ",")}`)
 check(#gripAction():GetChildren() == 1, "a destroyed button stays bound")
 
+-- Unbind forgets a button that was added before any Bind
+local early = Instance.new("TextButton")
+early.Parent = gui
+Input.AddButton("Later", early)
+Input.Unbind("Later")
+Input.Bind("Later", { Enum.KeyCode.L }, function() end)
+local later = (Players.LocalPlayer:FindFirstChild("GaxiaInput") :: Instance):FindFirstChild("Later") :: InputAction
+check(#later:GetChildren() == 1, "Unbind kept a button that was added before Bind")
+Input.Unbind("Later")
+
 -- a remove from before Unbind leaves the new binding alone
 local again = Instance.new("TextButton")
 again.Parent = gui

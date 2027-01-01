@@ -59,13 +59,37 @@ function CameraRigMath.ShortTurn(degrees: number): number
 	return (degrees + 180) % 360 - 180
 end
 
+type WeightedYaw = { yaw: number, weight: number }
+
+-- The average of angles the short way round. The heaviest counts first, so an angle whose weight goes to
+-- 0 changes nothing when it drops out.
+local function averageYaw(yaws: { WeightedYaw }): number?
+	table.sort(yaws, function(a: WeightedYaw, b: WeightedYaw): boolean
+		if a.weight ~= b.weight then
+			return a.weight > b.weight
+		end
+		return a.yaw < b.yaw
+	end)
+	local yaw, total = 0, 0
+	for _, entry in yaws do
+		local turn = CameraRigMath.ShortTurn(entry.yaw - yaw)
+		if total > 0 and math.abs(turn) > 179.999 then
+			turn = if yaw % 360 < 180 then 180 else -180 -- opposite: the same side from either of the two
+		end
+		total += entry.weight
+		yaw += turn * entry.weight / total
+	end
+	return if total > 0 then CameraRigMath.ShortTurn(yaw) else nil
+end
+
 -- What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom,
 -- each optional. It counts fully above and below its box (the height does not matter) and less and less up
 -- to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the
--- short way round: 350 and 10 give 0. Yaw is between -180 and 180.
+-- short way round: 350 and 10 give 0. Yaw is between -180 and 180. Where three or more
+-- areas overlap whose yaws go all the way round, no average is smooth everywhere: keep those apart.
 function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View
 	local pitch, pitchTotal, zoom, zoomTotal = 0, 0, 0, 0
-	local yaw, yawTotal, firstYaw = 0, 0, 0
+	local yaws: { WeightedYaw } = {}
 	for _, area in areas do
 		local p = area.CFrame:PointToObjectSpace(at)
 		local dx = math.max(0, math.abs(p.X) - area.Size.X / 2)
@@ -81,11 +105,7 @@ function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number)
 			pitchTotal += weight
 		end
 		if type(y1) == "number" then
-			if yawTotal == 0 then
-				firstYaw = y1
-			end
-			yaw += CameraRigMath.ShortTurn(y1 - firstYaw) * weight -- counted from the first area
-			yawTotal += weight
+			table.insert(yaws, { yaw = y1, weight = weight })
 		end
 		if type(z1) == "number" then
 			zoom += z1 * weight
@@ -94,7 +114,7 @@ function CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number)
 	end
 	return {
 		Pitch = if pitchTotal > 0 then pitch / pitchTotal else nil,
-		Yaw = if yawTotal > 0 then CameraRigMath.ShortTurn(firstYaw + yaw / yawTotal) else nil,
+		Yaw = averageYaw(yaws),
 		Zoom = if zoomTotal > 0 then zoom / zoomTotal else nil,
 	}
 end

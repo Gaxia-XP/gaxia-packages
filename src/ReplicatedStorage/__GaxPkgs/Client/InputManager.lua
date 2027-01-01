@@ -209,18 +209,18 @@ end
 -- ── Unbind ──
 -- Removes the action entirely. Safe to call for unknown names.
 function InputManager.Unbind(name: string): ()
-	if not bindings[name] then return end
-	removeAction(name)
-	bindings[name] = nil
-	held[name] = nil
-	pressedAt[name] = nil
-	local onScreen = buttons[name]
+	local onScreen = buttons[name] -- may be there before any Bind
 	buttons[name] = nil
 	if onScreen then
 		for _, entry in onScreen do
 			entry.remove()
 		end
 	end
+	if not bindings[name] then return end
+	removeAction(name)
+	bindings[name] = nil
+	held[name] = nil
+	pressedAt[name] = nil
 end
 
 -- ── Rebind ──

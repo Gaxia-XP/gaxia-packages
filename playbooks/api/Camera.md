@@ -128,7 +128,7 @@ local CameraRigMath = Gaxia.CameraRigMath
 - `CameraRigMath.ShortTurn(degrees: number): number`
   An angle in degrees between -180 and 180: the short way round.
 - `CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View`
-  What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom, each optional. It counts fully above and below its box (the height does not matter) and less and less up to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the short way round: 350 and 10 give 0. Yaw is between -180 and 180.
+  What the areas ask for at `at`. An area is a part with number attributes Pitch, Yaw (degrees) and Zoom, each optional. It counts fully above and below its box (the height does not matter) and less and less up to `blend` studs beside it, so between two areas the view changes smoothly. Yaws are averaged the short way round: 350 and 10 give 0. Yaw is between -180 and 180. Where three or more areas overlap whose yaws go all the way round, no average is smooth everywhere: keep those apart.
 
 ### Types
 

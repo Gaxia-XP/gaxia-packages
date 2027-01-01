@@ -45,6 +45,17 @@ for x = 10, 20, 0.5 do
 	check(yaw ~= nil and (before == nil or math.abs(CameraRigMath.ShortTurn(yaw - before)) < 15), `a U-turn jumps from {before} to {yaw} at {x}`)
 	before = yaw
 end
+-- three areas that overlap: the yaw does not jump where one of them stops counting, in any order
+local left, right, side = area(0, { Yaw = 170 }), area(0, { Yaw = -170 }), area(30, { Yaw = 0 })
+for _, order in { { left, right, side }, { side, left, right }, { right, side, left } } do
+	local last = CameraRigMath.AreaView(order, Vector3.new(9, 0, 0), 10).Yaw :: number
+	check(math.abs(CameraRigMath.ShortTurn(last - 180)) < 0.01, `170 and -170 give {last}`)
+	for x = 9, 13, 0.25 do
+		local yaw = CameraRigMath.AreaView(order, Vector3.new(x, 0, 0), 10).Yaw :: number
+		check(math.abs(CameraRigMath.ShortTurn(yaw - last)) < 20, `three areas: a jump from {last} to {yaw} at {x}`)
+		last = yaw
+	end
+end
 check(nowhere.Yaw == nil and nowhere.Pitch == nil and nowhere.Zoom == nil, "far from every area")
 local high = CameraRigMath.AreaView({ a }, Vector3.new(0, 500, 0), 10)
 check(high.Zoom == 20, "the height counts")
