@@ -1,0 +1,16 @@
+{
+  "description": "(rate-meter) RateMeter keeps the worst window, so a late slowdown is not averaged away",
+  "players": 1,
+  "seconds": 5,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[MeterTest] ok",
+      "world": "client:Player1"
+    }
+  ],
+  "notPrints": [
+    "[MeterTest] FAIL"
+  ]
+}

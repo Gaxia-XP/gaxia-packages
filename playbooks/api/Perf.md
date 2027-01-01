@@ -2,7 +2,7 @@
 
 # Perf
 
-> FPS, memory and ping readings.
+> FPS, memory and ping readings, and a meter that judges a long test by its worst minute.
 
 - Package: `Perf` · Category: Shared utilities
 - Starts at server boot: only when picked; otherwise the first time game code uses it
@@ -47,4 +47,32 @@ export type Snapshot = {
     scriptCount : number,
     ping        : number?, -- client only
 }
+```
+
+## `Gaxia.RateMeter`
+
+- Runs: **server and client**
+- Source: `src/ReplicatedStorage/__GaxPkgs/Shared/RateMeter.lua`
+
+Get it:
+
+```lua
+local Gaxia = require(game:GetService("ReplicatedStorage").__GaxPkgs)
+local RateMeter = Gaxia.RateMeter
+-- or, to get its types in your own ModuleScript: local RateMeter = require(game:GetService("ReplicatedStorage").__GaxPkgs.Shared.RateMeter)
+```
+
+### Functions
+
+- `RateMeter.new(limit: number, window: number?): RateMeter`
+  A meter that counts a rate below `limit` as slow. `window` is the number of samples averaged together (default 60: a minute, at one sample a second).
+- `RateMeter.Add(self: RateMeter, rate: number, seconds: number?): ()`
+  Adds the rate measured over the last `seconds` (default 1). Then read Last, Lowest, SlowSeconds and Seconds.
+
+### Types
+
+Exported types (use them in annotations: `local x: Module.TypeName`).
+
+```lua
+export type RateMeter = typeof(setmetatable({} :: Data, RateMeter))
 ```

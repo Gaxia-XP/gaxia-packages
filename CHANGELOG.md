@@ -8,6 +8,25 @@ this framework uses a single rolling version until a public release cut.
 
 ## Unreleased
 
+### Added — a camera that turns with the course, glassy walls, clock-driven parts, models over grey parts, on-screen buttons
+
+- `Gaxia.Camera.StartRig` takes `Areas = { Tag?, Blend? }`: parts tagged `CameraArea` set `Yaw`, `Pitch` and `Zoom` where
+  they lie, and the view blends between two of them (put a 90° area in a U-turn for a calm view). `SnapDistance` shows a
+  respawn at once instead of sweeping over the map. `Camera.GetYaw()` tells which way the rig looks now. The maths is `CameraRigMath.AreaView` and `ShortTurn`.
+- New package `SeeThrough` (client): parts with the tag turn glassy while they stand between the camera and the player.
+- New package `ClockMotion` (shared): `Swing`, `SwingVelocity` and `IsOn` give a platform's place and a trap's state from
+  the time alone, so the server and every client agree with nothing sent.
+- New package `Skin` (client): `Cover` hides plain parts once the model over them has loaded, and keeps them when it
+  cannot; `Follow` keeps an anchored model on a part that moves.
+- New package `Smoother` (shared): hides the server's corrections of something this client predicts (Server Authority).
+- `Gaxia.RateMeter` (package `Perf`): judges a long test by its worst minute.
+- `Gaxia.Input.AddButton(name, button)`: an on-screen button holds the same action as the keys. `IsHeld(name, atLeast?)`
+  counts a quick tap for at least that many seconds. `HideJumpButton()` hides Roblox's own jump button.
+- **What changes for games:** nothing until you use them. A game with a picked install adds the new packages to its pick.
+- Harness: `InputAction:Fire` and `GetState` work, and `PreloadAsync` calls back for each asset of an Instance
+  (`rbxassetid://0` fails).
+- New playbook: `playbooks/game/follow-camera-and-moving-course.md`.
+
 ### Added — bring the saves of an older DataStore in, and write one last value
 
 - `Data.AddImport({ Name, Read, Merge, EveryJoin? })`: for a game that saved with its own DataStore before Gaxia. Each

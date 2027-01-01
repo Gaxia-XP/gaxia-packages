@@ -8,6 +8,7 @@
 --           InputBinding per key, inside one InputContext ("GaxiaInput")
 --           under the local player. Game code declares an action once
 --           and can rebind its keys later (settings menu rebinds).
+--           On-screen buttons (AddButton) press the same action.
 --           Exposes a Signal so other systems can react to ANY bound
 --           action without connecting to each InputAction.
 -- ─────────────────────────────────────────────────────────────
@@ -39,7 +40,9 @@ export type InputManagerType = {
 	Bind        : (name: string, keys: { InputKey }, callback: (name: string, state: ActionState) -> ()) -> (),
 	Unbind      : (name: string) -> (),
 	Rebind      : (name: string, newKeys: { InputKey }) -> boolean,
-	IsHeld      : (name: string) -> boolean,
+	IsHeld      : (name: string, atLeast: number?) -> boolean,
+	AddButton   : (name: string, button: GuiButton) -> () -> (),
+	HideJumpButton : () -> () -> (),
 	GetBindings : () -> { [string]: { InputKey } },
 	-- (name, state) — fires for every bound action
 	OnAction    : Signal.Signal<string, ActionState>,
@@ -71,6 +74,9 @@ end
 local bindings : { [string]: InputBinding } = {}
 local actions  : { [string]: { action: InputAction, connections: { RBXScriptConnection } } } = {}
 local held     : { [string]: boolean } = {}
+local pressedAt: { [string]: number } = {} -- os.clock() of the last press
+type ScreenButton = { remove: () -> (), destroying: RBXScriptConnection }
+local buttons  : { [string]: { [GuiButton]: ScreenButton } } = {} -- on-screen buttons; they outlive Rebind
 local context  : InputContext? = nil
 
 -- (name, state)
@@ -134,6 +140,12 @@ local function removeAction(name: string)
 	end
 end
 
+local function addButtonBinding(action: InputAction, button: GuiButton): ()
+	local inputBinding: any = Instance.new("InputBinding")
+	inputBinding.UIButton = button
+	inputBinding.Parent = action
+end
+
 -- ── Bind ──
 -- Registers a named action with one or more keys. Re-binding the same name
 -- replaces the prior registration cleanly.
@@ -167,12 +179,20 @@ function InputManager.Bind(
 		inputBinding.Parent = action
 	end
 
+	local onScreen = buttons[name]
+	if onScreen then
+		for button in onScreen do
+			addButtonBinding(action, button)
+		end
+	end
+
 	-- One Bool action per name: Pressed when the first of its keys goes down,
 	-- Released when the last one comes up.
 	local connections = {
 		action.Pressed:Connect(function()
 			if isTyping() then return end
 			held[name] = true
+			pressedAt[name] = os.clock()
 			emit(name, "Begin")
 		end),
 		action.Released:Connect(function()
@@ -189,10 +209,18 @@ end
 -- ── Unbind ──
 -- Removes the action entirely. Safe to call for unknown names.
 function InputManager.Unbind(name: string): ()
+	local onScreen = buttons[name] -- may be there before any Bind
+	buttons[name] = nil
+	if onScreen then
+		for _, entry in onScreen do
+			entry.remove()
+		end
+	end
 	if not bindings[name] then return end
 	removeAction(name)
 	bindings[name] = nil
 	held[name] = nil
+	pressedAt[name] = nil
 end
 
 -- ── Rebind ──
@@ -210,8 +238,95 @@ end
 -- ── IsHeld ──
 -- True while the action's primary state is Begin. Useful for per-frame movement
 -- code that doesn't want to maintain its own UserInputService listener.
-function InputManager.IsHeld(name: string): boolean
-	return held[name] == true
+-- With atLeast (seconds) every press counts for at least that long: code that looks only now and then
+-- (a simulation step) misses no quick tap. 0.05 covers a step of 1/30 s.
+function InputManager.IsHeld(name: string, atLeast: number?): boolean
+	if held[name] == true then
+		return true
+	end
+	local at = pressedAt[name]
+	return atLeast ~= nil and at ~= nil and os.clock() - at < atLeast
+end
+
+-- ── AddButton ──
+-- Lets an on-screen button press the action `name` too: it is held for as long as the finger holds the
+-- button. The callback, OnAction and IsHeld work as for a key. The action may be bound before or after;
+-- Rebind keeps the button, Unbind forgets it. Returns a function that takes the button off the action; a
+-- destroyed button comes off by itself. Adding the same button twice is the same as once.
+function InputManager.AddButton(name: string, button: GuiButton): () -> ()
+	local list = buttons[name] or {}
+	buttons[name] = list
+	local present = list[button]
+	if present then
+		return present.remove
+	end
+	local entry: ScreenButton
+	entry = {
+		remove = function(): ()
+			if list[button] ~= entry then
+				return
+			end
+			list[button] = nil
+			entry.destroying:Disconnect()
+			local current = actions[name]
+			if buttons[name] ~= list or current == nil then
+				return
+			end
+			for _, child in current.action:GetChildren() do
+				if child:IsA("InputBinding") and (child :: any).UIButton == button then
+					child:Destroy()
+				end
+			end
+			-- Its release may never come (a gui that resets while a finger holds the button): build the
+			-- action again, which ends the hold.
+			local binding = bindings[name]
+			if held[name] and binding then
+				InputManager.Bind(name, binding.keys, binding.callback)
+			end
+		end,
+		destroying = button.Destroying:Connect(function()
+			entry.remove()
+		end),
+	}
+	list[button] = entry
+	local bound = actions[name]
+	if bound then
+		addButtonBinding(bound.action, button)
+	end
+	return entry.remove
+end
+
+-- ── HideJumpButton ──
+-- Hides Roblox's own jump button on touch screens, which would lie on top of yours, and keeps it hidden.
+-- Returns a function that shows it again.
+function InputManager.HideJumpButton(): () -> ()
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local hidden: { [GuiObject]: RBXScriptConnection } = {}
+	local wanted: { [GuiObject]: boolean } = {} -- whether Roblox wants it to show
+	local function hide(d: Instance): ()
+		if d.Name ~= "JumpButton" or not d:IsA("GuiObject") or not d:FindFirstAncestor("TouchGui") or hidden[d] then
+			return
+		end
+		wanted[d] = d.Visible
+		d.Visible = false
+		-- Roblox's control script shows it again after a respawn
+		hidden[d] = d:GetPropertyChangedSignal("Visible"):Connect(function()
+			wanted[d] = wanted[d] or d.Visible
+			d.Visible = false
+		end)
+	end
+	local added = playerGui.DescendantAdded:Connect(hide)
+	for _, d in playerGui:GetDescendants() do
+		hide(d)
+	end
+	return function()
+		added:Disconnect()
+		for d, connection in hidden do
+			connection:Disconnect()
+			d.Visible = wanted[d]
+		end
+		table.clear(hidden)
+	end
 end
 
 -- ── GetBindings ──

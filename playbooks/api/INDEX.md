@@ -725,7 +725,9 @@ Gaxia.WreckingCrane.StartControls(options: ControlOptions): Controls   → Wreck
 Gaxia.Input.Bind(name : string, keys : { InputKey }, callback : (name: string, state: ActionState) -> ()): ()   → Input.md
 Gaxia.Input.Unbind(name: string): ()   → Input.md
 Gaxia.Input.Rebind(name: string, newKeys: { InputKey }): boolean   → Input.md
-Gaxia.Input.IsHeld(name: string): boolean   → Input.md
+Gaxia.Input.IsHeld(name: string, atLeast: number?): boolean   → Input.md
+Gaxia.Input.AddButton(name: string, button: GuiButton): () -> ()   → Input.md
+Gaxia.Input.HideJumpButton(): () -> ()   → Input.md
 Gaxia.Input.GetBindings(): { [string]: { InputKey } }   → Input.md
 Gaxia.Camera.GetCamera(): Camera   → Camera.md
 Gaxia.Camera.Shake(intensity: number, duration: number): ()   → Camera.md
@@ -739,10 +741,13 @@ Gaxia.Camera.SetFocus(v: Vector3): ()   → Camera.md
 Gaxia.Camera.GetFocus(): Vector3   → Camera.md
 Gaxia.Camera.SetZoom(z: number): ()   → Camera.md
 Gaxia.Camera.GetZoom(): number   → Camera.md
+Gaxia.Camera.GetYaw(): number   → Camera.md
 Gaxia.CameraRigMath.BaseDistance(viewWidth: number, fovDeg: number, aspect: number): number   → Camera.md
 Gaxia.CameraRigMath.PanStuds(screenDelta: Vector2, distance: number, fovDeg: number, viewportY: number, pitchDeg: number): Vector2   → Camera.md
 Gaxia.CameraRigMath.Clamp(focus: Vector3, bounds: Bounds): Vector3   → Camera.md
 Gaxia.CameraRigMath.CameraCFrame(focus: Vector3, pitchDeg: number, yawDeg: number, distance: number): CFrame   → Camera.md
+Gaxia.CameraRigMath.ShortTurn(degrees: number): number   → Camera.md
+Gaxia.CameraRigMath.AreaView(areas: { BasePart }, at: Vector3, blend: number): View   → Camera.md
 Gaxia.Pointer.AddGrabber(name: string, fn: (Vector2) -> boolean, priority: number?): () -> ()   → Pointer.md
 Gaxia.Pointer.BindButton(button: GuiButton, name: string): () -> ()   → Pointer.md
 Gaxia.Pointer.CancelPress(): ()   → Pointer.md
@@ -786,6 +791,10 @@ Gaxia.DashMath.LookAhead(speed: number): number   → Dash.md
 Gaxia.DashMath.WallNormal(normal: Vector3, maxSlopeDeg: number): Vector3?   → Dash.md
 Gaxia.DashMath.Limit(velocity: Vector3, wall: Wall): Vector3   → Dash.md
 Gaxia.DashMath.Slide(velocity: Vector3, findWall: (velocity: Vector3) -> Wall?): Vector3   → Dash.md
+Gaxia.SeeThrough.IsBetween(part: BasePart, from: Vector3, to: Vector3): boolean   → SeeThrough.md
+Gaxia.SeeThrough.Start(options: Options?): () -> ()   → SeeThrough.md
+Gaxia.Skin.Cover(model: Instance, parts: { BasePart }, onDone: ((loaded: boolean) -> ())?): () -> ()   → Skin.md
+Gaxia.Skin.Follow(model: PVInstance, part: BasePart, offset: CFrame?): () -> ()   → Skin.md
 Gaxia.Portrait.Clear(viewport: ViewportFrame): ()   → Portrait.md
 Gaxia.Portrait.Show(viewport: ViewportFrame, source: (Model | BasePart) | (() -> Instance?), options: Options?): boolean   → Portrait.md
 Gaxia.Dialog.IsOpen(): boolean   → Dialog.md
@@ -1019,6 +1028,12 @@ Gaxia.Spring.Bouncy<T>(initial: T, frequency: number?, damping: number?): Bouncy
 Bouncy.Update<T>(self: BouncySpring<T>, dt: number): T   → Spring.md
 Bouncy.Impulse<T>(self: BouncySpring<T>, velocity: T)   → Spring.md
 Bouncy.Reset<T>(self: BouncySpring<T>, value: T)   → Spring.md
+Gaxia.Smoother.new(options: Options?): Smoother   → Smoother.md
+Gaxia.Smoother.Step(self: Smoother, position: Vector3, velocity: Vector3, dt: number): Vector3   → Smoother.md
+Gaxia.Smoother.Clear(self: Smoother): ()   → Smoother.md
+Gaxia.ClockMotion.Swing(base: Vector3, by: Vector3, period: number, t: number, phase: number?, rest: number?): Vector3   → ClockMotion.md
+Gaxia.ClockMotion.SwingVelocity(base: Vector3, by: Vector3, period: number, t: number, dt: number, phase: number?, rest: number?): Vector3   → ClockMotion.md
+Gaxia.ClockMotion.IsOn(on: number, off: number, t: number, phase: number?): boolean   → ClockMotion.md
 Gaxia.DailyQuests.Day(resetHour: number?, now: number?): number   → DailyQuests.md
 Gaxia.DailyQuests.ReadId(id: string): (string, string?)   → DailyQuests.md
 Gaxia.DailyQuests.IsDone(quest: Quest): boolean   → DailyQuests.md
@@ -1102,6 +1117,8 @@ Gaxia.Perf.GetMemoryMB(): number   → Perf.md
 Gaxia.Perf.GetPing(player: Player?): number   → Perf.md
 Gaxia.Perf.Snapshot(): Snapshot   → Perf.md
 Gaxia.Perf.OnFrame : Signal<number>   → Perf.md
+Gaxia.RateMeter.new(limit: number, window: number?): RateMeter   → Perf.md
+Gaxia.RateMeter.Add(self: RateMeter, rate: number, seconds: number?): ()   → Perf.md
 Gaxia.Bench.Measure(label: string, fn: () -> (), iterations: number?): BenchResult   → Bench.md
 Gaxia.Bench.Compare(a: { label: string, fn: () -> () }, b: { label: string, fn: () -> () }, iterations: number?): CompareResult   → Bench.md
 Gaxia.TestRunner.Expect(actual: any): Expectation   → TestRunner.md

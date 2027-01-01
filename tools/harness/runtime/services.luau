@@ -831,6 +831,15 @@ I.define("Debris", {
 	},
 })
 
+-- the asset ids that PreloadAsync reads from an Instance
+local PRELOADED = {
+	Decal = { "Texture" },
+	MeshPart = { "MeshId", "TextureID" },
+	Sound = { "SoundId" },
+	ImageLabel = { "Image" },
+	ImageButton = { "Image" },
+	Animation = { "AnimationId" },
+}
 I.define("ContentProvider", {
 	methods = {
 		PreloadAsync = function(self, list, callback)
@@ -840,9 +849,29 @@ I.define("ContentProvider", {
 			end
 			asyncYield()
 			if type(callback) == "function" then
+				-- "rbxassetid://0" does not exist: it fails like an id that Roblox cannot load
+				local function tell(id)
+					callback(id, if id == "rbxassetid://0" then Enum.AssetFetchStatus.Failure else Enum.AssetFetchStatus.Success)
+				end
 				for _, item in list do
-					local id = if type(item) == "string" then item else ""
-					callback(id, Enum.AssetFetchStatus.Success)
+					if type(item) == "string" then
+						tell(item)
+						continue
+					end
+					-- an Instance: one call for each asset that it and its descendants use
+					local parts = item:GetDescendants()
+					table.insert(parts, item)
+					for _, inst in parts do
+						for class, keys in PRELOADED do
+							if inst:IsA(class) then
+								for _, key in keys do
+									if inst[key] ~= "" then
+										tell(inst[key])
+									end
+								end
+							end
+						end
+					end
 				end
 			end
 		end,

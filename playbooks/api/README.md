@@ -137,12 +137,14 @@ If something is not on these pages, it does not exist — do not guess names.
 | Package | Boot | What it is |
 |---|---|---|
 | [Input](Input.md) |  | Keybinds for keyboard, mouse and gamepad, with rebinding. |
-| [Camera](Camera.md) |  | Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom. |
+| [Camera](Camera.md) |  | Camera shake, FOV tweens and a fixed-angle camera rig with pan, zoom and areas that turn the view. |
 | [Pointer](Pointer.md) |  | Tap, drag and pinch/wheel zoom for mouse and touch, with grabbers. |
 | [Sprite](Sprite.md) |  | Pictures cut out of sprite sheets: whole, mirrored, partly, or as a stretching frame. |
 | [Sound](Sound.md) |  | Pooled sound playback with a 3-bus mixer, and crossfading music with its own volume and speed per track. |
 | [Effects](Effects.md) |  | Particle / beam / trail bursts, pop-up cartoon words and landing rings. |
 | [Dash](Dash.md) |  | A quick dash for the player's character that slides along walls instead of bouncing off. |
+| [SeeThrough](SeeThrough.md) |  | Walls between the camera and the player turn glassy, for cameras that a script moves. |
+| [Skin](Skin.md) |  | Models laid over plain parts: the part hides once its model has loaded, and models follow parts that move. |
 | [Portrait](Portrait.md) |  | 3D pictures of models in ViewportFrames, framed to fit, for shop cards and inventories. |
 | [Dialog](Dialog.md) |  | Branching NPC dialog with typewriter text and choices. |
 | [Cutscene](Cutscene.md) |  | Sequenced cutscenes: camera tweens, dialog, fades. |
@@ -182,6 +184,8 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Util](Util.md) |  | Table / String / Math / Instance / Player / Debug helpers. |
 | [TweenUtil](TweenUtil.md) |  | TweenService presets and promise-based tweens. |
 | [Spring](Spring.md) |  | Springs for smooth motion, with or without a bounce past the target. |
+| [Smoother](Smoother.md) |  | Hides the server's corrections of something the client predicts: what is drawn glides to the real place. |
+| [ClockMotion](ClockMotion.md) |  | Platforms and traps that follow the clock alone, so the server and every client agree without messages. |
 | [DailyQuests](DailyQuests.md) |  | A few quests a day per player, drawn from the game's own list and the same on every server. |
 | [Playback](Playback.md) |  | Plays back a server-run fight from snapshots: smooth between messages, events on time, faster, slower or paused. |
 | [SideView](SideView.md) |  | The camera of a 2D game seen from the side: studs to pixels and back, panning between the ends of a level. |
@@ -199,7 +203,7 @@ If something is not on these pages, it does not exist — do not guess names.
 | [Theme](Theme.md) |  | UI design tokens (colour, font, spacing, radius). |
 | [Localization](Localization.md) |  | One place every user-facing string goes through (i18n). |
 | [GuiCodec](GuiCodec.md) |  | Convert GUI instances to code and back. |
-| [Perf](Perf.md) |  | FPS, memory and ping readings. |
+| [Perf](Perf.md) |  | FPS, memory and ping readings, and a meter that judges a long test by its worst minute. |
 | [Bench](Bench.md) |  | Microbenchmarks. |
 | [TestRunner](TestRunner.md) |  | Minimal in-game test framework. |
 | [MockPlayer](MockPlayer.md) |  | Fake Player objects for tests. |

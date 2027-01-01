@@ -1,0 +1,16 @@
+{
+  "description": "(see-through) SeeThrough fades only tagged parts between the camera and the points, keeps the floor under a standing player and puts parts back",
+  "players": 1,
+  "seconds": 12,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[SeeThroughTest] ok",
+      "world": "client:Player1"
+    }
+  ],
+  "notPrints": [
+    "[SeeThroughTest] FAIL"
+  ]
+}

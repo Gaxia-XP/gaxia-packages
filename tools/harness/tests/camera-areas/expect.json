@@ -1,0 +1,16 @@
+{
+  "description": "(camera-areas) the camera rig turns with tagged areas, blends between two, averages angles the short way round, and snaps after a long jump",
+  "players": 1,
+  "seconds": 12,
+  "exit": 0,
+  "errorCount": 0,
+  "prints": [
+    {
+      "contains": "[AreasTest] ok",
+      "world": "client:Player1"
+    }
+  ],
+  "notPrints": [
+    "[AreasTest] FAIL"
+  ]
+}

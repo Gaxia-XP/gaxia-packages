@@ -461,7 +461,7 @@ local Packages: Types.PackageManifest = {
 		},
 		{
 			Name = "Camera", Category = "Client systems",
-			Description = "Camera shake, FOV tweens and a fixed-angle camera rig with pan and zoom.",
+			Description = "Camera shake, FOV tweens and a fixed-angle camera rig with pan, zoom and areas that turn the view.",
 			Replicated = { "Client/CameraController", "Shared/CameraRigMath" },
 			Requires = {},
 		},
@@ -493,6 +493,18 @@ local Packages: Types.PackageManifest = {
 			Name = "Dash", Category = "Client systems",
 			Description = "A quick dash for the player's character that slides along walls instead of bouncing off.",
 			Replicated = { "Client/DashController", "Shared/DashMath" },
+			Requires = {},
+		},
+		{
+			Name = "SeeThrough", Category = "Client systems",
+			Description = "Walls between the camera and the player turn glassy, for cameras that a script moves.",
+			Replicated = { "Client/SeeThrough" },
+			Requires = {},
+		},
+		{
+			Name = "Skin", Category = "Client systems",
+			Description = "Models laid over plain parts: the part hides once its model has loaded, and models follow parts that move.",
+			Replicated = { "Client/Skin" },
 			Requires = {},
 		},
 		{
@@ -674,6 +686,18 @@ local Packages: Types.PackageManifest = {
 			Requires = {},
 		},
 		{
+			Name = "Smoother", Category = "Shared utilities",
+			Description = "Hides the server's corrections of something the client predicts: what is drawn glides to the real place.",
+			Replicated = { "Shared/Smoother" },
+			Requires = {},
+		},
+		{
+			Name = "ClockMotion", Category = "Shared utilities",
+			Description = "Platforms and traps that follow the clock alone, so the server and every client agree without messages.",
+			Replicated = { "Shared/ClockMotion" },
+			Requires = {},
+		},
+		{
 			Name = "DailyQuests", Category = "Shared utilities",
 			Description = "A few quests a day per player, drawn from the game's own list and the same on every server.",
 			Replicated = { "Shared/DailyQuests" },
@@ -777,8 +801,8 @@ local Packages: Types.PackageManifest = {
 		},
 		{
 			Name = "Perf", Category = "Shared utilities",
-			Description = "FPS, memory and ping readings.",
-			Replicated = { "Shared/PerformanceMonitor" },
+			Description = "FPS, memory and ping readings, and a meter that judges a long test by its worst minute.",
+			Replicated = { "Shared/PerformanceMonitor", "Shared/RateMeter" },
 			Requires = {},
 		},
 		{
